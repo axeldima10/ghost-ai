@@ -1,5 +1,7 @@
 "use client"
 
+import type { Ref } from "react"
+
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -7,11 +9,13 @@ import { Button } from "@/components/ui/button"
 interface EditorNavbarProps {
   isSidebarOpen: boolean
   onToggleSidebar: () => void
+  toggleRef?: Ref<HTMLButtonElement>
 }
 
 export function EditorNavbar({
   isSidebarOpen,
   onToggleSidebar,
+  toggleRef,
 }: EditorNavbarProps) {
   const SidebarIcon = isSidebarOpen ? PanelLeftClose : PanelLeftOpen
 
@@ -19,6 +23,7 @@ export function EditorNavbar({
     <header className="flex h-14 shrink-0 items-center border-b border-surface-border bg-surface px-3">
       <div className="flex flex-1 items-center justify-start gap-2">
         <Button
+          ref={toggleRef}
           variant="ghost"
           size="icon-lg"
           onClick={onToggleSidebar}
