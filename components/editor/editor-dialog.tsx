@@ -1,0 +1,50 @@
+"use client"
+
+import type { ComponentProps, ReactNode } from "react"
+
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+
+interface EditorDialogProps extends ComponentProps<typeof Dialog> {
+  title: string
+  description?: string
+  /** Footer actions, usually one or more buttons. */
+  footer?: ReactNode
+  children?: ReactNode
+}
+
+/** Shared dialog layout for the editor. Open state is controlled by the caller. */
+export function EditorDialog({
+  title,
+  description,
+  footer,
+  children,
+  ...dialogProps
+}: EditorDialogProps) {
+  return (
+    <Dialog {...dialogProps}>
+      <DialogContent className="gap-4 rounded-3xl border border-surface-border bg-elevated p-6 text-copy-primary ring-0">
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          {description && (
+            <DialogDescription className="text-copy-muted">
+              {description}
+            </DialogDescription>
+          )}
+        </DialogHeader>
+        {children}
+        {footer && (
+          <DialogFooter className="-mx-6 -mb-6 rounded-b-3xl border-surface-border bg-subtle/50 px-6 py-4">
+            {footer}
+          </DialogFooter>
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}
