@@ -117,6 +117,8 @@ export function ProfileForm({ initialData }) {
 
 Use `<Show>` to render content based on auth state. In a Server Component, `<Show>` reads the session from the request, so wrap it in `<Suspense>`. In a Client Component, it reads client-side auth state and needs no boundary.
 
+Client-side conditional rendering is not a security boundary. Authorize access on the server before sending sensitive data to the client, including data passed as props.
+
 ```tsx
 import { Show } from '@clerk/nextjs'
 import { Suspense } from 'react'

@@ -2,7 +2,7 @@
 
 > **Filename:** `proxy.ts` (Next.js <=15: `middleware.ts`). The code is identical; only the filename changes.
 
-Protect each resource where it runs: the page, the Route Handler, and the Server Function. `clerkMiddleware()` stays in `proxy.ts` so Clerk can read the session, but it does not decide which routes need auth.
+Check auth where each protected resource runs: the page, the Route Handler, or the Server Function. Keep public pages like sign-in accessible to signed-out users. `clerkMiddleware()` stays in `proxy.ts` so Clerk can read the session, but it does not decide which routes need auth.
 
 `createRouteMatcher` is deprecated in `@clerk/nextjs` 7 and will be removed in the next major version. Don't add it. If a project already uses it, leave it working and point the user to the [migration guide](https://clerk.com/docs/guides/development/upgrading/upgrade-guides/migrate-from-create-route-matcher). Middleware matches on URL paths, so a Server Function called by ID, or a path the framework normalizes differently, can reach a protected resource without passing the check.
 
@@ -67,7 +67,7 @@ export async function updateDashboard() {
 }
 ```
 
-Every page checks for itself. A check in a layout is an addition, never a substitute: Next.js doesn't always re-render a layout when the page under it changes.
+Every protected page checks for itself. A check in a layout is an addition, never a substitute: Next.js doesn't always re-render a layout when the page under it changes.
 
 If `auth.protect()` redirects after streaming has started, such as inside `<Suspense>` or on a page under a `loading.tsx`, the response keeps status `200` and carries a client-side redirect: Next.js `redirect()` inserts a meta tag in a streaming context. The `200` alone doesn't prove the check ran. Confirm the response redirects to sign-in and contains no protected data, and keep the check in the page before any protected work. Don't move it into the middleware.
 

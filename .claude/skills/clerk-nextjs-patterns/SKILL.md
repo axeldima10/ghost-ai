@@ -15,14 +15,14 @@ metadata:
 
 For basic setup, see `clerk-setup` skill.
 
-> **Route protection:** call `await auth.protect()` in each page, Route Handler, and Server Function. Keep `clerkMiddleware()` bare. `createRouteMatcher` is deprecated in `@clerk/nextjs` 7 and will be removed in the next major version. Don't add it. If a project already uses it, leave it working and point the user to the [migration guide](https://clerk.com/docs/guides/development/upgrading/upgrade-guides/migrate-from-create-route-matcher).
+> **Route protection:** call `await auth.protect()` in each protected page, Route Handler, and Server Function. Leave public pages such as sign-in accessible to signed-out users. Keep `clerkMiddleware()` bare. `createRouteMatcher` is deprecated in `@clerk/nextjs` 7 and will be removed in the next major version. Don't add it. If a project already uses it, leave it working and point the user to the [migration guide](https://clerk.com/docs/guides/development/upgrading/upgrade-guides/migrate-from-create-route-matcher).
 
 ## What Do You Need?
 
 | Task | Reference |
 | --- | --- |
 | Server vs client auth (`auth()` vs hooks) | references/server-vs-client.md |
-| Protect routes (check in each page, handler, and Server Function) | references/middleware-strategies.md |
+| Protect routes (check each protected page, handler, and Server Function) | references/middleware-strategies.md |
 | Protect Server Actions | references/server-actions.md |
 | API route auth (401 vs 403) | references/api-routes.md |
 | Cache auth data (user-scoped caching) | references/caching-auth.md |
@@ -33,7 +33,7 @@ For basic setup, see `clerk-setup` skill.
 | Reference | Description |
 | --- | --- |
 | `references/server-vs-client.md` | `await auth()` vs hooks |
-| `references/middleware-strategies.md` | `auth.protect()` in each resource, bare `clerkMiddleware()` in `proxy.ts` (Next.js <=15: `middleware.ts`) |
+| `references/middleware-strategies.md` | `auth.protect()` in each protected resource, bare `clerkMiddleware()` in `proxy.ts` (Next.js <=15: `middleware.ts`) |
 | `references/server-actions.md` | Protect mutations |
 | `references/api-routes.md` | 401 vs 403 |
 | `references/caching-auth.md` | User-scoped caching with `'use cache'` |
@@ -84,6 +84,8 @@ export default function Page() {
 ### Conditional Rendering with `<Show>`
 
 `<Show>` renders its children based on auth state. It covers both authentication checks and authorization (feature, plan, role, permission) in one component. In a Server Component, it reads the session from the request on the server, so wrap it in `<Suspense>`. In a Client Component, it reads client-side auth state and needs no boundary.
+
+Client-side conditional rendering is not a security boundary. Authorize access on the server before sending sensitive data to the client, including data passed as props.
 
 **Authentication check:**
 
@@ -234,20 +236,30 @@ export function SessionInfo() {
 
 ### Manual JWT verification (no Clerk middleware)
 
-For standalone API servers that receive Clerk session tokens from the `Authorization` header or the `__session` cookie (same-origin).
+Both examples are for standalone API endpoints that accept Clerk session tokens only through the `Authorization: Bearer <token>` header. They do not read cookies.
+
+Replace the example origins with the frontend origins allowed to obtain tokens for your API. Both examples require an allowlisted `azp` and reject tokens that omit it.
+
+In both examples, set `requiresOrganization` from the endpoint's policy. If membership is required, reject tokens whose `sts` claim is `pending` and check membership for the requested organization before granting access. Apps that do not require organization membership need not reject a session for this reason.
 
 **Using `@clerk/backend` `verifyToken`** (recommended):
 
 ```typescript
 import { verifyToken } from '@clerk/backend'
 
-const token = req.headers.authorization?.replace('Bearer ', '')
+const authorizedParties = ['https://app.example.com', 'http://localhost:3000']
+const requiresOrganization = true // Set to false for endpoints without this requirement.
+const token = req.headers.authorization?.match(/^Bearer +([^\s]+)$/i)?.[1]
 if (!token) return res.status(401).json({ error: 'No token' })
 
 try {
   const claims = await verifyToken(token, {
     jwtKey: process.env.CLERK_JWT_KEY,
+    authorizedParties,
   })
+  if (requiresOrganization && claims.sts === 'pending') {
+    return res.status(403).json({ error: 'Session pending' })
+  }
   // claims.sub = userId
 } catch {
   return res.status(401).json({ error: 'Invalid token' })
@@ -260,12 +272,22 @@ try {
 import jwt from 'jsonwebtoken'
 
 const publicKey = process.env.CLERK_PEM_PUBLIC_KEY!.replace(/\\n/g, '\n')
-const token = req.headers.authorization?.replace('Bearer ', '')
+const authorizedParties = ['https://app.example.com', 'http://localhost:3000']
+const requiresOrganization = true // Set to false for endpoints without this requirement.
+const token = req.headers.authorization?.match(/^Bearer +([^\s]+)$/i)?.[1]
 if (!token) return res.status(401).json({ error: 'No token' })
 
 try {
   const claims = jwt.verify(token, publicKey, { algorithms: ['RS256'] }) as jwt.JwtPayload
-  // Manually check exp and nbf (jsonwebtoken does this automatically, but verify azp if needed)
+  if (typeof claims.exp !== 'number' || typeof claims.nbf !== 'number') {
+    throw new Error('Missing token timestamps')
+  }
+  if (typeof claims.azp !== 'string' || !authorizedParties.includes(claims.azp)) {
+    throw new Error('Invalid authorized party')
+  }
+  if (requiresOrganization && claims.sts === 'pending') {
+    return res.status(403).json({ error: 'Session pending' })
+  }
   // claims.sub = userId
 } catch {
   return res.status(401).json({ error: 'Invalid or expired token' })
