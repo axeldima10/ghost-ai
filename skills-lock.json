@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "clerk-nextjs-patterns": {
+      "commit": "f56abad6a1cafae957fd173a64ce37920b0390ee",
+      "computedHash": "5775102acceae0b132c1818a51147623da645880aa27ee2d9e3aa2a6358af357",
+      "skillPath": "skills/clerk-nextjs-patterns/SKILL.md",
+      "source": "clerk/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
