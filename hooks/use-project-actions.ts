@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react"
 
 import { usePathname, useRouter } from "next/navigation"
 
+import { ApiError, requestApi } from "@/lib/api-client"
 import { EDITOR_HOME_PATH, workspacePath } from "@/lib/editor-routes"
 import { createRoomSuffix, toProjectRoomId } from "@/lib/project-slug"
 import type { ProjectSummary } from "@/types/project"
@@ -34,50 +35,12 @@ export interface ProjectActions {
   submit: (event?: FormEvent) => Promise<void>
 }
 
-/** An HTTP error answered by the project API (as opposed to a transport failure). */
-class ProjectApiError extends Error {
-  constructor(
-    message: string,
-    readonly status: number
-  ) {
-    super(message)
-  }
-}
-
 /**
  * Whether a failed create may still have created the project on the server:
  * the request never got an answer, or the server failed while handling it.
  */
 function isUnconfirmedFailure(error: unknown): boolean {
-  return !(error instanceof ProjectApiError) || error.status >= 500
-}
-
-/**
- * Sends a project API request. Throws `ProjectApiError` with the API's
- * `{ error }` message on an HTTP error; transport failures throw as `fetch` does.
- */
-async function requestProjectApi(
-  url: string,
-  init: { method: "GET" | "POST" | "PATCH" | "DELETE"; body?: unknown }
-): Promise<unknown> {
-  const response = await fetch(url, {
-    method: init.method,
-    headers:
-      init.body === undefined ? undefined : { "Content-Type": "application/json" },
-    body: init.body === undefined ? undefined : JSON.stringify(init.body),
-  })
-  const data: unknown = await response.json().catch(() => null)
-  if (!response.ok) {
-    const message =
-      typeof data === "object" &&
-      data !== null &&
-      "error" in data &&
-      typeof data.error === "string"
-        ? data.error
-        : `Request failed (${response.status})`
-    throw new ProjectApiError(message, response.status)
-  }
-  return data
+  return !(error instanceof ApiError) || error.status >= 500
 }
 
 function readCreatedProjectId(data: unknown): string {
@@ -97,7 +60,7 @@ function readCreatedProjectId(data: unknown): string {
 
 /** Whether the signed-in user owns a project with this ID. */
 async function ownsProject(projectId: string): Promise<boolean> {
-  const data = await requestProjectApi("/api/projects", { method: "GET" })
+  const data = await requestApi("/api/projects", { method: "GET" })
   if (
     typeof data !== "object" ||
     data === null ||
@@ -194,12 +157,12 @@ export function useProjectActions(): ProjectActions {
 
     let data: unknown
     try {
-      data = await requestProjectApi("/api/projects", {
+      data = await requestApi("/api/projects", {
         method: "POST",
         body: { name: trimmedName, id: roomId },
       })
     } catch (error) {
-      if (error instanceof ProjectApiError && error.status === 409) {
+      if (error instanceof ApiError && error.status === 409) {
         // Confirmed ID collision: a fresh suffix lets a retry succeed.
         setRoomSuffix(createRoomSuffix())
         setUnconfirmedRoomId(null)
@@ -213,7 +176,7 @@ export function useProjectActions(): ProjectActions {
   }
 
   async function renameProject(project: ProjectSummary) {
-    await requestProjectApi(`/api/projects/${encodeURIComponent(project.id)}`, {
+    await requestApi(`/api/projects/${encodeURIComponent(project.id)}`, {
       method: "PATCH",
       body: { name: trimmedName },
     })
@@ -222,7 +185,7 @@ export function useProjectActions(): ProjectActions {
   }
 
   async function deleteProject(project: ProjectSummary) {
-    await requestProjectApi(`/api/projects/${encodeURIComponent(project.id)}`, {
+    await requestApi(`/api/projects/${encodeURIComponent(project.id)}`, {
       method: "DELETE",
     })
     setOpenDialog(null)

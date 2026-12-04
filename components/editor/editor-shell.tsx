@@ -11,6 +11,10 @@ import type { EditorProjects } from "@/types/project"
 
 interface EditorShellProps extends EditorProjects {
   children: ReactNode
+  /** Navbar centre content, such as the open project's name. */
+  navbarCenter?: ReactNode
+  /** Navbar actions shown before the user button. */
+  navbarActions?: ReactNode
 }
 
 /** Editor chrome: owns the sidebar and the project actions shared across the editor. */
@@ -18,6 +22,8 @@ export function EditorShell({
   ownedProjects,
   sharedProjects,
   children,
+  navbarCenter,
+  navbarActions,
 }: EditorShellProps) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
   const toggleRef = useRef<HTMLButtonElement>(null)
@@ -36,6 +42,8 @@ export function EditorShell({
           toggleRef={toggleRef}
           isSidebarOpen={isSidebarOpen}
           onToggleSidebar={() => setIsSidebarOpen((open) => !open)}
+          center={navbarCenter}
+          actions={navbarActions}
         />
         <ProjectSidebar
           isOpen={isSidebarOpen}

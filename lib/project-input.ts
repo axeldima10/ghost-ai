@@ -57,6 +57,29 @@ export async function parseCreateProjectInput(
   }
 }
 
+/** Longest email address allowed by RFC 5321. */
+const MAX_EMAIL_LENGTH = 254
+/** One `@`, no whitespace, and a dot in the domain: enough to catch typos. */
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+/** Invite: `email` is required; returned trimmed and lowercased. */
+export async function parseInviteCollaboratorInput(
+  request: Request,
+): Promise<ParseResult<{ email: string }>> {
+  const body = await readJsonObject(request)
+  if (!body.ok) return body
+
+  const { email } = body.value
+  const normalized = typeof email === "string" ? email.trim().toLowerCase() : ""
+  if (
+    normalized.length > MAX_EMAIL_LENGTH ||
+    !EMAIL_PATTERN.test(normalized)
+  ) {
+    return { ok: false, error: "`email` must be a valid email address" }
+  }
+  return { ok: true, value: { email: normalized } }
+}
+
 /** Rename: `name` is required and must not be blank. */
 export async function parseRenameProjectInput(
   request: Request,
