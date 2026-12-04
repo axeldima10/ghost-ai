@@ -1,6 +1,6 @@
 "use client"
 
-import type { ComponentProps, ReactNode } from "react"
+import type { ComponentProps, ReactNode, RefObject } from "react"
 
 import {
   Dialog,
@@ -13,9 +13,11 @@ import {
 
 interface EditorDialogProps extends ComponentProps<typeof Dialog> {
   title: string
-  description?: string
+  description?: ReactNode
   /** Footer actions, usually one or more buttons. */
   footer?: ReactNode
+  /** Element to focus when the dialog opens; defaults to Base UI's behavior. */
+  initialFocus?: RefObject<HTMLElement | null>
   children?: ReactNode
 }
 
@@ -24,12 +26,16 @@ export function EditorDialog({
   title,
   description,
   footer,
+  initialFocus,
   children,
   ...dialogProps
 }: EditorDialogProps) {
   return (
     <Dialog {...dialogProps}>
-      <DialogContent className="gap-4 rounded-3xl border border-surface-border bg-elevated p-6 text-copy-primary ring-0">
+      <DialogContent
+        initialFocus={initialFocus ?? true}
+        className="gap-4 rounded-3xl border border-surface-border bg-elevated p-6 text-copy-primary ring-0"
+      >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description && (

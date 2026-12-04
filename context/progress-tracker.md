@@ -8,13 +8,14 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Goal
 
-- 03 Auth is complete; next feature unit not yet defined.
+- 04 Project dialogs & editor home is complete; next feature unit not yet defined.
 
 ## Completed
 
 - 01 Design System (`context/feature-specs/01-design-system.md`): shadcn/ui (base-nova, Base UI) initialized; Button, Card, Dialog, Input, Tabs, Textarea, ScrollArea added; lucide-react installed; `lib/utils.ts` exports `cn()`; dark palette tokens in `globals.css`. Verified with tsc, `next build` and a temporary render page.
 - 02 Editor chrome (`context/feature-specs/02-editor.md`): `components/editor/` has `editor-navbar.tsx`, `project-sidebar.tsx` and `editor-dialog.tsx` (dialog pattern; no actual dialogs yet). Navbar and sidebar are mounted on `/editor` through `app/editor/layout.tsx` and `components/editor/editor-shell.tsx` (sidebar state); the page is an empty canvas placeholder. Verified with tsc, lint, `next build` and screenshots of a temporary page.
 - 03 Auth (`context/feature-specs/03-auth.md`): `@clerk/ui` installed; `ClerkProvider` wraps the root layout with `lib/clerk-appearance.ts` (Clerk `dark` theme, variables mapped to palette CSS variables). `proxy.ts` at the root protects every route except the sign-in/sign-up paths (`lib/auth-routes.ts`). Sign-in and sign-up pages (`app/sign-in/[[...sign-in]]`, `app/sign-up/[[...sign-up]]`) use `components/auth/auth-layout.tsx` (two panels on `lg`, form only below). `/` redirects to `/editor` or `/sign-in`; `/editor` also calls `auth.protect()` (with `loading.tsx`). `UserButton` sits in the editor navbar's right section. Verified with tsc, lint, `next build`, and signed-out requests against `next start` (`/`, `/editor`, unknown paths redirect to `/sign-in`; auth pages return 200). Signed-in flow not yet tested in a browser.
+- 04 Project dialogs & editor home (`context/feature-specs/04-project-dialogs`): `/editor` renders `components/editor/editor-home.tsx` (heading, description, `New Project` button). `hooks/use-project-dialogs.ts` owns dialog, form (name + live slug from `lib/project-slug.ts`) and loading state, and applies create/rename/delete to an in-memory copy of `lib/mock-projects.ts` (`ProjectSummary` in `types/project.ts`); no API calls or persistence. `editor-shell.tsx` calls the hook, shares it through `ProjectDialogsContext` (`components/editor/project-dialogs-context.ts`) and renders `components/editor/project-dialogs.tsx` (Create with slug preview; Rename prefilled, auto-focused, Enter submits; Delete destructive confirmation). `EditorDialog` gained `initialFocus`. Sidebar lists projects in My Projects / Shared, shows rename/delete only when `isOwner`, and has a mobile-only (`< md`) backdrop scrim that closes it on tap. Verified with tsc, lint and `next build`; not yet tested in a signed-in browser.
 
 ## In Progress
 

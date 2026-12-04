@@ -1,14 +1,27 @@
 "use client"
 
-import { FolderOpen, Plus, Users, X, type LucideIcon } from "lucide-react"
+import {
+  FolderOpen,
+  Pencil,
+  Plus,
+  Trash2,
+  Users,
+  X,
+  type LucideIcon,
+} from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
+import type { ProjectSummary } from "@/types/project"
 
 interface ProjectSidebarProps {
   isOpen: boolean
   onClose: () => void
+  projects: ProjectSummary[]
+  onCreateProject: () => void
+  onRenameProject: (project: ProjectSummary) => void
+  onDeleteProject: (project: ProjectSummary) => void
 }
 
 interface EmptyStateProps {
@@ -25,49 +38,131 @@ function EmptyState({ icon: Icon, message }: EmptyStateProps) {
   )
 }
 
-export function ProjectSidebar({ isOpen, onClose }: ProjectSidebarProps) {
+interface ProjectListProps {
+  projects: ProjectSummary[]
+  onRename: (project: ProjectSummary) => void
+  onDelete: (project: ProjectSummary) => void
+}
+
+function ProjectList({ projects, onRename, onDelete }: ProjectListProps) {
   return (
-    // Fixed below the h-14 navbar, so it overlays the canvas without pushing it.
-    <aside
-      aria-label="Projects"
-      inert={!isOpen}
-      className={cn(
-        "fixed top-16 bottom-2 left-2 z-40 flex w-72 flex-col rounded-2xl border border-surface-border bg-surface/95 shadow-2xl backdrop-blur-md transition-transform duration-200 ease-out",
-        // The extra 0.5rem covers the left offset so nothing peeks in when closed.
-        isOpen ? "translate-x-0" : "-translate-x-[calc(100%+0.5rem)]"
-      )}
-    >
-      <div className="flex items-center justify-between border-b border-surface-border py-2 pr-2 pl-4">
-        <h2 className="text-sm font-medium text-copy-primary">Projects</h2>
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={onClose}
-          aria-label="Close sidebar"
+    <ul className="flex flex-col gap-1">
+      {projects.map((project) => (
+        <li
+          key={project.id}
+          className="group flex items-center gap-1 rounded-xl py-1 pr-1 pl-3 text-sm text-copy-secondary hover:bg-subtle"
         >
-          <X className="size-5" />
-        </Button>
-      </div>
+          <span className="min-w-0 flex-1 truncate">{project.name}</span>
+          {/* Only the owner may rename or delete; shared projects get no actions. */}
+          {project.isOwner && (
+            // Always shown on touch screens; revealed on hover or focus from md up.
+            <div className="flex shrink-0 items-center md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => onRename(project)}
+                aria-label={`Rename ${project.name}`}
+              >
+                <Pencil />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="hover:text-destructive"
+                onClick={() => onDelete(project)}
+                aria-label={`Delete ${project.name}`}
+              >
+                <Trash2 />
+              </Button>
+            </div>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
 
-      <Tabs defaultValue="my-projects" className="min-h-0 flex-1 p-3">
-        <TabsList className="w-full">
-          <TabsTrigger value="my-projects">My Projects</TabsTrigger>
-          <TabsTrigger value="shared">Shared</TabsTrigger>
-        </TabsList>
-        <TabsContent value="my-projects">
-          <EmptyState icon={FolderOpen} message="No projects yet" />
-        </TabsContent>
-        <TabsContent value="shared">
-          <EmptyState icon={Users} message="Nothing shared with you yet" />
-        </TabsContent>
-      </Tabs>
+export function ProjectSidebar({
+  isOpen,
+  onClose,
+  projects,
+  onCreateProject,
+  onRenameProject,
+  onDeleteProject,
+}: ProjectSidebarProps) {
+  const ownedProjects = projects.filter((project) => project.isOwner)
+  const sharedProjects = projects.filter((project) => !project.isOwner)
 
-      <div className="border-t border-surface-border p-3">
-        <Button size="lg" className="w-full">
-          <Plus />
-          New Project
-        </Button>
-      </div>
-    </aside>
+  return (
+    <>
+      {/* Mobile only: dims the canvas and closes the sidebar when tapped. */}
+      <div
+        aria-hidden
+        onClick={onClose}
+        className={cn(
+          "fixed inset-x-0 top-14 bottom-0 z-30 bg-page/70 backdrop-blur-sm transition-opacity duration-200 md:hidden",
+          isOpen ? "opacity-100" : "pointer-events-none opacity-0"
+        )}
+      />
+
+      {/* Fixed below the h-14 navbar, so it overlays the canvas without pushing it. */}
+      <aside
+        aria-label="Projects"
+        inert={!isOpen}
+        className={cn(
+          "fixed top-16 bottom-2 left-2 z-40 flex w-72 flex-col rounded-2xl border border-surface-border bg-surface/95 shadow-2xl backdrop-blur-md transition-transform duration-200 ease-out",
+          // The extra 0.5rem covers the left offset so nothing peeks in when closed.
+          isOpen ? "translate-x-0" : "-translate-x-[calc(100%+0.5rem)]"
+        )}
+      >
+        <div className="flex items-center justify-between border-b border-surface-border py-2 pr-2 pl-4">
+          <h2 className="text-sm font-medium text-copy-primary">Projects</h2>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onClose}
+            aria-label="Close sidebar"
+          >
+            <X className="size-5" />
+          </Button>
+        </div>
+
+        <Tabs defaultValue="my-projects" className="min-h-0 flex-1 p-3">
+          <TabsList className="w-full">
+            <TabsTrigger value="my-projects">My Projects</TabsTrigger>
+            <TabsTrigger value="shared">Shared</TabsTrigger>
+          </TabsList>
+          <TabsContent value="my-projects" className="min-h-0 overflow-y-auto">
+            {ownedProjects.length > 0 ? (
+              <ProjectList
+                projects={ownedProjects}
+                onRename={onRenameProject}
+                onDelete={onDeleteProject}
+              />
+            ) : (
+              <EmptyState icon={FolderOpen} message="No projects yet" />
+            )}
+          </TabsContent>
+          <TabsContent value="shared" className="min-h-0 overflow-y-auto">
+            {sharedProjects.length > 0 ? (
+              <ProjectList
+                projects={sharedProjects}
+                onRename={onRenameProject}
+                onDelete={onDeleteProject}
+              />
+            ) : (
+              <EmptyState icon={Users} message="Nothing shared with you yet" />
+            )}
+          </TabsContent>
+        </Tabs>
+
+        <div className="border-t border-surface-border p-3">
+          <Button size="lg" className="w-full" onClick={onCreateProject}>
+            <Plus />
+            New Project
+          </Button>
+        </div>
+      </aside>
+    </>
   )
 }
