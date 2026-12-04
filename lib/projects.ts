@@ -114,8 +114,8 @@ export async function renameOwnedProject(
     data: { name },
   })
   if (count === 0) return null
-  return prisma.project.findUnique({
-    where: { id: projectId },
+  return prisma.project.findFirst({
+    where: { id: projectId, ownerId },
     select: projectSelect,
   })
 }
