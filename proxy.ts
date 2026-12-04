@@ -1,6 +1,7 @@
 import { clerkMiddleware } from "@clerk/nextjs/server"
 
-import { isPublicRoute } from "@/lib/auth-routes"
+import { unauthorized } from "@/lib/api-response"
+import { isApiRoute, isPublicRoute } from "@/lib/auth-routes"
 
 // Protect everything except the public auth pages. Pages and handlers still
 // check auth themselves (`auth.protect()`); this is the default gate.
@@ -9,6 +10,8 @@ export default clerkMiddleware(async (auth, request) => {
 
   const { isAuthenticated, redirectToSignIn } = await auth()
   if (!isAuthenticated) {
+    // API clients get a 401, not a redirect to the sign-in page.
+    if (isApiRoute(request.nextUrl.pathname)) return unauthorized()
     return redirectToSignIn({ returnBackUrl: request.url })
   }
 })

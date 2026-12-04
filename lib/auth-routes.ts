@@ -28,6 +28,11 @@ function toPathname(url: string): string {
 
 const publicRoutes = [signInUrl, signUpUrl].map(toPathname)
 
+/** True for route handlers under `/api`, which answer 401 instead of redirecting. */
+export function isApiRoute(pathname: string): boolean {
+  return pathname === "/api" || pathname.startsWith("/api/")
+}
+
 /** True for the auth pages and anything under them (Clerk's catch-all steps). */
 export function isPublicRoute(pathname: string): boolean {
   return publicRoutes.some(

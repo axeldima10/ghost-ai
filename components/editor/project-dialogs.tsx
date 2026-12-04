@@ -5,30 +5,40 @@ import { useRef } from "react"
 import { EditorDialog } from "@/components/editor/editor-dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import type { ProjectDialogs as ProjectDialogsState } from "@/hooks/use-project-dialogs"
+import type { ProjectActions } from "@/hooks/use-project-actions"
 
 const CREATE_FORM_ID = "create-project-form"
 const RENAME_FORM_ID = "rename-project-form"
 
 interface ProjectDialogsProps {
-  dialogs: ProjectDialogsState
+  actions: ProjectActions
 }
 
-/** The Create, Rename and Delete project dialogs, driven by useProjectDialogs. */
-export function ProjectDialogs({ dialogs }: ProjectDialogsProps) {
+function DialogError({ message }: { message: string | null }) {
+  if (!message) return null
+  return (
+    <p role="alert" className="text-sm text-destructive">
+      {message}
+    </p>
+  )
+}
+
+/** The Create, Rename and Delete project dialogs, driven by useProjectActions. */
+export function ProjectDialogs({ actions }: ProjectDialogsProps) {
   const createInputRef = useRef<HTMLInputElement>(null)
   const renameInputRef = useRef<HTMLInputElement>(null)
   const {
     openDialog,
     targetProject,
     name,
-    slug,
+    roomId,
     canSubmit,
     isSubmitting,
+    error,
     setName,
     close,
     submit,
-  } = dialogs
+  } = actions
 
   function handleOpenChange(open: boolean) {
     if (!open) close()
@@ -74,13 +84,14 @@ export function ProjectDialogs({ dialogs }: ProjectDialogsProps) {
             disabled={isSubmitting}
           />
           <p className="text-xs text-copy-muted" aria-live="polite">
-            Slug:{" "}
-            {slug ? (
-              <span className="font-mono text-copy-secondary">{slug}</span>
+            Room ID:{" "}
+            {roomId ? (
+              <span className="font-mono text-copy-secondary">{roomId}</span>
             ) : (
               <span className="text-copy-faint">enter a name</span>
             )}
           </p>
+          <DialogError message={error} />
         </form>
       </EditorDialog>
 
@@ -122,6 +133,7 @@ export function ProjectDialogs({ dialogs }: ProjectDialogsProps) {
             autoComplete="off"
             disabled={isSubmitting}
           />
+          <DialogError message={error} />
         </form>
       </EditorDialog>
 
@@ -149,7 +161,9 @@ export function ProjectDialogs({ dialogs }: ProjectDialogsProps) {
             </Button>
           </>
         }
-      />
+      >
+        <DialogError message={error} />
+      </EditorDialog>
     </>
   )
 }
