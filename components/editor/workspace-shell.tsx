@@ -5,7 +5,7 @@ import { useRef, useState } from "react"
 import { Share2, Sparkles } from "lucide-react"
 
 import { AiSidebar } from "@/components/editor/ai-sidebar"
-import { CanvasPlaceholder } from "@/components/editor/canvas-placeholder"
+import { CanvasRoom } from "@/components/editor/canvas-room"
 import { EditorShell } from "@/components/editor/editor-shell"
 import { ShareDialog } from "@/components/editor/share-dialog"
 import { Button } from "@/components/ui/button"
@@ -65,7 +65,7 @@ export function WorkspaceShell({
         </>
       }
     >
-      <CanvasPlaceholder />
+      <CanvasRoom roomId={project.id} />
       <AiSidebar isOpen={isAiOpen} onClose={closeAi} />
       <ShareDialog projectName={project.name} share={share} />
     </EditorShell>

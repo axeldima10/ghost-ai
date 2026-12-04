@@ -93,3 +93,20 @@ export async function parseRenameProjectInput(
   }
   return { ok: true, value: { name: name.trim() } }
 }
+
+/**
+ * Liveblocks auth: `room` is required. The Liveblocks client sends it as
+ * `{ room }`; the room ID is the project ID.
+ */
+export async function parseLiveblocksAuthInput(
+  request: Request,
+): Promise<ParseResult<{ room: string }>> {
+  const body = await readJsonObject(request)
+  if (!body.ok) return body
+
+  const { room } = body.value
+  if (typeof room !== "string" || room.trim() === "") {
+    return { ok: false, error: "`room` must be a non-empty string" }
+  }
+  return { ok: true, value: { room } }
+}

@@ -15,6 +15,9 @@ export interface CurrentIdentity {
   primaryEmail: string | null
 }
 
+/** The signed-in Clerk user, fetched from Clerk once per request. */
+const getCurrentClerkUser = cache(() => currentUser())
+
 /**
  * The signed-in user's identity, or null when signed out. Cached per request,
  * so a page that checks access and lists projects looks the user up once.
@@ -24,13 +27,36 @@ export const getCurrentIdentity = cache(
     const { userId } = await auth()
     if (!userId) return null
 
-    const user = await currentUser()
+    const user = await getCurrentClerkUser()
     const primary = user?.primaryEmailAddress
     const primaryEmail =
       primary?.verification?.status === "verified" ? primary.emailAddress : null
     return { userId, primaryEmail }
   },
 )
+
+/** How the signed-in user is shown to collaborators. */
+export interface CurrentProfile {
+  name: string
+  imageUrl: string
+}
+
+/**
+ * The signed-in user's display name and avatar, or null when signed out.
+ * Name falls back to username, then primary email, then "Anonymous".
+ */
+export async function getCurrentProfile(): Promise<CurrentProfile | null> {
+  const user = await getCurrentClerkUser()
+  if (!user) return null
+  return {
+    name:
+      user.fullName ??
+      user.username ??
+      user.primaryEmailAddress?.emailAddress ??
+      "Anonymous",
+    imageUrl: user.imageUrl,
+  }
+}
 
 /** The signed-in user's identity; redirects signed-out requests to sign-in. */
 export async function requireIdentity(): Promise<CurrentIdentity> {

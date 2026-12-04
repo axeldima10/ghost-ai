@@ -7,6 +7,13 @@
       "source": "clerk/skills",
       "sourceType": "github"
     },
+    "liveblocks-best-practices": {
+      "commit": "8244adfb6c8f8444285a24a800437feb3e7efc65",
+      "computedHash": "30e1ab5b88fa6fb183203ed7580b3f74057c480f66514416e7e2d9c62947feba",
+      "skillPath": "skills/liveblocks-best-practices/SKILL.md",
+      "source": "liveblocks/skills",
+      "sourceType": "github"
+    },
     "prisma-cli": {
       "commit": "8bc720f16102b3acce16e789c027f19b26492e87",
       "computedHash": "4a318f2d0d8b5d2ab63919a7a3a4fd862a323be979fad8dbf27c6ecfb560654f",
@@ -82,6 +89,13 @@
       "computedHash": "f6e8519788f89e6ee404091eba28236af67551e450f100c9595b208d840770d9",
       "skillPath": "prisma-upgrade-v7/SKILL.md",
       "source": "prisma/skills",
+      "sourceType": "github"
+    },
+    "yjs-best-practices": {
+      "commit": "8244adfb6c8f8444285a24a800437feb3e7efc65",
+      "computedHash": "a014fe8870c16e4cb10a38acf40ac730a4bd94f61235498c1269b476274d875b",
+      "skillPath": "skills/yjs-best-practices/SKILL.md",
+      "source": "liveblocks/skills",
       "sourceType": "github"
     }
   },

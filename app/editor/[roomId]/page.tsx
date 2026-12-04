@@ -3,7 +3,7 @@ import { WorkspaceShell } from "@/components/editor/workspace-shell"
 import { getEditorProjects } from "@/lib/editor-projects"
 import { getProjectAccess, requireIdentity } from "@/lib/project-access"
 
-/** A project workspace. The canvas is not built yet: this is the layout shell. */
+/** A project workspace: editor chrome around the collaborative canvas. */
 export default async function WorkspacePage({
   params,
 }: PageProps<"/editor/[roomId]">) {

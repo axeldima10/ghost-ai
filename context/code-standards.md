@@ -12,7 +12,7 @@
 - Strict mode is required throughout the project.
 - Avoid `any`; use explicit interfaces or narrowly scoped types.
 - Validate unknown external input at system boundaries before trusting it.
-- Use `interface` for object contracts.
+- Use `interface` for object contracts. Exception: types that must be JSON-compatible for a library (Liveblocks Presence and UserMeta info) are `type` aliases, because interfaces have no index signature.
 
 ## Next.js
 
