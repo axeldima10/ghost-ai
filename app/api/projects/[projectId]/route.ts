@@ -2,8 +2,8 @@ import { auth } from "@clerk/nextjs/server"
 
 import {
   badRequest,
-  forbidden,
   notFound,
+  ownershipError,
   unauthorized,
 } from "@/lib/api-response"
 import { parseRenameProjectInput } from "@/lib/project-input"
@@ -11,12 +11,7 @@ import {
   checkProjectOwnership,
   deleteOwnedProject,
   renameOwnedProject,
-  type OwnershipCheck,
 } from "@/lib/projects"
-
-function ownershipError(check: Exclude<OwnershipCheck, "owner">): Response {
-  return check === "forbidden" ? forbidden() : notFound()
-}
 
 /** Renames a project. Owner only. Body: `{ name: string }`. */
 export async function PATCH(

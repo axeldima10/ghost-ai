@@ -1,6 +1,6 @@
 "use client"
 
-import type { Ref } from "react"
+import type { ReactNode, Ref } from "react"
 
 import { UserButton } from "@clerk/nextjs"
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react"
@@ -11,12 +11,18 @@ interface EditorNavbarProps {
   isSidebarOpen: boolean
   onToggleSidebar: () => void
   toggleRef?: Ref<HTMLButtonElement>
+  /** Centre content, such as the open project's name. */
+  center?: ReactNode
+  /** Extra actions shown before the user button. */
+  actions?: ReactNode
 }
 
 export function EditorNavbar({
   isSidebarOpen,
   onToggleSidebar,
   toggleRef,
+  center,
+  actions,
 }: EditorNavbarProps) {
   const SidebarIcon = isSidebarOpen ? PanelLeftClose : PanelLeftOpen
 
@@ -34,8 +40,11 @@ export function EditorNavbar({
           <SidebarIcon className="size-5" />
         </Button>
       </div>
-      <div className="flex flex-1 items-center justify-center gap-2" />
+      <div className="flex min-w-0 flex-1 items-center justify-center gap-2">
+        {center}
+      </div>
       <div className="flex flex-1 items-center justify-end gap-2">
+        {actions}
         <UserButton />
       </div>
     </header>

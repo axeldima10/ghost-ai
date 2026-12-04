@@ -57,14 +57,14 @@ function ProjectList({ projects, actions }: ProjectListProps) {
       {projects.map((project) => (
         <li
           key={project.id}
-          className="group flex items-center gap-1 rounded-xl py-1 pr-1 pl-3 text-sm text-copy-secondary hover:bg-subtle"
+          className="group flex items-center gap-1 rounded-xl py-1 pr-1 pl-3 text-sm text-copy-secondary hover:bg-subtle has-aria-[current=page]:bg-accent-dim has-aria-[current=page]:text-brand"
         >
           <Link
             href={workspacePath(project.id)}
             aria-current={
               pathname === workspacePath(project.id) ? "page" : undefined
             }
-            className="min-w-0 flex-1 truncate rounded-lg py-1 outline-none focus-visible:text-copy-primary aria-[current=page]:font-medium aria-[current=page]:text-copy-primary"
+            className="min-w-0 flex-1 truncate rounded-lg py-1 outline-none focus-visible:text-copy-primary aria-[current=page]:font-medium"
           >
             {project.name}
           </Link>
