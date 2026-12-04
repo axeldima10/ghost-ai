@@ -1,4 +1,5 @@
-// Suspense boundary for the page's auth check (required by Cache Components).
+// Suspense boundary for the editor pages' auth checks and project queries
+// (required by Cache Components).
 export default function EditorLoading() {
   return null
 }

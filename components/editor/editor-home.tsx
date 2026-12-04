@@ -2,12 +2,12 @@
 
 import { Plus } from "lucide-react"
 
-import { useProjectDialogsContext } from "@/components/editor/project-dialogs-context"
+import { useProjectActionsContext } from "@/components/editor/project-actions-context"
 import { Button } from "@/components/ui/button"
 
 /** The /editor landing content shown when no project is open. */
 export function EditorHome() {
-  const { openCreate } = useProjectDialogsContext()
+  const { openCreate } = useProjectActionsContext()
 
   return (
     <div className="flex h-full flex-col items-center justify-center gap-6 px-6 text-center">

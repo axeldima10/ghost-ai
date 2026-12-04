@@ -9,16 +9,18 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react"
+import Link from "next/link"
+import { usePathname } from "next/navigation"
 
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { workspacePath } from "@/lib/editor-routes"
 import { cn } from "@/lib/utils"
-import type { ProjectSummary } from "@/types/project"
+import type { EditorProjects, ProjectSummary } from "@/types/project"
 
-interface ProjectSidebarProps {
+interface ProjectSidebarProps extends EditorProjects {
   isOpen: boolean
   onClose: () => void
-  projects: ProjectSummary[]
   onCreateProject: () => void
   onRenameProject: (project: ProjectSummary) => void
   onDeleteProject: (project: ProjectSummary) => void
@@ -40,11 +42,16 @@ function EmptyState({ icon: Icon, message }: EmptyStateProps) {
 
 interface ProjectListProps {
   projects: ProjectSummary[]
-  onRename: (project: ProjectSummary) => void
-  onDelete: (project: ProjectSummary) => void
+  /** Rename and delete handlers; omitted for shared projects, which only the owner may change. */
+  actions?: {
+    onRename: (project: ProjectSummary) => void
+    onDelete: (project: ProjectSummary) => void
+  }
 }
 
-function ProjectList({ projects, onRename, onDelete }: ProjectListProps) {
+function ProjectList({ projects, actions }: ProjectListProps) {
+  const pathname = usePathname()
+
   return (
     <ul className="flex flex-col gap-1">
       {projects.map((project) => (
@@ -52,15 +59,22 @@ function ProjectList({ projects, onRename, onDelete }: ProjectListProps) {
           key={project.id}
           className="group flex items-center gap-1 rounded-xl py-1 pr-1 pl-3 text-sm text-copy-secondary hover:bg-subtle"
         >
-          <span className="min-w-0 flex-1 truncate">{project.name}</span>
-          {/* Only the owner may rename or delete; shared projects get no actions. */}
-          {project.isOwner && (
+          <Link
+            href={workspacePath(project.id)}
+            aria-current={
+              pathname === workspacePath(project.id) ? "page" : undefined
+            }
+            className="min-w-0 flex-1 truncate rounded-lg py-1 outline-none focus-visible:text-copy-primary aria-[current=page]:font-medium aria-[current=page]:text-copy-primary"
+          >
+            {project.name}
+          </Link>
+          {actions && (
             // Always shown on touch screens; revealed on hover or focus from md up.
             <div className="flex shrink-0 items-center md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100">
               <Button
                 variant="ghost"
                 size="icon-sm"
-                onClick={() => onRename(project)}
+                onClick={() => actions.onRename(project)}
                 aria-label={`Rename ${project.name}`}
               >
                 <Pencil />
@@ -69,7 +83,7 @@ function ProjectList({ projects, onRename, onDelete }: ProjectListProps) {
                 variant="ghost"
                 size="icon-sm"
                 className="hover:text-destructive"
-                onClick={() => onDelete(project)}
+                onClick={() => actions.onDelete(project)}
                 aria-label={`Delete ${project.name}`}
               >
                 <Trash2 />
@@ -85,14 +99,12 @@ function ProjectList({ projects, onRename, onDelete }: ProjectListProps) {
 export function ProjectSidebar({
   isOpen,
   onClose,
-  projects,
+  ownedProjects,
+  sharedProjects,
   onCreateProject,
   onRenameProject,
   onDeleteProject,
 }: ProjectSidebarProps) {
-  const ownedProjects = projects.filter((project) => project.isOwner)
-  const sharedProjects = projects.filter((project) => !project.isOwner)
-
   return (
     <>
       {/* Mobile only: dims the canvas and closes the sidebar when tapped. */}
@@ -136,8 +148,7 @@ export function ProjectSidebar({
             {ownedProjects.length > 0 ? (
               <ProjectList
                 projects={ownedProjects}
-                onRename={onRenameProject}
-                onDelete={onDeleteProject}
+                actions={{ onRename: onRenameProject, onDelete: onDeleteProject }}
               />
             ) : (
               <EmptyState icon={FolderOpen} message="No projects yet" />
@@ -145,11 +156,7 @@ export function ProjectSidebar({
           </TabsContent>
           <TabsContent value="shared" className="min-h-0 overflow-y-auto">
             {sharedProjects.length > 0 ? (
-              <ProjectList
-                projects={sharedProjects}
-                onRename={onRenameProject}
-                onDelete={onDeleteProject}
-              />
+              <ProjectList projects={sharedProjects} />
             ) : (
               <EmptyState icon={Users} message="Nothing shared with you yet" />
             )}
