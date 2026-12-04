@@ -20,7 +20,13 @@ export const signUpUrl = readRoute(
   process.env.NEXT_PUBLIC_CLERK_SIGN_UP_URL,
 )
 
-const publicRoutes = [signInUrl, signUpUrl]
+// Clerk accepts a path or a full URL for these vars: match on the pathname.
+function toPathname(url: string): string {
+  const { pathname } = new URL(url, "http://localhost")
+  return pathname.replace(/\/+$/, "") || "/"
+}
+
+const publicRoutes = [signInUrl, signUpUrl].map(toPathname)
 
 /** True for the auth pages and anything under them (Clerk's catch-all steps). */
 export function isPublicRoute(pathname: string): boolean {
