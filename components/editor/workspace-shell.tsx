@@ -2,12 +2,14 @@
 
 import { useRef, useState } from "react"
 
-import { Share2, Sparkles } from "lucide-react"
+import { LayoutTemplate, Share2, Sparkles } from "lucide-react"
 
 import { AiSidebar } from "@/components/editor/ai-sidebar"
 import { CanvasRoom } from "@/components/editor/canvas-room"
+import type { CollaborativeCanvasHandle } from "@/components/editor/collaborative-canvas"
 import { EditorShell } from "@/components/editor/editor-shell"
 import { ShareDialog } from "@/components/editor/share-dialog"
+import { StarterTemplatesModal } from "@/components/editor/starter-templates-modal"
 import { Button } from "@/components/ui/button"
 import { useShareDialog } from "@/hooks/use-share-dialog"
 import { cn } from "@/lib/utils"
@@ -28,6 +30,8 @@ export function WorkspaceShell({
 }: WorkspaceShellProps) {
   const [isAiOpen, setIsAiOpen] = useState(false)
   const aiToggleRef = useRef<HTMLButtonElement>(null)
+  const [isTemplatesOpen, setIsTemplatesOpen] = useState(false)
+  const canvasRef = useRef<CollaborativeCanvasHandle>(null)
   const share = useShareDialog(project.id, isOwner)
 
   function closeAi() {
@@ -46,6 +50,10 @@ export function WorkspaceShell({
       }
       navbarActions={
         <>
+          <Button variant="outline" onClick={() => setIsTemplatesOpen(true)}>
+            <LayoutTemplate />
+            <span className="max-sm:sr-only">Templates</span>
+          </Button>
           <Button variant="outline" onClick={share.open}>
             <Share2 />
             <span className="max-sm:sr-only">Share</span>
@@ -65,9 +73,14 @@ export function WorkspaceShell({
         </>
       }
     >
-      <CanvasRoom roomId={project.id} />
+      <CanvasRoom roomId={project.id} canvasRef={canvasRef} />
       <AiSidebar isOpen={isAiOpen} onClose={closeAi} />
       <ShareDialog projectName={project.name} share={share} />
+      <StarterTemplatesModal
+        open={isTemplatesOpen}
+        onOpenChange={setIsTemplatesOpen}
+        onImport={(template) => canvasRef.current?.loadTemplate(template)}
+      />
     </EditorShell>
   )
 }

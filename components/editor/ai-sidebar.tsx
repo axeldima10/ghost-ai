@@ -18,9 +18,10 @@ export function AiSidebar({ isOpen, onClose }: AiSidebarProps) {
       aria-label="AI assistant"
       inert={!isOpen}
       className={cn(
-        "fixed top-16 right-2 bottom-2 z-40 flex w-80 max-w-[calc(100vw-1rem)] flex-col rounded-2xl border border-surface-border bg-surface/95 shadow-2xl backdrop-blur-md transition-transform duration-200 ease-out",
-        // The extra 0.5rem covers the right offset so nothing peeks in when closed.
-        isOpen ? "translate-x-0" : "translate-x-[calc(100%+0.5rem)]"
+        "fixed top-16 right-2 bottom-2 z-40 flex w-80 max-w-[calc(100vw-1rem)] flex-col rounded-2xl border border-surface-border bg-surface/95 shadow-2xl backdrop-blur-md transition-[translate,visibility] duration-200 ease-out",
+        // Closed: slide fully off-screen (the extra 0.5rem covers the right offset),
+        // then hide once the slide ends so no shadow or border can remain visible.
+        isOpen ? "visible translate-x-0" : "invisible translate-x-[calc(100%+0.5rem)]"
       )}
     >
       <div className="flex items-center justify-between border-b border-surface-border py-2 pr-2 pl-4">

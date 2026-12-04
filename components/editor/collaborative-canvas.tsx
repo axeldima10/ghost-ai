@@ -1,96 +1,74 @@
 "use client"
 
-import type { DragEvent } from "react"
+import { useImperativeHandle, useRef, type Ref } from "react"
 
+import {
+  useCanRedo,
+  useCanUndo,
+  useRedo,
+  useRoom,
+  useUndo,
+} from "@liveblocks/react"
 import { useLiveblocksFlow } from "@liveblocks/react-flow"
-import {
-  Background,
-  BackgroundVariant,
-  ConnectionMode,
-  MiniMap,
-  ReactFlow,
-  ReactFlowProvider,
-  useReactFlow,
-  type NodeTypes,
-} from "@xyflow/react"
-import "@xyflow/react/dist/style.css"
 
-import { CanvasNodeView } from "@/components/editor/canvas-node"
-import { ShapePanel } from "@/components/editor/shape-panel"
 import {
-  createShapeNode,
-  parseShapeDragPayload,
-  SHAPE_DRAG_MIME,
-} from "@/lib/canvas-shapes"
+  CanvasView,
+  type CanvasViewHandle,
+} from "@/components/editor/canvas-view"
 import {
-  CANVAS_NODE_TYPE,
-  type CanvasEdge,
-  type CanvasNode,
-} from "@/types/canvas"
+  instantiateTemplate,
+  type CanvasTemplate,
+} from "@/components/editor/starter-templates"
+import type { CanvasEdge, CanvasNode } from "@/types/canvas"
 
-const nodeTypes: NodeTypes = { [CANVAS_NODE_TYPE]: CanvasNodeView }
-
-/** The React Flow canvas, with nodes and edges synced through Liveblocks Storage. */
-export function CollaborativeCanvas() {
-  return (
-    <ReactFlowProvider>
-      <FlowCanvas />
-    </ReactFlowProvider>
-  )
+/** Imperative controls for the shared canvas, used by the editor chrome. */
+export interface CollaborativeCanvasHandle {
+  /** Replaces every node and edge on the canvas with the template's. */
+  loadTemplate: (template: CanvasTemplate) => void
 }
 
-function FlowCanvas() {
-  const { nodes, edges, onNodesChange, onEdgesChange, onConnect, onDelete } =
-    useLiveblocksFlow<CanvasNode, CanvasEdge>({
-      suspense: true,
-      nodes: { initial: [] },
-      edges: { initial: [] },
-    })
-  const { screenToFlowPosition } = useReactFlow<CanvasNode, CanvasEdge>()
+interface CollaborativeCanvasProps {
+  ref?: Ref<CollaborativeCanvasHandle>
+}
 
-  function handleDragOver(event: DragEvent<HTMLDivElement>) {
-    if (!event.dataTransfer.types.includes(SHAPE_DRAG_MIME)) return
-    event.preventDefault()
-    event.dataTransfer.dropEffect = "move"
-  }
+/** The canvas, with nodes and edges synced through Liveblocks Storage. */
+export function CollaborativeCanvas({ ref }: CollaborativeCanvasProps) {
+  const flow = useLiveblocksFlow<CanvasNode, CanvasEdge>({
+    suspense: true,
+    nodes: { initial: [] },
+    edges: { initial: [] },
+  })
+  const room = useRoom()
+  const undo = useUndo()
+  const redo = useRedo()
+  const canUndo = useCanUndo()
+  const canRedo = useCanRedo()
+  const viewRef = useRef<CanvasViewHandle>(null)
 
-  function handleDrop(event: DragEvent<HTMLDivElement>) {
-    const payload = parseShapeDragPayload(
-      event.dataTransfer.getData(SHAPE_DRAG_MIME),
-    )
-    if (!payload) return
-    event.preventDefault()
-
-    const center = screenToFlowPosition({
-      x: event.clientX,
-      y: event.clientY,
-    })
-    onNodesChange([{ type: "add", item: createShapeNode(payload, center) }])
-  }
+  useImperativeHandle(ref, () => ({
+    loadTemplate(template) {
+      const { nodes, edges } = instantiateTemplate(template)
+      // One batch: collaborators see a single replacement and one undo
+      // restores the previous canvas. Liveblocks' flow ignores `remove`
+      // changes, so the clear goes through `onDelete`.
+      room.batch(() => {
+        flow.onDelete({ nodes: flow.nodes, edges: flow.edges })
+        flow.onNodesChange(nodes.map((item) => ({ type: "add", item })))
+        flow.onEdgesChange(edges.map((item) => ({ type: "add", item })))
+      })
+      viewRef.current?.fitView()
+    },
+  }))
 
   return (
-    <div
-      className="relative size-full"
-      onDragOver={handleDragOver}
-      onDrop={handleDrop}
-    >
-      <ReactFlow
-        nodes={nodes}
-        edges={edges}
-        nodeTypes={nodeTypes}
-        onNodesChange={onNodesChange}
-        onEdgesChange={onEdgesChange}
-        onConnect={onConnect}
-        onDelete={onDelete}
-        connectionMode={ConnectionMode.Loose}
-        fitView
-        colorMode="dark"
-        className="[--xy-background-color:var(--bg-base)]"
-      >
-        <Background variant={BackgroundVariant.Dots} />
-        <MiniMap<CanvasNode> nodeColor={(node) => node.data.color} />
-      </ReactFlow>
-      <ShapePanel />
-    </div>
+    <CanvasView
+      ref={viewRef}
+      nodes={flow.nodes}
+      edges={flow.edges}
+      onNodesChange={flow.onNodesChange}
+      onEdgesChange={flow.onEdgesChange}
+      onDelete={flow.onDelete}
+      history={{ undo, redo, canUndo, canRedo }}
+    />
   )
 }
