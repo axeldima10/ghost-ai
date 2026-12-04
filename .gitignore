@@ -42,3 +42,5 @@ next-env.d.ts
 
 # local archive
 context.zip
+.prisma-composer/
+.alchemy/
