@@ -12,10 +12,15 @@
     "@base-ui/react": "^1.9.0",
     "@clerk/nextjs": "^7.10.13",
     "@clerk/ui": "^1.47.1",
+    "@prisma/composer": "0.40.0",
+    "@prisma/composer-prisma-cloud": "0.40.0",
+    "@prisma/orm-postgres": "8.0.0-rc.25",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
+    "effect": "4.1.4",
     "lucide-react": "^1.87.0",
     "next": "16.5.0",
+    "pg": "^8.22.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "shadcn": "^4.24.0",
@@ -24,11 +29,19 @@
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
+    "@types/pg": "^8.20.0",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.0",
+    "prisma": "8.0.0-rc.35",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
+  },
+  "overrides": {
+    "@effect/platform-bun": "4.1.4",
+    "@effect/platform-node": "4.1.4",
+    "@effect/platform-node-shared": "4.1.4",
+    "effect": "4.1.4"
   }
 }
