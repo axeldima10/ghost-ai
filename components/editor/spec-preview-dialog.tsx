@@ -41,7 +41,9 @@ export function SpecPreviewDialog({
       }}
       title={spec?.fileName ?? "Spec"}
       description={createdLabel ? `Generated ${createdLabel}` : undefined}
-      contentClassName="sm:max-w-3xl"
+      // A column capped at the viewport: the body (60vh at most) shrinks so
+      // the header and footer stay on screen and only the body scrolls.
+      contentClassName="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-3xl"
       footer={
         spec &&
         downloadUrl && (
@@ -68,7 +70,7 @@ function SpecPreviewBody({ url }: { url: string }) {
   const { markdown, isLoading, error } = useSpecContent(url)
 
   return (
-    <ScrollArea className="-mx-2 h-[60vh] min-h-0">
+    <ScrollArea className="-mx-2 h-[60vh] min-h-0 shrink">
       <div className="px-2">
         {isLoading && (
           <p
