@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, type ReactNode } from "react"
+import { useState, type ReactNode, type Ref } from "react"
 
 import {
   ClientSideSuspense,
@@ -11,15 +11,20 @@ import {
 
 import { CanvasErrorBoundary } from "@/components/editor/canvas-error-boundary"
 import { CanvasError, CanvasLoading } from "@/components/editor/canvas-status"
-import { CollaborativeCanvas } from "@/components/editor/collaborative-canvas"
+import {
+  CollaborativeCanvas,
+  type CollaborativeCanvasHandle,
+} from "@/components/editor/collaborative-canvas"
 
 interface CanvasRoomProps {
   /** The project ID, which is also the Liveblocks room ID. */
   roomId: string
+  /** Receives the canvas controls once the room has loaded. */
+  canvasRef?: Ref<CollaborativeCanvasHandle>
 }
 
 /** Connects to the project's Liveblocks room and renders the shared canvas. */
-export function CanvasRoom({ roomId }: CanvasRoomProps) {
+export function CanvasRoom({ roomId, canvasRef }: CanvasRoomProps) {
   return (
     <LiveblocksProvider authEndpoint="/api/liveblocks-auth">
       <RoomProvider
@@ -29,7 +34,7 @@ export function CanvasRoom({ roomId }: CanvasRoomProps) {
         <CanvasErrorBoundary fallback={<CanvasError />}>
           <RoomConnectionGuard>
             <ClientSideSuspense fallback={<CanvasLoading />}>
-              <CollaborativeCanvas />
+              <CollaborativeCanvas ref={canvasRef} />
             </ClientSideSuspense>
           </RoomConnectionGuard>
         </CanvasErrorBoundary>

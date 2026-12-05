@@ -32,6 +32,9 @@ export const DEFAULT_SHAPE_SIZES: Record<NodeShape, ShapeSize> = {
   hexagon: { width: 150, height: 90 },
 }
 
+/** Smallest size a node can be resized to, whatever its shape. */
+export const MIN_NODE_SIZE: ShapeSize = { width: 60, height: 40 }
+
 export function createShapeDragPayload(shape: NodeShape): ShapeDragPayload {
   return { shape, ...DEFAULT_SHAPE_SIZES[shape] }
 }
