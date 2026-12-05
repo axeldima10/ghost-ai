@@ -22,8 +22,8 @@ interface CanvasRoomProps {
   roomId: string
   /** Receives the canvas controls once the room has loaded. */
   canvasRef?: Ref<CollaborativeCanvasHandle>
-  /** Called whenever the canvas save status changes. */
-  onSaveStatusChange?: (status: SaveStatus) => void
+  /** Called whenever the save status changes; null while saving is blocked. */
+  onSaveStatusChange?: (status: SaveStatus | null) => void
 }
 
 /** Connects to the project's Liveblocks room and renders the shared canvas. */

@@ -37,7 +37,7 @@ export function useCollaborators(): Collaborator[] {
   return useOthers(
     (others) =>
       others
-        .filter((other) => other.id !== currentUserId)
+        .filter((other) => currentUserId !== null && other.id !== currentUserId)
         .map((other) => ({ connectionId: other.connectionId, ...other.info })),
     isSameCollaboratorList,
   )

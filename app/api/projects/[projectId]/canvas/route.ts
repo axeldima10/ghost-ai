@@ -14,7 +14,8 @@ import { getProjectCanvasPath, setProjectCanvasPath } from "@/lib/projects"
 
 /**
  * The project's saved canvas: `{ canvas: { nodes, edges } | null }`, null
- * when nothing has been saved yet. Owner or collaborator only.
+ * when nothing has been saved yet; 502 when a recorded save cannot be read.
+ * Owner or collaborator only.
  */
 export async function GET(
   _request: Request,
@@ -31,6 +32,9 @@ export async function GET(
 
   try {
     const canvas = await downloadCanvasSnapshot(canvasUrl)
+    // A recorded save that is missing or invalid is a failure, not "never
+    // saved": answering null would let autosave overwrite it.
+    if (!canvas) return jsonError(502, "Could not load the saved canvas")
     return Response.json({ canvas })
   } catch (error) {
     console.error("Loading the canvas from Blob failed", error)

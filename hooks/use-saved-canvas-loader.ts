@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react"
 import { useRoom } from "@liveblocks/react"
 
 import { requestApi } from "@/lib/api-client"
-import { parseCanvasSnapshot } from "@/lib/canvas-snapshot"
+import { parseCanvasSnapshot, toCanvasSnapshot } from "@/lib/canvas-snapshot"
 import type { CanvasEdge, CanvasNode } from "@/types/canvas"
 
 /**
@@ -13,6 +13,16 @@ import type { CanvasEdge, CanvasNode } from "@/types/canvas"
  * skipped, `error` when it could not be fetched.
  */
 export type SavedCanvasLoadState = "checking" | "ready" | "error"
+
+export interface SavedCanvasLoad {
+  state: SavedCanvasLoadState
+  /**
+   * Once `ready`: JSON (`toCanvasSnapshot`) of the canvas known to match the
+   * saved copy, or null when the room holds edits that may not be saved yet
+   * (someone drew while the saved canvas was being fetched).
+   */
+  persistedJson: string | null
+}
 
 interface SavedCanvasLoaderOptions {
   projectId: string
@@ -32,11 +42,17 @@ export function useSavedCanvasLoader({
   nodes,
   edges,
   replaceCanvas,
-}: SavedCanvasLoaderOptions): SavedCanvasLoadState {
+}: SavedCanvasLoaderOptions): SavedCanvasLoad {
   const room = useRoom()
   const isRoomEmpty = nodes.length === 0 && edges.length === 0
-  const [state, setState] = useState<SavedCanvasLoadState>(
-    isRoomEmpty ? "checking" : "ready",
+  // A room with content at mount is live collaboration, taken as saved.
+  const [load, setLoad] = useState<SavedCanvasLoad>(() =>
+    isRoomEmpty
+      ? { state: "checking", persistedJson: null }
+      : {
+          state: "ready",
+          persistedJson: JSON.stringify(toCanvasSnapshot(nodes, edges)),
+        },
   )
 
   const latestRef = useRef({ isRoomEmpty, replaceCanvas })
@@ -44,7 +60,7 @@ export function useSavedCanvasLoader({
     latestRef.current = { isRoomEmpty, replaceCanvas }
   }, [isRoomEmpty, replaceCanvas])
 
-  const initialStateRef = useRef(state)
+  const initialStateRef = useRef(load.state)
   useEffect(() => {
     if (initialStateRef.current !== "checking") return
     let isCancelled = false
@@ -59,17 +75,28 @@ export function useSavedCanvasLoader({
           typeof data === "object" && data !== null && "canvas" in data
             ? parseCanvasSnapshot(data.canvas)
             : null
-        // Someone may have drawn while the request was in flight.
-        if (canvas && latestRef.current.isRoomEmpty) {
+        // Someone may have drawn while the request was in flight: keep their
+        // edits and report nothing as saved, so autosave writes them.
+        if (!latestRef.current.isRoomEmpty) {
+          setLoad({ state: "ready", persistedJson: null })
+          return
+        }
+        if (canvas) {
           latestRef.current.replaceCanvas(canvas.nodes, canvas.edges)
           // Loading is not an edit: it should not be undoable.
           room.history.clear()
         }
-        setState("ready")
+        const persisted = canvas ?? { nodes: [], edges: [] }
+        setLoad({
+          state: "ready",
+          persistedJson: JSON.stringify(
+            toCanvasSnapshot(persisted.nodes, persisted.edges),
+          ),
+        })
       } catch (error) {
         if (isCancelled) return
         console.error("Loading the saved canvas failed", error)
-        setState("error")
+        setLoad({ state: "error", persistedJson: null })
       }
     }
 
@@ -79,5 +106,5 @@ export function useSavedCanvasLoader({
     }
   }, [projectId, room])
 
-  return state
+  return load
 }

@@ -35,7 +35,7 @@ export function WorkspaceShell({
   const [isTemplatesOpen, setIsTemplatesOpen] = useState(false)
   const canvasRef = useRef<CollaborativeCanvasHandle>(null)
   const share = useShareDialog(project.id, isOwner)
-  // Null until the room has loaded the canvas.
+  // Null until the room and the saved canvas have loaded.
   const [saveStatus, setSaveStatus] = useState<SaveStatus | null>(null)
 
   function closeAi() {

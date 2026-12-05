@@ -38,8 +38,8 @@ interface CollaborativeCanvasProps {
   /** The project ID, which is also the Liveblocks room ID. */
   projectId: string
   ref?: Ref<CollaborativeCanvasHandle>
-  /** Called whenever the canvas save status changes. */
-  onSaveStatusChange?: (status: SaveStatus) => void
+  /** Called whenever the save status changes; null while saving is blocked. */
+  onSaveStatusChange?: (status: SaveStatus | null) => void
 }
 
 /**
@@ -68,7 +68,7 @@ export function CollaborativeCanvas({
   const nodes = flow.nodes ?? []
   const edges = flow.edges ?? []
 
-  const loadState = useSavedCanvasLoader({
+  const savedCanvas = useSavedCanvasLoader({
     projectId,
     nodes,
     edges,
@@ -78,18 +78,22 @@ export function CollaborativeCanvas({
     projectId,
     nodes,
     edges,
-    enabled: loadState === "ready",
+    enabled: savedCanvas.state === "ready",
+    persistedJson: savedCanvas.persistedJson,
   })
+  // While the saved canvas is being fetched the room may still be empty, so
+  // even a manual save could overwrite it.
+  const isCheckingSavedCanvas = savedCanvas.state === "checking"
   // A failed load pauses autosave (it could overwrite the saved canvas)
   // until the user saves by hand.
   const saveStatus: SaveStatus =
-    autosave.status === "idle" && loadState === "error"
+    autosave.status === "idle" && savedCanvas.state === "error"
       ? "error"
       : autosave.status
 
   useEffect(() => {
-    onSaveStatusChange?.(saveStatus)
-  }, [onSaveStatusChange, saveStatus])
+    onSaveStatusChange?.(isCheckingSavedCanvas ? null : saveStatus)
+  }, [onSaveStatusChange, isCheckingSavedCanvas, saveStatus])
 
   // UI adapter for the editor chrome; the write itself is `replaceCanvas`.
   useImperativeHandle(ref, () => ({
@@ -98,7 +102,9 @@ export function CollaborativeCanvas({
       replaceCanvas(nodes, edges)
       viewRef.current?.fitView()
     },
-    saveNow: autosave.saveNow,
+    saveNow() {
+      if (!isCheckingSavedCanvas) autosave.saveNow()
+    },
   }))
 
   return (

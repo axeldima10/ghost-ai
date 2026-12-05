@@ -24,10 +24,15 @@ interface CanvasAutosaveOptions {
   /**
    * Whether changes are saved automatically. Keep false until the saved
    * canvas has been loaded (or skipped), so an empty room never overwrites
-   * it. The canvas at the moment it turns true is taken as already saved.
-   * A successful manual save enables autosave too.
+   * it. A successful manual save enables autosave too.
    */
   enabled: boolean
+  /**
+   * JSON (`toCanvasSnapshot`) of the canvas known to be saved when autosave
+   * starts; that canvas is not written back. Null when unknown: the current
+   * canvas is then saved.
+   */
+  persistedJson: string | null
 }
 
 export interface CanvasAutosave {
@@ -46,6 +51,7 @@ export function useCanvasAutosave({
   nodes,
   edges,
   enabled,
+  persistedJson,
 }: CanvasAutosaveOptions): CanvasAutosave {
   const [status, setStatus] = useState<SaveStatus>("idle")
   const [hasSaved, setHasSaved] = useState(false)
@@ -94,6 +100,17 @@ export function useCanvasAutosave({
         const queued: PendingSave | null = queuedRef.current
         queuedRef.current = null
         current = queued && queued.json !== lastSavedRef.current ? queued : null
+        // After a success, also send the latest canvas if it still differs,
+        // even when its debounce is pending or it matches an older save. Not
+        // after a failure, so a broken save is not retried in a loop.
+        if (!current && !failed) {
+          const latest = latestRef.current
+          if (latest.json !== lastSavedRef.current) {
+            if (timerRef.current) clearTimeout(timerRef.current)
+            timerRef.current = null
+            current = latest
+          }
+        }
       }
       isSavingRef.current = false
       setStatus(failed ? "error" : "saved")
@@ -101,18 +118,24 @@ export function useCanvasAutosave({
     [projectId],
   )
 
-  // The canvas as autosave starts is what was just loaded (or already in the
-  // room), so it is not written back.
+  // What the loader knows to be saved is not written back.
   const wasActiveRef = useRef(false)
   useEffect(() => {
     if (isActive && !wasActiveRef.current && lastSavedRef.current === null) {
-      lastSavedRef.current = latestRef.current.json
+      lastSavedRef.current = persistedJson
     }
     wasActiveRef.current = isActive
-  }, [isActive])
+  }, [isActive, persistedJson])
 
   useEffect(() => {
-    if (!isActive || pending.json === lastSavedRef.current) return
+    if (!isActive) return
+    if (pending.json === lastSavedRef.current) {
+      // Back to the saved canvas (e.g. an undo) before the debounce ran.
+      if (!isSavingRef.current) {
+        setStatus((current) => (current === "idle" ? "idle" : "saved"))
+      }
+      return
+    }
     setStatus("saving")
     timerRef.current = setTimeout(() => {
       timerRef.current = null
