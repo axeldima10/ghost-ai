@@ -1,33 +1,57 @@
 "use client"
 
-import { useImperativeHandle, useRef, type Ref } from "react"
+import { useEffect, useImperativeHandle, useRef, type Ref } from "react"
 
-import { useCanRedo, useCanUndo, useRedo, useUndo } from "@liveblocks/react"
+import {
+  useCanRedo,
+  useCanUndo,
+  useRedo,
+  useUndo,
+  useUpdateMyPresence,
+} from "@liveblocks/react"
 import { useLiveblocksFlow } from "@liveblocks/react-flow"
 
 import {
   CanvasView,
   type CanvasViewHandle,
 } from "@/components/editor/canvas-view"
+import { LiveCursors } from "@/components/editor/live-cursors"
+import { PresenceAvatars } from "@/components/editor/presence-avatars"
 import {
   instantiateTemplate,
   type CanvasTemplate,
 } from "@/components/editor/starter-templates"
+import { useCanvasAutosave, type SaveStatus } from "@/hooks/use-canvas-autosave"
 import { useReplaceCanvas } from "@/hooks/use-replace-canvas"
+import { useSavedCanvasLoader } from "@/hooks/use-saved-canvas-loader"
 import type { CanvasEdge, CanvasNode } from "@/types/canvas"
 
 /** Imperative controls for the shared canvas, used by the editor chrome. */
 export interface CollaborativeCanvasHandle {
   /** Replaces every node and edge on the canvas with the template's. */
   loadTemplate: (template: CanvasTemplate) => void
+  /** Saves the canvas now instead of waiting for autosave. */
+  saveNow: () => void
 }
 
 interface CollaborativeCanvasProps {
+  /** The project ID, which is also the Liveblocks room ID. */
+  projectId: string
   ref?: Ref<CollaborativeCanvasHandle>
+  /** Called whenever the canvas save status changes. */
+  onSaveStatusChange?: (status: SaveStatus) => void
 }
 
-/** The canvas, with nodes and edges synced through Liveblocks Storage. */
-export function CollaborativeCanvas({ ref }: CollaborativeCanvasProps) {
+/**
+ * The canvas, with nodes and edges synced through Liveblocks Storage, and the
+ * room's presence: live cursors and the participant avatar group. Loads the
+ * saved canvas into an empty room and autosaves changes to Vercel Blob.
+ */
+export function CollaborativeCanvas({
+  projectId,
+  ref,
+  onSaveStatusChange,
+}: CollaborativeCanvasProps) {
   const flow = useLiveblocksFlow<CanvasNode, CanvasEdge>({
     suspense: true,
     nodes: { initial: [] },
@@ -38,8 +62,34 @@ export function CollaborativeCanvas({ ref }: CollaborativeCanvasProps) {
   const canUndo = useCanUndo()
   const canRedo = useCanRedo()
   const viewRef = useRef<CanvasViewHandle>(null)
+  const updateMyPresence = useUpdateMyPresence()
 
   const replaceCanvas = useReplaceCanvas(flow)
+  const nodes = flow.nodes ?? []
+  const edges = flow.edges ?? []
+
+  const loadState = useSavedCanvasLoader({
+    projectId,
+    nodes,
+    edges,
+    replaceCanvas,
+  })
+  const autosave = useCanvasAutosave({
+    projectId,
+    nodes,
+    edges,
+    enabled: loadState === "ready",
+  })
+  // A failed load pauses autosave (it could overwrite the saved canvas)
+  // until the user saves by hand.
+  const saveStatus: SaveStatus =
+    autosave.status === "idle" && loadState === "error"
+      ? "error"
+      : autosave.status
+
+  useEffect(() => {
+    onSaveStatusChange?.(saveStatus)
+  }, [onSaveStatusChange, saveStatus])
 
   // UI adapter for the editor chrome; the write itself is `replaceCanvas`.
   useImperativeHandle(ref, () => ({
@@ -48,6 +98,7 @@ export function CollaborativeCanvas({ ref }: CollaborativeCanvasProps) {
       replaceCanvas(nodes, edges)
       viewRef.current?.fitView()
     },
+    saveNow: autosave.saveNow,
   }))
 
   return (
@@ -59,6 +110,10 @@ export function CollaborativeCanvas({ ref }: CollaborativeCanvasProps) {
       onEdgesChange={flow.onEdgesChange}
       onDelete={flow.onDelete}
       history={{ undo, redo, canUndo, canRedo }}
-    />
+      onCursorMove={(cursor) => updateMyPresence({ cursor })}
+    >
+      <LiveCursors />
+      <PresenceAvatars />
+    </CanvasView>
   )
 }

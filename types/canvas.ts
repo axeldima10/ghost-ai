@@ -62,3 +62,12 @@ export type CanvasEdgeData = {
 }
 
 export type CanvasEdge = Edge<CanvasEdgeData, typeof CANVAS_EDGE_TYPE>
+
+/**
+ * A saved copy of the canvas: what autosave writes to Vercel Blob and what
+ * the editor loads back into an empty room.
+ */
+export interface CanvasSnapshot {
+  nodes: CanvasNode[]
+  edges: CanvasEdge[]
+}

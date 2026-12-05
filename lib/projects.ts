@@ -130,3 +130,26 @@ export async function deleteOwnedProject(
   })
   return count > 0
 }
+
+/** The project's saved canvas blob URL; null when it has none or is missing. */
+export async function getProjectCanvasPath(
+  projectId: string,
+): Promise<string | null> {
+  const project = await prisma.project.findUnique({
+    where: { id: projectId },
+    select: { canvasJsonPath: true },
+  })
+  return project?.canvasJsonPath ?? null
+}
+
+/** Records the project's canvas blob URL; false when the project is gone. */
+export async function setProjectCanvasPath(
+  projectId: string,
+  canvasJsonPath: string,
+): Promise<boolean> {
+  const { count } = await prisma.project.updateMany({
+    where: { id: projectId },
+    data: { canvasJsonPath },
+  })
+  return count > 0
+}

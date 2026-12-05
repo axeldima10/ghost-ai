@@ -1,6 +1,12 @@
 "use client"
 
-import { useImperativeHandle, type DragEvent, type Ref } from "react"
+import {
+  useImperativeHandle,
+  type DragEvent,
+  type MouseEvent,
+  type ReactNode,
+  type Ref,
+} from "react"
 
 import {
   Background,
@@ -19,6 +25,7 @@ import {
   type OnDelete,
   type OnEdgesChange,
   type OnNodesChange,
+  type XYPosition,
 } from "@xyflow/react"
 import "@xyflow/react/dist/style.css"
 
@@ -114,6 +121,13 @@ export interface CanvasViewProps {
   onEdgesChange: OnEdgesChange<CanvasEdge>
   onDelete: OnDelete<CanvasNode, CanvasEdge>
   history: CanvasHistory
+  /**
+   * The local pointer over the canvas, in flow coordinates; null once it
+   * leaves. Used to broadcast the cursor to other participants.
+   */
+  onCursorMove?: (position: XYPosition | null) => void
+  /** Overlays rendered over the canvas, inside the React Flow provider. */
+  children?: ReactNode
 }
 
 /**
@@ -136,6 +150,8 @@ function CanvasSurface({
   onEdgesChange,
   onDelete,
   history,
+  onCursorMove,
+  children,
 }: CanvasViewProps) {
   const reactFlow = useReactFlow<CanvasNode, CanvasEdge>()
   const { screenToFlowPosition } = reactFlow
@@ -179,6 +195,12 @@ function CanvasSurface({
     onNodesChange([{ type: "add", item: createShapeNode(payload, center) }])
   }
 
+  function handleMouseMove(event: MouseEvent) {
+    onCursorMove?.(
+      screenToFlowPosition({ x: event.clientX, y: event.clientY }),
+    )
+  }
+
   return (
     <div
       className="relative size-full"
@@ -196,6 +218,8 @@ function CanvasSurface({
         onConnect={handleConnect}
         isValidConnection={isValidCanvasConnection}
         onDelete={onDelete}
+        onMouseMove={handleMouseMove}
+        onMouseLeave={() => onCursorMove?.(null)}
         connectionMode={ConnectionMode.Loose}
         connectionLineType={ConnectionLineType.SmoothStep}
         connectionLineStyle={CONNECTION_LINE_STYLE}
@@ -222,6 +246,7 @@ function CanvasSurface({
           className="overflow-hidden rounded-2xl border border-surface-border max-md:hidden"
         />
       </ReactFlow>
+      {children}
       <ShapePanel />
       <CanvasControls
         onZoomIn={() => void reactFlow.zoomIn(ZOOM_ANIMATION)}

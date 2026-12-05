@@ -29,7 +29,7 @@ declare global {
       /** Null while the pointer is outside the canvas. */
       cursor: CursorPosition | null
       /** True while this user is waiting on an AI generation. */
-      isThinking: boolean
+      thinking: boolean
     }
 
     // Custom user info set when authenticating with a secret key
