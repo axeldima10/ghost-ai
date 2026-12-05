@@ -27,7 +27,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         lang="en"
         className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
       >
-        <body className="min-h-full flex flex-col">{children}</body>
+        {/* Browser extensions (e.g. ColorZilla's `cz-shortcut-listen`) add
+            attributes to <body> before hydration; ignore those mismatches on
+            this element only (children are still checked). */}
+        <body className="min-h-full flex flex-col" suppressHydrationWarning>
+          {children}
+        </body>
       </html>
     </ClerkProvider>
   );

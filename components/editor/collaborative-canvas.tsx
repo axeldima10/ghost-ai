@@ -25,7 +25,8 @@ import {
 import { useCanvasAutosave, type SaveStatus } from "@/hooks/use-canvas-autosave"
 import { useReplaceCanvas } from "@/hooks/use-replace-canvas"
 import { useSavedCanvasLoader } from "@/hooks/use-saved-canvas-loader"
-import type { CanvasEdge, CanvasNode } from "@/types/canvas"
+import { toCanvasSnapshot } from "@/lib/canvas-snapshot"
+import type { CanvasEdge, CanvasNode, CanvasSnapshot } from "@/types/canvas"
 
 /** Imperative controls for the shared canvas, used by the editor chrome. */
 export interface CollaborativeCanvasHandle {
@@ -33,6 +34,11 @@ export interface CollaborativeCanvasHandle {
   loadTemplate: (template: CanvasTemplate) => void
   /** Saves the canvas now instead of waiting for autosave. */
   saveNow: () => void
+  /**
+   * The current nodes and edges (persisted fields only), or null while the
+   * saved canvas is still being checked.
+   */
+  getSnapshot: () => CanvasSnapshot | null
 }
 
 interface CollaborativeCanvasProps {
@@ -105,6 +111,9 @@ export function CollaborativeCanvas({
     },
     saveNow() {
       if (!isCheckingSavedCanvas) autosave.saveNow()
+    },
+    getSnapshot() {
+      return isCheckingSavedCanvas ? null : toCanvasSnapshot(nodes, edges)
     },
   }))
 

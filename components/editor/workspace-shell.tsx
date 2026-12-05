@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useCallback, useRef, useState } from "react"
 
 import { LayoutTemplate, Share2, Sparkles } from "lucide-react"
 
@@ -37,6 +37,10 @@ export function WorkspaceShell({
   const share = useShareDialog(project.id, isOwner)
   // Null until the room and the saved canvas have loaded.
   const [saveStatus, setSaveStatus] = useState<SaveStatus | null>(null)
+  const getCanvasSnapshot = useCallback(
+    () => canvasRef.current?.getSnapshot() ?? null,
+    [],
+  )
 
   function closeAi() {
     // Move focus out first: the sidebar becomes inert once closed.
@@ -87,7 +91,12 @@ export function WorkspaceShell({
         canvasRef={canvasRef}
         onSaveStatusChange={setSaveStatus}
       >
-        <AiSidebar isOpen={isAiOpen} onClose={closeAi} />
+        <AiSidebar
+          projectId={project.id}
+          getCanvasSnapshot={getCanvasSnapshot}
+          isOpen={isAiOpen}
+          onClose={closeAi}
+        />
       </CanvasRoom>
       <ShareDialog projectName={project.name} share={share} />
       <StarterTemplatesModal

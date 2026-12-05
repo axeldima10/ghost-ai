@@ -52,3 +52,7 @@ Read the following files in order before implementing or making any architectura
 Update `context/progress-tracker.md` after each meaningful implementation change.
 
 If implementation changes the architecture, scope, or standards documented in the context files, update the relevant file before continuing.
+
+## Agent Skills
+
+Project skills live in `.agents/skills/` (symlinked into `.claude/skills/`) and are pinned in `skills-lock.json`. When a skill's guidance conflicts with the installed Next.js docs in `node_modules/next/dist/docs/` or with the files in `context/`, the local docs and context files win.

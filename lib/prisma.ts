@@ -1,32 +1,32 @@
 import "server-only";
 
-import { PrismaPg } from "@prisma/adapter-pg";
-
 import { PrismaClient } from "@/app/generated/prisma/client";
+import { createPrismaClient } from "@/lib/prisma-client";
 
-const ACCELERATE_PROTOCOL = "prisma+postgres://";
-
-function createPrismaClient(): PrismaClient {
-  const url = process.env.DATABASE_URL;
-
-  if (!url) {
-    throw new Error("DATABASE_URL is not set.");
-  }
-
-  if (url.startsWith(ACCELERATE_PROTOCOL)) {
-    return new PrismaClient({ accelerateUrl: url });
-  }
-
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+interface CachedPrisma {
+  client: PrismaClient;
+  /** The generated class the client was built from. */
+  clientClass: typeof PrismaClient;
 }
 
 const globalForPrisma = globalThis as typeof globalThis & {
-  prisma?: PrismaClient;
+  prismaCache?: CachedPrisma;
 };
 
-export const prisma = globalForPrisma.prisma ?? createPrismaClient();
+// Reuse one client across hot reloads instead of opening a new pool each time,
+// but only while the generated client is the same: after `prisma generate`
+// (a new model, for example) the module is reloaded with a new class, and the
+// old client would lack the new model's delegate.
+const cached = globalForPrisma.prismaCache;
+const isCurrent = cached?.clientClass === PrismaClient;
 
-// Reuse one client across hot reloads instead of opening a new pool each time.
+if (cached && !isCurrent) {
+  void cached.client.$disconnect().catch(() => {});
+}
+
+export const prisma: PrismaClient =
+  cached && isCurrent ? cached.client : createPrismaClient();
+
 if (process.env.NODE_ENV !== "production") {
-  globalForPrisma.prisma = prisma;
+  globalForPrisma.prismaCache = { client: prisma, clientClass: PrismaClient };
 }
