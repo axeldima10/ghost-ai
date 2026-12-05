@@ -86,8 +86,9 @@ export function WorkspaceShell({
         roomId={project.id}
         canvasRef={canvasRef}
         onSaveStatusChange={setSaveStatus}
-      />
-      <AiSidebar isOpen={isAiOpen} onClose={closeAi} />
+      >
+        <AiSidebar isOpen={isAiOpen} onClose={closeAi} />
+      </CanvasRoom>
       <ShareDialog projectName={project.name} share={share} />
       <StarterTemplatesModal
         open={isTemplatesOpen}

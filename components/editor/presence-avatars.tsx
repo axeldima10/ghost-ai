@@ -8,6 +8,7 @@ import {
   AvatarImage,
 } from "@/components/ui/avatar"
 import { useCollaborators, type Collaborator } from "@/hooks/use-collaborators"
+import { getInitials } from "@/lib/initials"
 
 /** Collaborators shown before the rest collapse into a +N chip. */
 const MAX_VISIBLE_AVATARS = 5
@@ -20,17 +21,6 @@ const USER_BUTTON_APPEARANCE = {
 // A thin ring in the surface color separates overlapping avatars and keeps
 // them readable on the dark canvas.
 const AVATAR_RING = "ring-2 ring-surface"
-
-/** First letters of the first two words of a name, e.g. "Ada Lovelace" → "AL". */
-function getInitials(name: string) {
-  const initials = name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((word) => word.charAt(0).toUpperCase())
-    .join("")
-  return initials || "?"
-}
 
 /**
  * Who is in the room, in the canvas's top-right corner: other participants as
