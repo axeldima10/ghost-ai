@@ -15,26 +15,37 @@ import {
   CollaborativeCanvas,
   type CollaborativeCanvasHandle,
 } from "@/components/editor/collaborative-canvas"
+import type { SaveStatus } from "@/hooks/use-canvas-autosave"
 
 interface CanvasRoomProps {
   /** The project ID, which is also the Liveblocks room ID. */
   roomId: string
   /** Receives the canvas controls once the room has loaded. */
   canvasRef?: Ref<CollaborativeCanvasHandle>
+  /** Called whenever the save status changes; null while saving is blocked. */
+  onSaveStatusChange?: (status: SaveStatus | null) => void
 }
 
 /** Connects to the project's Liveblocks room and renders the shared canvas. */
-export function CanvasRoom({ roomId, canvasRef }: CanvasRoomProps) {
+export function CanvasRoom({
+  roomId,
+  canvasRef,
+  onSaveStatusChange,
+}: CanvasRoomProps) {
   return (
     <LiveblocksProvider authEndpoint="/api/liveblocks-auth">
       <RoomProvider
         id={roomId}
-        initialPresence={{ cursor: null, isThinking: false }}
+        initialPresence={{ cursor: null, thinking: false }}
       >
         <CanvasErrorBoundary fallback={<CanvasError />}>
           <RoomConnectionGuard>
             <ClientSideSuspense fallback={<CanvasLoading />}>
-              <CollaborativeCanvas ref={canvasRef} />
+              <CollaborativeCanvas
+                projectId={roomId}
+                ref={canvasRef}
+                onSaveStatusChange={onSaveStatusChange}
+              />
             </ClientSideSuspense>
           </RoomConnectionGuard>
         </CanvasErrorBoundary>

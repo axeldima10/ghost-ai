@@ -14,7 +14,7 @@ export class ApiError extends Error {
  */
 export async function requestApi(
   url: string,
-  init: { method: "GET" | "POST" | "PATCH" | "DELETE"; body?: unknown }
+  init: { method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown }
 ): Promise<unknown> {
   const response = await fetch(url, {
     method: init.method,

@@ -8,9 +8,11 @@ import { AiSidebar } from "@/components/editor/ai-sidebar"
 import { CanvasRoom } from "@/components/editor/canvas-room"
 import type { CollaborativeCanvasHandle } from "@/components/editor/collaborative-canvas"
 import { EditorShell } from "@/components/editor/editor-shell"
+import { SaveStatusButton } from "@/components/editor/save-status-button"
 import { ShareDialog } from "@/components/editor/share-dialog"
 import { StarterTemplatesModal } from "@/components/editor/starter-templates-modal"
 import { Button } from "@/components/ui/button"
+import type { SaveStatus } from "@/hooks/use-canvas-autosave"
 import { useShareDialog } from "@/hooks/use-share-dialog"
 import { cn } from "@/lib/utils"
 import type { EditorProjects, ProjectSummary } from "@/types/project"
@@ -33,6 +35,8 @@ export function WorkspaceShell({
   const [isTemplatesOpen, setIsTemplatesOpen] = useState(false)
   const canvasRef = useRef<CollaborativeCanvasHandle>(null)
   const share = useShareDialog(project.id, isOwner)
+  // Null until the room and the saved canvas have loaded.
+  const [saveStatus, setSaveStatus] = useState<SaveStatus | null>(null)
 
   function closeAi() {
     // Move focus out first: the sidebar becomes inert once closed.
@@ -50,6 +54,11 @@ export function WorkspaceShell({
       }
       navbarActions={
         <>
+          <SaveStatusButton
+            status={saveStatus ?? "idle"}
+            disabled={saveStatus === null}
+            onSave={() => canvasRef.current?.saveNow()}
+          />
           <Button variant="outline" onClick={() => setIsTemplatesOpen(true)}>
             <LayoutTemplate />
             <span className="max-sm:sr-only">Templates</span>
@@ -73,7 +82,11 @@ export function WorkspaceShell({
         </>
       }
     >
-      <CanvasRoom roomId={project.id} canvasRef={canvasRef} />
+      <CanvasRoom
+        roomId={project.id}
+        canvasRef={canvasRef}
+        onSaveStatusChange={setSaveStatus}
+      />
       <AiSidebar isOpen={isAiOpen} onClose={closeAi} />
       <ShareDialog projectName={project.name} share={share} />
       <StarterTemplatesModal

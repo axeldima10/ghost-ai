@@ -44,3 +44,6 @@ next-env.d.ts
 context.zip
 
 /app/generated/prisma
+
+# trigger.dev
+.trigger

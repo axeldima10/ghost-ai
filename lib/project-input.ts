@@ -1,4 +1,6 @@
+import { parseCanvasSnapshot } from "@/lib/canvas-snapshot"
 import { isProjectRoomId } from "@/lib/project-slug"
+import type { CanvasSnapshot } from "@/types/canvas"
 
 export const DEFAULT_PROJECT_NAME = "Untitled Project"
 
@@ -7,8 +9,12 @@ type ParseResult<T> = { ok: true; value: T } | { ok: false; error: string }
 /** Reads a JSON object body. An empty body counts as `{}`. */
 async function readJsonObject(
   request: Request,
+  maxLength?: number,
 ): Promise<ParseResult<Record<string, unknown>>> {
   const text = await request.text()
+  if (maxLength !== undefined && text.length > maxLength) {
+    return { ok: false, error: "Request body is too large" }
+  }
   if (text.trim() === "") return { ok: true, value: {} }
 
   let body: unknown
@@ -109,4 +115,27 @@ export async function parseLiveblocksAuthInput(
     return { ok: false, error: "`room` must be a non-empty string" }
   }
   return { ok: true, value: { room } }
+}
+
+/** Largest canvas save body, kept under the hosting platform's request limit. */
+const MAX_CANVAS_BODY_LENGTH = 4_000_000
+
+/**
+ * Canvas save: `{ nodes, edges }`, validated as a canvas snapshot. Only the
+ * persisted fields of each node and edge are kept.
+ */
+export async function parseSaveCanvasInput(
+  request: Request,
+): Promise<ParseResult<CanvasSnapshot>> {
+  const body = await readJsonObject(request, MAX_CANVAS_BODY_LENGTH)
+  if (!body.ok) return body
+
+  const snapshot = parseCanvasSnapshot(body.value)
+  if (!snapshot) {
+    return {
+      ok: false,
+      error: "Body must be `{ nodes, edges }` holding valid canvas nodes and edges",
+    }
+  }
+  return { ok: true, value: snapshot }
 }

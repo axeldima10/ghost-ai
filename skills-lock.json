@@ -91,6 +91,48 @@
       "source": "prisma/skills",
       "sourceType": "github"
     },
+    "trigger-authoring-chat-agent": {
+      "commit": "393572538445ed9bc9a9650b9c09123f3e9eddcd",
+      "computedHash": "c8c638af0bd6fad03456b830cf688d5fb8c34ff2d1d84323c4df85db22f5c786",
+      "skillPath": "trigger-authoring-chat-agent/SKILL.md",
+      "source": "triggerdotdev/skills",
+      "sourceType": "github"
+    },
+    "trigger-chat-agent-advanced": {
+      "commit": "393572538445ed9bc9a9650b9c09123f3e9eddcd",
+      "computedHash": "cbf2cbf81fd2356a145cd46361c286cd3852a7f4128169fae2ce0a29eedd0df1",
+      "skillPath": "trigger-chat-agent-advanced/SKILL.md",
+      "source": "triggerdotdev/skills",
+      "sourceType": "github"
+    },
+    "trigger-cost-savings": {
+      "commit": "393572538445ed9bc9a9650b9c09123f3e9eddcd",
+      "computedHash": "5576bf67e5c9387ec9ac03f40accbfe3938529fdc7633177fdc5112a55063536",
+      "skillPath": "trigger-cost-savings/SKILL.md",
+      "source": "triggerdotdev/skills",
+      "sourceType": "github"
+    },
+    "trigger-realtime": {
+      "commit": "393572538445ed9bc9a9650b9c09123f3e9eddcd",
+      "computedHash": "f422106c256757a18bfda750441bd23d32ffe4671c6c55e9028b4b26b824ec90",
+      "skillPath": "trigger-realtime/SKILL.md",
+      "source": "triggerdotdev/skills",
+      "sourceType": "github"
+    },
+    "trigger-setup": {
+      "commit": "393572538445ed9bc9a9650b9c09123f3e9eddcd",
+      "computedHash": "16f36b27770aee6e1e015ad8f77c43b29037303f734698cac99aa0dcf1505174",
+      "skillPath": "trigger-setup/SKILL.md",
+      "source": "triggerdotdev/skills",
+      "sourceType": "github"
+    },
+    "trigger-tasks": {
+      "commit": "393572538445ed9bc9a9650b9c09123f3e9eddcd",
+      "computedHash": "232531635f881b3865d0dda53e596f68a491ae81c9f32937b613213e3ba6a87c",
+      "skillPath": "trigger-tasks/SKILL.md",
+      "source": "triggerdotdev/skills",
+      "sourceType": "github"
+    },
     "yjs-best-practices": {
       "commit": "8244adfb6c8f8444285a24a800437feb3e7efc65",
       "computedHash": "a014fe8870c16e4cb10a38acf40ac730a4bd94f61235498c1269b476274d875b",

@@ -1,8 +1,11 @@
 "use client"
 
-import { Sparkles, X } from "lucide-react"
+import { Bot, X } from "lucide-react"
 
+import { AiArchitectPanel } from "@/components/editor/ai-architect-panel"
+import { AiSpecsPanel } from "@/components/editor/ai-specs-panel"
 import { Button } from "@/components/ui/button"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
 
 interface AiSidebarProps {
@@ -10,12 +13,15 @@ interface AiSidebarProps {
   onClose: () => void
 }
 
-/** Right-hand slide-over reserved for the AI chat; a placeholder for now. */
+const tabTriggerClass =
+  "text-copy-muted hover:text-copy-primary data-active:bg-ai/15 data-active:text-ai-text dark:text-copy-muted dark:hover:text-copy-primary dark:data-active:border-transparent dark:data-active:bg-ai/15 dark:data-active:text-ai-text"
+
+/** Right-hand floating slide-over: AI chat and generated specs. */
 export function AiSidebar({ isOpen, onClose }: AiSidebarProps) {
   return (
     <aside
       id="ai-sidebar"
-      aria-label="AI assistant"
+      aria-label="AI workspace"
       inert={!isOpen}
       className={cn(
         "fixed top-16 right-2 bottom-2 z-40 flex w-80 max-w-[calc(100vw-1rem)] flex-col rounded-2xl border border-surface-border bg-surface/95 shadow-2xl backdrop-blur-md transition-[translate,visibility] duration-200 ease-out",
@@ -24,11 +30,18 @@ export function AiSidebar({ isOpen, onClose }: AiSidebarProps) {
         isOpen ? "visible translate-x-0" : "invisible translate-x-[calc(100%+0.5rem)]"
       )}
     >
-      <div className="flex items-center justify-between border-b border-surface-border py-2 pr-2 pl-4">
-        <h2 className="flex items-center gap-2 text-sm font-medium text-copy-primary">
-          <Sparkles className="size-4 text-ai-text" />
-          AI Assistant
-        </h2>
+      <header className="flex items-center gap-3 border-b border-surface-border py-3 pr-2 pl-4">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-ai/15 text-ai-text">
+          <Bot className="size-4" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-sm font-medium text-copy-primary">
+            AI Workspace
+          </h2>
+          <p className="truncate text-xs text-copy-muted">
+            Collaborate with Ghost AI
+          </p>
+        </div>
         <Button
           variant="ghost"
           size="icon"
@@ -37,11 +50,26 @@ export function AiSidebar({ isOpen, onClose }: AiSidebarProps) {
         >
           <X className="size-5" />
         </Button>
-      </div>
-      <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center text-copy-muted">
-        <Sparkles className="size-8" />
-        <p>AI chat is coming soon.</p>
-      </div>
+      </header>
+
+      <Tabs defaultValue="architect" className="min-h-0 flex-1 gap-0">
+        <div className="px-3 pt-3">
+          <TabsList className="w-full bg-elevated">
+            <TabsTrigger value="architect" className={tabTriggerClass}>
+              AI Architect
+            </TabsTrigger>
+            <TabsTrigger value="specs" className={tabTriggerClass}>
+              Specs
+            </TabsTrigger>
+          </TabsList>
+        </div>
+        <TabsContent value="architect" className="flex min-h-0 flex-col">
+          <AiArchitectPanel />
+        </TabsContent>
+        <TabsContent value="specs" className="flex min-h-0 flex-col">
+          <AiSpecsPanel />
+        </TabsContent>
+      </Tabs>
     </aside>
   )
 }
