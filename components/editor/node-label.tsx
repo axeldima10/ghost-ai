@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from "react"
 
+import { LABEL_BOX_SELECTOR } from "@/components/editor/node-shape"
 import { cn } from "@/lib/utils"
 
 const LABEL_PLACEHOLDER = "Label"
@@ -15,15 +16,16 @@ export interface NodeLabelProps {
 
 /**
  * Fits the textarea's height to its content so the (flex-centered) text stays
- * vertically centered in the node, capped at the space inside the shape.
+ * vertically centered in the node, capped at the height inside the shape's
+ * label box (its height minus its insets).
  */
 function fitTextarea(textarea: HTMLTextAreaElement) {
-  const shape = textarea.closest<HTMLElement>("[data-shape]")
+  const box = textarea.closest<HTMLElement>(LABEL_BOX_SELECTOR)
   let maxHeight = Number.POSITIVE_INFINITY
-  if (shape) {
-    const style = getComputedStyle(shape)
+  if (box) {
+    const style = getComputedStyle(box)
     maxHeight =
-      shape.clientHeight -
+      box.clientHeight -
       parseFloat(style.paddingTop) -
       parseFloat(style.paddingBottom)
   }
@@ -62,10 +64,10 @@ export function NodeLabel({
     const textarea = textareaRef.current
     if (!editing || !textarea) return
     fitTextarea(textarea)
-    const shape = textarea.closest("[data-shape]")
-    if (!shape) return
+    const box = textarea.closest(LABEL_BOX_SELECTOR)
+    if (!box) return
     const observer = new ResizeObserver(() => fitTextarea(textarea))
-    observer.observe(shape)
+    observer.observe(box)
     return () => observer.disconnect()
   }, [editing, label])
 

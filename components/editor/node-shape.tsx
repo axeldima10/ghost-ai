@@ -28,15 +28,23 @@ export const SVG_SHAPE_DETAILS: Partial<Record<NodeShape, string>> = {
   cylinder: "M0 10 A50 10 0 0 0 100 10",
 }
 
-/** Inner padding that keeps the label within the visible part of the shape. */
+/**
+ * Inner padding that keeps the label within the visible part of the shape.
+ * Proportional insets use container units of the shape box (`cqw` = 1% of
+ * its width, `cqh` = 1% of its height): CSS `%` padding is always relative
+ * to width, which over-pads the vertical sides of short, wide nodes.
+ */
 const LABEL_INSET_CLASSES: Record<NodeShape, string> = {
   rectangle: "px-3",
   pill: "px-5",
   circle: "p-3",
-  diamond: "p-[22%]",
-  hexagon: "px-[18%] py-2",
-  cylinder: "px-3 pt-[22%] pb-[12%]",
+  diamond: "px-[22cqw] py-[22cqh]",
+  hexagon: "px-[18cqw] py-2",
+  cylinder: "px-3 pt-[22cqh] pb-[12cqh]",
 }
+
+/** Selector of the padded box the label lives in; `NodeLabel` measures it. */
+export const LABEL_BOX_SELECTOR = "[data-label-box]"
 
 export interface NodeShapeViewProps {
   shape: NodeShape
@@ -68,9 +76,10 @@ export function NodeShapeView({
   return (
     <div
       data-shape={shape}
+      // A size container, so the label box's `cqw` / `cqh` insets resolve
+      // against this box. The node always has an explicit width and height.
       className={cn(
-        "relative flex size-full items-center justify-center text-center text-sm",
-        LABEL_INSET_CLASSES[shape],
+        "relative size-full text-center text-sm @container-size",
         className,
       )}
       style={{ color: textColor }}
@@ -113,7 +122,15 @@ export function NodeShapeView({
           ) : null}
         </svg>
       ) : null}
-      <div className="relative w-full min-w-0">{children}</div>
+      <div
+        data-label-box=""
+        className={cn(
+          "absolute inset-0 flex items-center justify-center",
+          LABEL_INSET_CLASSES[shape],
+        )}
+      >
+        <div className="relative w-full min-w-0">{children}</div>
+      </div>
     </div>
   )
 }

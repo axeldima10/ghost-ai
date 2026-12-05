@@ -1,5 +1,7 @@
 "use client"
 
+import { useState } from "react"
+
 import { Download } from "lucide-react"
 
 import { EditorDialog } from "@/components/editor/editor-dialog"
@@ -13,8 +15,11 @@ import { Button } from "@/components/ui/button"
 interface StarterTemplatesModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** Called with the chosen template; the modal closes afterwards. */
-  onImport: (template: CanvasTemplate) => void
+  /**
+   * Called with the chosen template. Returns whether it was imported: the
+   * modal closes on success and stays open with an error otherwise.
+   */
+  onImport: (template: CanvasTemplate) => boolean
 }
 
 /** Dialog listing the starter templates as cards with a diagram preview. */
@@ -23,19 +28,34 @@ export function StarterTemplatesModal({
   onOpenChange,
   onImport,
 }: StarterTemplatesModalProps) {
+  const [hasImportError, setHasImportError] = useState(false)
+
+  function handleOpenChange(next: boolean) {
+    setHasImportError(false)
+    onOpenChange(next)
+  }
+
   function handleImport(template: CanvasTemplate) {
-    onImport(template)
-    onOpenChange(false)
+    if (onImport(template)) {
+      handleOpenChange(false)
+    } else {
+      setHasImportError(true)
+    }
   }
 
   return (
     <EditorDialog
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={handleOpenChange}
       title="Starter templates"
       description="Start from a pre-built diagram. Importing replaces everything on the current canvas."
       contentClassName="sm:max-w-3xl"
     >
+      {hasImportError && (
+        <p role="alert" className="text-sm text-error">
+          The canvas is still loading. Try again in a moment.
+        </p>
+      )}
       <ul className="-mx-2 grid max-h-[60vh] grid-cols-1 gap-3 overflow-y-auto px-2 py-1 sm:grid-cols-2">
         {CANVAS_TEMPLATES.map((template) => (
           <li

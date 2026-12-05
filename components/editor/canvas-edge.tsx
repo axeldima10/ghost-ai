@@ -26,9 +26,10 @@ const EDGE_HIT_WIDTH = 24
 const LABEL_HINT = "Add label"
 
 // `nodrag` / `nopan` / `nowheel` keep pointer and wheel input on the label
-// from dragging nodes, panning or zooming the canvas.
+// from dragging nodes, panning or zooming the canvas; `nokey` keeps its keys
+// from React Flow's own keyboard handling.
 const LABEL_BASE_CLASS =
-  "nodrag nopan nowheel pointer-events-auto absolute left-0 top-0 text-xs leading-5"
+  "nodrag nopan nowheel nokey pointer-events-auto absolute left-0 top-0 text-xs leading-5"
 
 /**
  * A canvas edge: right-angle (smooth-step) path with an arrow at the target,
@@ -110,10 +111,15 @@ export function CanvasEdgeView({
             onSave={saveLabel}
           />
         ) : label || active ? (
-          <div
+          // A button so keyboard users can reach it and open the editor with
+          // Enter or Space; pointer users still double-click (a single click
+          // does nothing, as before).
+          <button
+            type="button"
+            aria-label={label ? `Edit edge label: ${label}` : "Add edge label"}
             className={cn(
               LABEL_BASE_CLASS,
-              "max-w-60 cursor-text truncate whitespace-pre rounded-full px-2",
+              "max-w-60 cursor-text truncate whitespace-pre rounded-full px-2 outline-none focus-visible:ring-1 focus-visible:ring-brand",
               label
                 ? "border border-surface-border bg-surface text-copy-primary"
                 : "text-copy-faint",
@@ -121,13 +127,19 @@ export function CanvasEdgeView({
             style={labelTransform(labelX, labelY)}
             onMouseEnter={() => setLabelHovered(true)}
             onMouseLeave={() => setLabelHovered(false)}
+            onFocus={() => setLabelHovered(true)}
+            onBlur={() => setLabelHovered(false)}
+            onClick={(event) => {
+              // `detail` is 0 for keyboard activation (Enter / Space).
+              if (event.detail === 0) setEditing(true)
+            }}
             onDoubleClick={(event) => {
               event.stopPropagation()
               setEditing(true)
             }}
           >
             {label || LABEL_HINT}
-          </div>
+          </button>
         ) : null}
       </EdgeLabelRenderer>
     </>
@@ -168,6 +180,8 @@ function EdgeLabelInput({ initialValue, x, y, onSave }: EdgeLabelInputProps) {
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     event.stopPropagation()
+    // Enter that confirms an IME composition must not save the label.
+    if (event.key === "Enter" && event.nativeEvent.isComposing) return
     if (event.key === "Enter" || event.key === "Escape") {
       event.preventDefault()
       save()

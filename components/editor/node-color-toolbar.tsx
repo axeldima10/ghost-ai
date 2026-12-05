@@ -1,6 +1,11 @@
 "use client"
 
-import type { CSSProperties, SyntheticEvent } from "react"
+import {
+  useRef,
+  type CSSProperties,
+  type KeyboardEvent,
+  type SyntheticEvent,
+} from "react"
 
 import { NodeToolbar, Position } from "@xyflow/react"
 
@@ -22,22 +27,53 @@ function stop(event: SyntheticEvent) {
   event.stopPropagation()
 }
 
+/** Index offset per radio-group navigation key; Home/End handled apart. */
+const STEP_KEYS: Record<string, number> = {
+  ArrowRight: 1,
+  ArrowDown: 1,
+  ArrowLeft: -1,
+  ArrowUp: -1,
+}
+
 /**
  * Floating toolbar above a selected node with one swatch per `NODE_COLORS`
  * pair. Each swatch shows the pair's fill with a dot of its text color;
  * the active one has a ring in its text color, and hovering glows in it.
+ * Keyboard: a radio group with one tab stop (the checked swatch); arrow
+ * keys, Home and End move focus and pick the color, wrapping around.
  */
 export function NodeColorToolbar({
   isVisible,
   value,
   onChange,
 }: NodeColorToolbarProps) {
+  const swatchRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const checkedIndex = NODE_COLORS.findIndex((color) => color.fill === value)
+  // With an unknown color, the first swatch takes the tab stop.
+  const tabStopIndex = checkedIndex === -1 ? 0 : checkedIndex
+
+  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const count = NODE_COLORS.length
+    let next: number
+    if (event.key === "Home") next = 0
+    else if (event.key === "End") next = count - 1
+    else if (event.key in STEP_KEYS) {
+      next = (tabStopIndex + STEP_KEYS[event.key] + count) % count
+    } else return
+
+    event.preventDefault()
+    swatchRefs.current[next]?.focus()
+    if (next !== checkedIndex) onChange(NODE_COLORS[next].fill)
+  }
+
   return (
     <NodeToolbar
       isVisible={isVisible}
       position={Position.Top}
       offset={12}
-      className="nodrag nopan nowheel"
+      // `nokey`: React Flow ignores keys from here, so arrow keys on a
+      // swatch do not move the node.
+      className="nodrag nopan nowheel nokey"
       onPointerDown={stop}
       onMouseDown={stop}
       onClick={stop}
@@ -47,18 +83,23 @@ export function NodeColorToolbar({
       <div
         role="radiogroup"
         aria-label="Node color"
+        onKeyDown={handleKeyDown}
         className="flex items-center gap-1.5 rounded-full border border-surface-border bg-surface p-1.5 shadow-lg"
       >
-        {NODE_COLORS.map((color) => {
-          const active = color.fill === value
+        {NODE_COLORS.map((color, index) => {
+          const active = index === checkedIndex
           return (
             <button
               key={color.name}
+              ref={(element) => {
+                swatchRefs.current[index] = element
+              }}
               type="button"
               role="radio"
               aria-checked={active}
               aria-label={color.name}
               title={color.name}
+              tabIndex={index === tabStopIndex ? 0 : -1}
               onClick={() => {
                 if (!active) onChange(color.fill)
               }}

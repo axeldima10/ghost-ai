@@ -2,13 +2,7 @@
 
 import { useImperativeHandle, useRef, type Ref } from "react"
 
-import {
-  useCanRedo,
-  useCanUndo,
-  useRedo,
-  useRoom,
-  useUndo,
-} from "@liveblocks/react"
+import { useCanRedo, useCanUndo, useRedo, useUndo } from "@liveblocks/react"
 import { useLiveblocksFlow } from "@liveblocks/react-flow"
 
 import {
@@ -19,6 +13,7 @@ import {
   instantiateTemplate,
   type CanvasTemplate,
 } from "@/components/editor/starter-templates"
+import { useReplaceCanvas } from "@/hooks/use-replace-canvas"
 import type { CanvasEdge, CanvasNode } from "@/types/canvas"
 
 /** Imperative controls for the shared canvas, used by the editor chrome. */
@@ -38,24 +33,19 @@ export function CollaborativeCanvas({ ref }: CollaborativeCanvasProps) {
     nodes: { initial: [] },
     edges: { initial: [] },
   })
-  const room = useRoom()
   const undo = useUndo()
   const redo = useRedo()
   const canUndo = useCanUndo()
   const canRedo = useCanRedo()
   const viewRef = useRef<CanvasViewHandle>(null)
 
+  const replaceCanvas = useReplaceCanvas(flow)
+
+  // UI adapter for the editor chrome; the write itself is `replaceCanvas`.
   useImperativeHandle(ref, () => ({
     loadTemplate(template) {
       const { nodes, edges } = instantiateTemplate(template)
-      // One batch: collaborators see a single replacement and one undo
-      // restores the previous canvas. Liveblocks' flow ignores `remove`
-      // changes, so the clear goes through `onDelete`.
-      room.batch(() => {
-        flow.onDelete({ nodes: flow.nodes, edges: flow.edges })
-        flow.onNodesChange(nodes.map((item) => ({ type: "add", item })))
-        flow.onEdgesChange(edges.map((item) => ({ type: "add", item })))
-      })
+      replaceCanvas(nodes, edges)
       viewRef.current?.fitView()
     },
   }))

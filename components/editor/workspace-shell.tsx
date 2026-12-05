@@ -79,7 +79,13 @@ export function WorkspaceShell({
       <StarterTemplatesModal
         open={isTemplatesOpen}
         onOpenChange={setIsTemplatesOpen}
-        onImport={(template) => canvasRef.current?.loadTemplate(template)}
+        onImport={(template) => {
+          // Empty until the room has loaded the canvas.
+          const canvas = canvasRef.current
+          if (!canvas) return false
+          canvas.loadTemplate(template)
+          return true
+        }}
       />
     </EditorShell>
   )
