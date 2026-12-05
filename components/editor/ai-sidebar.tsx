@@ -8,9 +8,15 @@ import { AiSpecsPanel } from "@/components/editor/ai-specs-panel"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useDesignRun } from "@/hooks/use-design-run"
+import { useSpecRun } from "@/hooks/use-spec-run"
 import { cn } from "@/lib/utils"
+import type { CanvasSnapshot } from "@/types/canvas"
 
 interface AiSidebarProps {
+  /** The open project; the Specs tab lists its specs. */
+  projectId: string
+  /** Current canvas contents for spec generation (null while loading). */
+  getCanvasSnapshot: () => CanvasSnapshot | null
   isOpen: boolean
   onClose: () => void
 }
@@ -19,11 +25,17 @@ const tabTriggerClass =
   "text-copy-muted hover:text-copy-primary data-active:bg-ai/15 data-active:text-ai-text dark:text-copy-muted dark:hover:text-copy-primary dark:data-active:border-transparent dark:data-active:bg-ai/15 dark:data-active:text-ai-text"
 
 /** Right-hand floating slide-over: AI chat and generated specs. */
-export function AiSidebar({ isOpen, onClose }: AiSidebarProps) {
+export function AiSidebar({
+  projectId,
+  getCanvasSnapshot,
+  isOpen,
+  onClose,
+}: AiSidebarProps) {
   const { isGenerating } = useAiActivity()
   // Here, not in the panel: the tab panel unmounts when Specs is open, and a
   // run must keep being followed until its final message is posted.
   const designRun = useDesignRun()
+  const specRun = useSpecRun(getCanvasSnapshot)
 
   return (
     <aside
@@ -87,7 +99,7 @@ export function AiSidebar({ isOpen, onClose }: AiSidebarProps) {
           <AiArchitectPanel designRun={designRun} />
         </TabsContent>
         <TabsContent value="specs" className="flex min-h-0 flex-col">
-          <AiSpecsPanel />
+          <AiSpecsPanel projectId={projectId} specRun={specRun} />
         </TabsContent>
       </Tabs>
     </aside>

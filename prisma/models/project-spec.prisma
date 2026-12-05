@@ -1,0 +1,12 @@
+/// A generated Markdown spec. Metadata only: the content lives in Vercel Blob
+/// at `specs/{projectId}/{id}.md`, and `filePath` holds its blob URL.
+model ProjectSpec {
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// Blob URL of the Markdown file (private store, read through the API).
+  filePath  String
+  createdAt DateTime @default(now())
+
+  @@index([projectId, createdAt])
+}
