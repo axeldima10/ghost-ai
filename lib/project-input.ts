@@ -4,10 +4,10 @@ import type { CanvasSnapshot } from "@/types/canvas"
 
 export const DEFAULT_PROJECT_NAME = "Untitled Project"
 
-type ParseResult<T> = { ok: true; value: T } | { ok: false; error: string }
+export type ParseResult<T> = { ok: true; value: T } | { ok: false; error: string }
 
 /** Reads a JSON object body. An empty body counts as `{}`. */
-async function readJsonObject(
+export async function readJsonObject(
   request: Request,
   maxLength?: number,
 ): Promise<ParseResult<Record<string, unknown>>> {

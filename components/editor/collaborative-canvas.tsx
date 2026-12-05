@@ -15,6 +15,7 @@ import {
   CanvasView,
   type CanvasViewHandle,
 } from "@/components/editor/canvas-view"
+import { AiStatusFeed } from "@/components/editor/ai-status-feed"
 import { LiveCursors } from "@/components/editor/live-cursors"
 import { PresenceAvatars } from "@/components/editor/presence-avatars"
 import {
@@ -119,6 +120,7 @@ export function CollaborativeCanvas({
       onCursorMove={(cursor) => updateMyPresence({ cursor })}
     >
       <LiveCursors />
+      <AiStatusFeed />
       <PresenceAvatars />
     </CanvasView>
   )

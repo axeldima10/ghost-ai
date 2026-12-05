@@ -2,10 +2,12 @@
 
 import { Bot, X } from "lucide-react"
 
+import { useAiActivity } from "@/components/editor/ai-activity"
 import { AiArchitectPanel } from "@/components/editor/ai-architect-panel"
 import { AiSpecsPanel } from "@/components/editor/ai-specs-panel"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useDesignRun } from "@/hooks/use-design-run"
 import { cn } from "@/lib/utils"
 
 interface AiSidebarProps {
@@ -18,6 +20,11 @@ const tabTriggerClass =
 
 /** Right-hand floating slide-over: AI chat and generated specs. */
 export function AiSidebar({ isOpen, onClose }: AiSidebarProps) {
+  const { isGenerating } = useAiActivity()
+  // Here, not in the panel: the tab panel unmounts when Specs is open, and a
+  // run must keep being followed until its final message is posted.
+  const designRun = useDesignRun()
+
   return (
     <aside
       id="ai-sidebar"
@@ -31,15 +38,28 @@ export function AiSidebar({ isOpen, onClose }: AiSidebarProps) {
       )}
     >
       <header className="flex items-center gap-3 border-b border-surface-border py-3 pr-2 pl-4">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-ai/15 text-ai-text">
+        <span className="relative flex size-8 shrink-0 items-center justify-center rounded-xl bg-ai/15 text-ai-text">
           <Bot className="size-4" />
+          {isGenerating && (
+            // Small "working" dot on the bot icon, the same for everyone in
+            // the room; the panel's status line says what is happening.
+            <span
+              aria-hidden
+              className="absolute -top-0.5 -right-0.5 size-2.5 animate-pulse rounded-full border-2 border-surface bg-ai"
+            />
+          )}
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-sm font-medium text-copy-primary">
             AI Workspace
           </h2>
-          <p className="truncate text-xs text-copy-muted">
-            Collaborate with Ghost AI
+          <p
+            className={cn(
+              "truncate text-xs",
+              isGenerating ? "text-ai-text" : "text-copy-muted",
+            )}
+          >
+            {isGenerating ? "Ghost AI is working…" : "Collaborate with Ghost AI"}
           </p>
         </div>
         <Button
@@ -64,7 +84,7 @@ export function AiSidebar({ isOpen, onClose }: AiSidebarProps) {
           </TabsList>
         </div>
         <TabsContent value="architect" className="flex min-h-0 flex-col">
-          <AiArchitectPanel />
+          <AiArchitectPanel designRun={designRun} />
         </TabsContent>
         <TabsContent value="specs" className="flex min-h-0 flex-col">
           <AiSpecsPanel />

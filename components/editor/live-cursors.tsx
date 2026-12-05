@@ -6,6 +6,7 @@ import {
   useOthersConnectionIds,
 } from "@liveblocks/react/suspense"
 import { useViewport } from "@xyflow/react"
+import { LoaderCircle } from "lucide-react"
 
 import { useCurrentUserId } from "@/hooks/use-collaborators"
 
@@ -39,6 +40,8 @@ function LiveCursor({ connectionId }: { connectionId: number }) {
     (user) => ({
       id: user.id,
       cursor: user.presence.cursor,
+      // Missing or false both mean "not thinking".
+      thinking: user.presence.thinking === true,
       name: user.info.name,
       color: user.info.color,
     }),
@@ -72,10 +75,16 @@ function LiveCursor({ connectionId }: { connectionId: number }) {
         />
       </svg>
       <span
-        className="absolute top-4 left-4 max-w-40 truncate rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap text-page shadow"
+        className="absolute top-4 left-4 flex max-w-40 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap text-page shadow"
         style={{ backgroundColor: other.color }}
       >
-        {other.name}
+        <span className="truncate">{other.name}</span>
+        {other.thinking && (
+          <LoaderCircle
+            aria-hidden
+            className="size-3 shrink-0 animate-spin"
+          />
+        )}
       </span>
     </div>
   )

@@ -9,6 +9,7 @@ import {
   useErrorListener,
 } from "@liveblocks/react/suspense"
 
+import { AiActivityProvider } from "@/components/editor/ai-activity"
 import { CanvasErrorBoundary } from "@/components/editor/canvas-error-boundary"
 import { CanvasError, CanvasLoading } from "@/components/editor/canvas-status"
 import {
@@ -24,13 +25,23 @@ interface CanvasRoomProps {
   canvasRef?: Ref<CollaborativeCanvasHandle>
   /** Called whenever the save status changes; null while saving is blocked. */
   onSaveStatusChange?: (status: SaveStatus | null) => void
+  /**
+   * Room-aware UI rendered beside the canvas (the AI sidebar). It is inside
+   * the room but outside the canvas's loading and error states, so it stays
+   * usable while the canvas loads or if the connection fails.
+   */
+  children?: ReactNode
 }
 
-/** Connects to the project's Liveblocks room and renders the shared canvas. */
+/**
+ * Connects to the project's Liveblocks room and renders the shared canvas,
+ * plus `children`, all sharing the room's AI activity (`AiActivityProvider`).
+ */
 export function CanvasRoom({
   roomId,
   canvasRef,
   onSaveStatusChange,
+  children,
 }: CanvasRoomProps) {
   return (
     <LiveblocksProvider authEndpoint="/api/liveblocks-auth">
@@ -38,17 +49,20 @@ export function CanvasRoom({
         id={roomId}
         initialPresence={{ cursor: null, thinking: false }}
       >
-        <CanvasErrorBoundary fallback={<CanvasError />}>
-          <RoomConnectionGuard>
-            <ClientSideSuspense fallback={<CanvasLoading />}>
-              <CollaborativeCanvas
-                projectId={roomId}
-                ref={canvasRef}
-                onSaveStatusChange={onSaveStatusChange}
-              />
-            </ClientSideSuspense>
-          </RoomConnectionGuard>
-        </CanvasErrorBoundary>
+        <AiActivityProvider>
+          <CanvasErrorBoundary fallback={<CanvasError />}>
+            <RoomConnectionGuard>
+              <ClientSideSuspense fallback={<CanvasLoading />}>
+                <CollaborativeCanvas
+                  projectId={roomId}
+                  ref={canvasRef}
+                  onSaveStatusChange={onSaveStatusChange}
+                />
+              </ClientSideSuspense>
+            </RoomConnectionGuard>
+          </CanvasErrorBoundary>
+          {children}
+        </AiActivityProvider>
       </RoomProvider>
     </LiveblocksProvider>
   )

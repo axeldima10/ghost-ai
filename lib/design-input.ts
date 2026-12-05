@@ -1,0 +1,60 @@
+import { type ParseResult, readJsonObject } from "@/lib/project-input"
+
+/** Longest design prompt accepted. */
+export const MAX_DESIGN_PROMPT_LENGTH = 4000
+
+export interface DesignRequestInput {
+  prompt: string
+  roomId: string
+  projectId: string
+}
+
+function nonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.trim() !== ""
+}
+
+/**
+ * Design trigger: `{ prompt, roomId }` required, `projectId` optional. The
+ * room ID is the project ID, so a given `projectId` must match it.
+ */
+export async function parseDesignRequestInput(
+  request: Request,
+): Promise<ParseResult<DesignRequestInput>> {
+  const body = await readJsonObject(request)
+  if (!body.ok) return body
+
+  const { prompt, roomId, projectId } = body.value
+  if (!nonEmptyString(prompt)) {
+    return { ok: false, error: "`prompt` must be a non-empty string" }
+  }
+  if (prompt.trim().length > MAX_DESIGN_PROMPT_LENGTH) {
+    return {
+      ok: false,
+      error: `\`prompt\` must be at most ${MAX_DESIGN_PROMPT_LENGTH} characters`,
+    }
+  }
+  if (!nonEmptyString(roomId)) {
+    return { ok: false, error: "`roomId` must be a non-empty string" }
+  }
+  if (projectId !== undefined && !nonEmptyString(projectId)) {
+    return { ok: false, error: "`projectId` must be a non-empty string" }
+  }
+  if (projectId !== undefined && roomId !== projectId) {
+    return { ok: false, error: "`roomId` must be the project's room" }
+  }
+  return { ok: true, value: { prompt: prompt.trim(), roomId, projectId: roomId } }
+}
+
+/** Design token: `{ runId }`, required. */
+export async function parseDesignTokenInput(
+  request: Request,
+): Promise<ParseResult<{ runId: string }>> {
+  const body = await readJsonObject(request)
+  if (!body.ok) return body
+
+  const { runId } = body.value
+  if (!nonEmptyString(runId)) {
+    return { ok: false, error: "`runId` must be a non-empty string" }
+  }
+  return { ok: true, value: { runId } }
+}

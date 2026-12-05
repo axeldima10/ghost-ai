@@ -6,6 +6,8 @@
 // Storage, RoomEvent, ThreadMetadata and RoomInfo are added when a feature
 // needs them; until then Liveblocks uses its defaults.
 
+import type { AiChatMessage, AiStatusMessage } from "@/types/tasks"
+
 /** A pointer position in canvas (flow) coordinates. */
 export type CursorPosition = {
   x: number
@@ -28,9 +30,20 @@ declare global {
     Presence: {
       /** Null while the pointer is outside the canvas. */
       cursor: CursorPosition | null
-      /** True while this user is waiting on an AI generation. */
+      /**
+       * True while this participant is working on an AI generation. The
+       * design agent sets it on its own presence while a run is in progress.
+       */
       thinking: boolean
     }
+
+    // Messages of the room's feeds: the AI status feed (`AI_STATUS_FEED_ID`),
+    // written by background AI tasks, and the sidebar chat feed
+    // (`AI_CHAT_FEED_ID`), written by people in the room. Liveblocks has one
+    // data type for every feed, hence the union; clients still validate each
+    // message (`parseAiStatusMessage` / `parseAiChatMessage`) before
+    // displaying it.
+    FeedMessageData: AiStatusMessage | AiChatMessage
 
     // Custom user info set when authenticating with a secret key
     UserMeta: {

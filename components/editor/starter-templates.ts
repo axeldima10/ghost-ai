@@ -1,3 +1,5 @@
+import { facingSides } from "@/lib/canvas-edges"
+import { GRID_X, GRID_Y } from "@/lib/canvas-layout"
 import { DEFAULT_SHAPE_SIZES } from "@/lib/canvas-shapes"
 import {
   CANVAS_EDGE_TYPE,
@@ -25,10 +27,6 @@ function colorOf(name: NodeColorName): NodeColor {
   return NODE_COLORS.find((color) => color.name === name)!.fill
 }
 
-/** Distance between grid cells, in canvas units (cell centers). */
-const GRID_X = 240
-const GRID_Y = 160
-
 /** A node centered on grid cell (`col`, `row`), at its shape's default size. */
 function node(
   id: string,
@@ -47,30 +45,6 @@ function node(
     height,
     data: { label, color: colorOf(color), shape },
   }
-}
-
-type HandleSide = "top" | "right" | "bottom" | "left"
-
-function centerOf(canvasNode: CanvasNode): { x: number; y: number } {
-  return {
-    x: canvasNode.position.x + (canvasNode.width ?? 0) / 2,
-    y: canvasNode.position.y + (canvasNode.height ?? 0) / 2,
-  }
-}
-
-/** The sides facing each other, so edges leave and enter the nearest handles. */
-function facingSides(
-  source: CanvasNode,
-  target: CanvasNode,
-): [HandleSide, HandleSide] {
-  const from = centerOf(source)
-  const to = centerOf(target)
-  const dx = to.x - from.x
-  const dy = to.y - from.y
-  if (Math.abs(dx) >= Math.abs(dy)) {
-    return dx >= 0 ? ["right", "left"] : ["left", "right"]
-  }
-  return dy >= 0 ? ["bottom", "top"] : ["top", "bottom"]
 }
 
 /**
