@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
-import { requestApi } from "@/lib/api-client"
+import { useAuth } from "@clerk/nextjs"
+
+import { ApiError, requestApi } from "@/lib/api-client"
 import { toCanvasSnapshot } from "@/lib/canvas-snapshot"
 import type { CanvasEdge, CanvasNode, CanvasSnapshot } from "@/types/canvas"
 
@@ -53,6 +55,7 @@ export function useCanvasAutosave({
   enabled,
   persistedJson,
 }: CanvasAutosaveOptions): CanvasAutosave {
+  const { getToken } = useAuth()
   const [status, setStatus] = useState<SaveStatus>("idle")
   const [hasSaved, setHasSaved] = useState(false)
   const isActive = enabled || hasSaved
@@ -85,10 +88,18 @@ export function useCanvasAutosave({
       let failed = false
       while (current) {
         try {
-          await requestApi(`/api/projects/${projectId}/canvas`, {
-            method: "PUT",
-            body: current.snapshot,
-          })
+          const request = { method: "PUT", body: current.snapshot } as const
+          const url = `/api/projects/${projectId}/canvas`
+          try {
+            await requestApi(url, request)
+          } catch (error) {
+            // The session token lives about a minute and Clerk renews it in
+            // the background; a save sent after the tab slept can carry an
+            // expired one. Renew it and try once more.
+            if (!(error instanceof ApiError) || error.status !== 401) throw error
+            if (!(await getToken({ skipCache: true }))) throw error
+            await requestApi(url, request)
+          }
           lastSavedRef.current = current.json
           failed = false
           setHasSaved(true)
@@ -115,7 +126,7 @@ export function useCanvasAutosave({
       isSavingRef.current = false
       setStatus(failed ? "error" : "saved")
     },
-    [projectId],
+    [projectId, getToken],
   )
 
   // What the loader knows to be saved is not written back.

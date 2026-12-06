@@ -7,8 +7,16 @@ import {
 import { listOwnedProjects, listSharedProjects } from "@/lib/projects"
 import type { EditorProjects, ProjectSummary } from "@/types/project"
 
-function toSummary({ id, name }: ProjectSummary): ProjectSummary {
-  return { id, name }
+function toSummary({
+  id,
+  name,
+  updatedAt,
+}: {
+  id: string
+  name: string
+  updatedAt: Date
+}): ProjectSummary {
+  return { id, name, updatedAt: updatedAt.toISOString() }
 }
 
 /** Owned and shared projects for the editor sidebar, fetched server-side. */

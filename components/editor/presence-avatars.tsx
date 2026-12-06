@@ -1,7 +1,9 @@
 "use client"
 
-import { UserButton } from "@clerk/nextjs"
+import { ClientSideSuspense } from "@liveblocks/react/suspense"
+import { useTranslations } from "next-intl"
 
+import { UserMenu } from "@/components/shell/user-menu"
 import {
   Avatar,
   AvatarFallback,
@@ -11,58 +13,60 @@ import { useCollaborators, type Collaborator } from "@/hooks/use-collaborators"
 import { getInitials } from "@/lib/initials"
 
 /** Collaborators shown before the rest collapse into a +N chip. */
-const MAX_VISIBLE_AVATARS = 5
+const MAX_VISIBLE_AVATARS = 4
 
 // Same size as the collaborator avatars (`size-8`), so the group lines up.
 const USER_BUTTON_APPEARANCE = {
   elements: { userButtonAvatarBox: "size-8" },
 }
 
-// A thin ring in the surface color separates overlapping avatars and keeps
-// them readable on the dark canvas.
-const AVATAR_RING = "ring-2 ring-surface"
+// A thin ring in the glass edge color separates overlapping avatars.
+const AVATAR_RING = "ring-2 ring-elevated"
 
 /**
- * Who is in the room, in the canvas's top-right corner: other participants as
- * a display-only avatar stack, then the signed-in user's Clerk UserButton.
+ * Who is in the room, for the top-right island: other participants as a
+ * display-only avatar stack (large screens; it waits for the room), then the
+ * signed-in user's menu, which is there from the first paint.
  */
 export function PresenceAvatars() {
+  return (
+    <div className="flex items-center gap-2">
+      <ClientSideSuspense fallback={null}>
+        <CollaboratorStack />
+      </ClientSideSuspense>
+      <div className="flex size-8 items-center justify-center">
+        <UserMenu appearance={USER_BUTTON_APPEARANCE} />
+      </div>
+    </div>
+  )
+}
+
+function CollaboratorStack() {
+  const t = useTranslations("editor.presence")
   const collaborators = useCollaborators()
   const visible = collaborators.slice(0, MAX_VISIBLE_AVATARS)
   const overflow = collaborators.length - visible.length
+  if (collaborators.length === 0) return null
 
   return (
-    <div className="absolute top-4 right-4 z-20 flex items-center gap-2 rounded-full border border-surface-border bg-surface/90 p-1.5 shadow-lg backdrop-blur">
-      {collaborators.length > 0 && (
-        <>
-          <ul
-            aria-label={`${collaborators.length} other ${collaborators.length === 1 ? "person" : "people"} in this project`}
-            className="flex items-center -space-x-2"
-          >
-            {visible.map((collaborator) => (
-              <li key={collaborator.connectionId}>
-                <CollaboratorAvatar collaborator={collaborator} />
-              </li>
-            ))}
-            {overflow > 0 && (
-              <li
-                className={`relative flex size-8 items-center justify-center rounded-full bg-subtle text-xs font-medium text-copy-secondary ${AVATAR_RING}`}
-                aria-label={`${overflow} more`}
-              >
-                +{overflow}
-              </li>
-            )}
-          </ul>
-          <div
-            aria-hidden
-            className="h-6 w-px shrink-0 bg-surface-border"
-          />
-        </>
+    <ul
+      aria-label={t("others", { count: collaborators.length })}
+      className="flex items-center -space-x-2 max-lg:hidden"
+    >
+      {visible.map((collaborator) => (
+        <li key={collaborator.connectionId}>
+          <CollaboratorAvatar collaborator={collaborator} />
+        </li>
+      ))}
+      {overflow > 0 && (
+        <li
+          className={`relative flex size-8 items-center justify-center rounded-full bg-subtle text-xs font-medium text-copy-secondary ${AVATAR_RING}`}
+          aria-label={t("more", { count: overflow })}
+        >
+          +{overflow}
+        </li>
       )}
-      <div className="flex size-8 items-center justify-center">
-        <UserButton appearance={USER_BUTTON_APPEARANCE} />
-      </div>
-    </div>
+    </ul>
   )
 }
 

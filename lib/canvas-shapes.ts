@@ -2,7 +2,7 @@ import {
   CANVAS_NODE_TYPE,
   DEFAULT_NODE_COLOR,
   NODE_SHAPES,
-  type CanvasNode,
+  type ComponentNode,
   type NodeShape,
 } from "@/types/canvas"
 
@@ -30,7 +30,14 @@ export const DEFAULT_SHAPE_SIZES: Record<NodeShape, ShapeSize> = {
   pill: { width: 160, height: 60 },
   cylinder: { width: 120, height: 100 },
   hexagon: { width: 150, height: 90 },
+  queue: { width: 180, height: 80 },
 }
+
+/**
+ * Size a component takes when it is switched to the icon display (37a):
+ * room for the tile and two lines of label under it.
+ */
+export const ICON_NODE_SIZE: ShapeSize = { width: 144, height: 144 }
 
 /** Smallest size a node can be resized to, whatever its shape. */
 export const MIN_NODE_SIZE: ShapeSize = { width: 60, height: 40 }
@@ -69,17 +76,20 @@ export function parseShapeDragPayload(raw: string): ShapeDragPayload | null {
 
 let nodeIdCounter = 0
 
-/** Node ID from the shape name, the current timestamp and a counter. */
-export function createNodeId(shape: NodeShape): string {
+/**
+ * Node ID from a prefix (the shape or component kind), the current timestamp
+ * and a counter.
+ */
+export function createNodeId(prefix: string): string {
   nodeIdCounter += 1
-  return `${shape}-${Date.now()}-${nodeIdCounter}`
+  return `${prefix}-${Date.now()}-${nodeIdCounter}`
 }
 
 /** A new canvas node for a dropped shape, centered on `center` (canvas coordinates). */
 export function createShapeNode(
   { shape, width, height }: ShapeDragPayload,
   center: { x: number; y: number },
-): CanvasNode {
+): ComponentNode {
   return {
     id: createNodeId(shape),
     type: CANVAS_NODE_TYPE,

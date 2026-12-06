@@ -35,6 +35,12 @@ export const getCurrentIdentity = cache(
   },
 )
 
+/** The signed-in user's first name for greetings, or null when Clerk has none. */
+export async function getCurrentFirstName(): Promise<string | null> {
+  const user = await getCurrentClerkUser()
+  return user?.firstName?.trim() || null
+}
+
 /** How the signed-in user is shown to collaborators. */
 export interface CurrentProfile {
   name: string
@@ -94,7 +100,11 @@ export async function getProjectAccess(
   )
   if (!project) return null
   return {
-    project: { id: project.id, name: project.name },
+    project: {
+      id: project.id,
+      name: project.name,
+      updatedAt: project.updatedAt.toISOString(),
+    },
     role: project.ownerId === identity.userId ? "owner" : "collaborator",
   }
 }

@@ -35,3 +35,25 @@ export async function requestApi(
   }
   return data
 }
+
+/** A response with a success status but a body the client cannot read. */
+export class UnexpectedResponseError extends Error {
+  constructor() {
+    super("Unexpected response from the server")
+  }
+}
+
+/**
+ * Why a request failed, so the UI can pick its own (translated) wording:
+ * the HTTP status the API answered, `network` when no answer came back
+ * (`fetch` rejects with a TypeError), `unexpected` for an unreadable success,
+ * `unknown` otherwise. API `{ error }` texts are English and never shown.
+ */
+export type RequestFailure = number | "network" | "unexpected" | "unknown"
+
+export function requestFailure(error: unknown): RequestFailure {
+  if (error instanceof ApiError) return error.status
+  if (error instanceof UnexpectedResponseError) return "unexpected"
+  if (error instanceof TypeError) return "network"
+  return "unknown"
+}

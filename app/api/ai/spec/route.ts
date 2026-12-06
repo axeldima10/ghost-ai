@@ -12,7 +12,8 @@ import { createTaskRun } from "@/lib/task-runs"
 import type { generateSpec } from "@/trigger/generate-spec"
 
 /**
- * Starts a spec generation run. Body: `{ roomId, chatHistory, nodes, edges }`.
+ * Starts a spec generation run. Body: `{ roomId, chatHistory, nodes, edges }`
+ * plus an optional `locale` (the spec's language, English by default).
  * The project is resolved from `roomId` for the signed-in user (owner or
  * collaborator, else 404); a client-sent `projectId` is ignored. Records the
  * run for the user and answers `202 { runId }`; `POST /api/ai/spec/token`
@@ -25,7 +26,7 @@ export async function POST(request: Request) {
   const input = await parseSpecRequestInput(request)
   if (!input.ok) return badRequest(input.error)
 
-  const { roomId, chatHistory, nodes, edges } = input.value
+  const { roomId, chatHistory, nodes, edges, locale } = input.value
   const access = await getProjectAccess(roomId, identity)
   if (!access) return notFound()
   const projectId = access.project.id
@@ -38,6 +39,7 @@ export async function POST(request: Request) {
       chatHistory,
       nodes,
       edges,
+      locale,
     })
     runId = handle.id
   } catch (error) {

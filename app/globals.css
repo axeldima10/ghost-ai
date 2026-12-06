@@ -1,48 +1,150 @@
+/* Clerk renders its styles in the `clerk` layer (`cssLayerName` in
+   lib/clerk-appearance.ts), below components and utilities, so app classes
+   such as `.glass-strong` can restyle its card. */
+@layer theme, base, clerk, components, utilities;
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+/* Lets Tailwind see the classes used by Clerk's `shadcn` theme. */
+@import "@clerk/ui/themes/shadcn.css";
 
-/* Dark only: the root layout sets `class="dark"` on <html>, so every
-   `dark:` variant in the shadcn components is always active. */
-@custom-variant dark (&:is(.dark *));
+/* Agent skills and docs hold no app classes. */
+@source not "../.agents";
+@source not "../.claude";
+@source not "../context";
+
+/* Two themes: light ("mist", `:root`) and dark ("graphite", `.dark` on
+   <html>). The theme script in the root layout sets the class before the
+   first paint (see lib/theme.ts). */
+@custom-variant dark (&:where(.dark, .dark *));
 
 /* ------------------------------------------------------------------ */
 /* Project palette (see context/ui-context.md)                         */
+/*                                                                     */
+/* 60/30/10: neutral surfaces (60), ink for text, icons and primary    */
+/* buttons (30), one accent, Ghost violet, for the main call to        */
+/* action, selection, focus and AI (10). Brand and AI share the accent.*/
 /* ------------------------------------------------------------------ */
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
-  --bg-base: #080809;
-  --bg-surface: #111114;
-  --bg-elevated: #18181c;
-  --bg-subtle: #1e1e23;
+  /* Surfaces */
+  --bg-base: #eef2f4;
+  --bg-surface: #fbfcfd;
+  --bg-elevated: #ffffff;
+  --bg-subtle: #e3e8ec;
 
-  --border-default: #2a2a30;
-  --border-subtle: #3a3a42;
+  /* Borders: `default` hairlines, `subtle` is the stronger outline. */
+  --border-default: #14202b1a;
+  --border-subtle: #14202b2e;
 
-  --text-primary: #f0f0f4;
-  --text-secondary: #c0c0cc;
-  --text-muted: #808090;
-  --text-faint: #505060;
+  /* Ink */
+  --text-primary: #14202b;
+  --text-secondary: #344250;
+  --text-muted: #56636f;
+  --text-faint: #8a96a2;
 
-  --accent-primary: #00c8d4;
-  --accent-primary-dim: rgba(0, 200, 212, 0.12);
-  --accent-ai: #6457f9;
-  --accent-ai-text: #8b82ff;
+  /* Accent: Ghost violet */
+  --accent-primary: #5b4cf0;
+  --accent-primary-dim: #5b4cf01f;
+  --accent-on: #ffffff;
+  --accent-ink: #4a3bd9;
+  --accent-ai: var(--accent-primary);
+  --accent-ai-text: var(--accent-ink);
 
-  --state-error: #ff4d4f;
-  --state-success: #34d399;
-  --state-warning: #fbbf24;
+  /* Status */
+  --state-error: #b42323;
+  --state-error-soft: #e5484d17;
+  --state-success: #136b34;
+  --state-success-soft: #16a34a17;
+  --state-warning: #8a5100;
+  --state-warning-soft: #f5a1221f;
+  --state-info: #1f5bc4;
+  --state-info-soft: #3b82f617;
 
-  /* shadcn/ui semantic tokens, mapped onto the project palette */
+  /* Glass (floating chrome) */
+  --glass: #ffffff99;
+  --glass-strong: #ffffffd1;
+  --glass-border: #ffffffb3;
+  --glass-edge: #14202b0f;
+  --glass-highlight: #ffffffe6;
+  --glass-shadow:
+    0 1px 1px #14202b08, 0 12px 32px -12px #14202b26,
+    0 32px 64px -32px #14202b1f;
+  --card-shadow: 0 1px 2px #14202b0a, 0 10px 28px -18px #14202b2e;
+
+  /* Backdrop glows */
+  --blob-a: #5b4cf024;
+  --blob-b: #6fa8c42e;
+  --blob-c: #ffffffb3;
+
+  /* Canvas chrome (edges, handles, grid). */
+  --canvas-edge: #3b4754;
+  --canvas-handle: #ffffff;
+  --canvas-handle-border: #14202b;
+  --canvas-grid: #14202b2e;
+  --canvas-grid-line: #14202b12;
+  /* Hover halo around a node: the accent, very light (follows the theme). */
+  --canvas-halo: color-mix(in srgb, var(--accent-primary) 35%, transparent);
+
+  /* Node palette (lib/node-colors.ts): soft pastel fill, ink-tinted stroke,
+     ink text. Text on fill >= 4.5:1 for every entry. */
+  --node-neutral-fill: #f4f6f8;
+  --node-neutral-stroke: #3b4754;
+  --node-neutral-text: #14202b;
+  --node-blue-fill: #dcebfd;
+  --node-blue-stroke: #1f4f8c;
+  --node-blue-text: #0f2a4d;
+  --node-purple-fill: #ebe4fb;
+  --node-purple-stroke: #57389a;
+  --node-purple-text: #2a1a4d;
+  --node-orange-fill: #fde5cf;
+  --node-orange-stroke: #94470c;
+  --node-orange-text: #482306;
+  --node-red-fill: #fbdedd;
+  --node-red-stroke: #982427;
+  --node-red-text: #4b1113;
+  --node-pink-fill: #fadcea;
+  --node-pink-stroke: #952458;
+  --node-pink-text: #4a102a;
+  --node-green-fill: #dbf2e0;
+  --node-green-stroke: #226b39;
+  --node-green-text: #0f381c;
+  --node-teal-fill: #d5f1ed;
+  --node-teal-stroke: #126a61;
+  --node-teal-text: #08352f;
+
+  /* Note tones (spec 40, lib/note-tones.ts): sticky-note fill, edge and
+     text; text on fill >= 4.5:1. Info neutral, trade-off amber, risk red,
+     decision violet. */
+  --note-info-fill: #f6f7f9;
+  --note-info-stroke: #8a96a2;
+  --note-info-text: #14202b;
+  --note-tradeoff-fill: #fdf0c8;
+  --note-tradeoff-stroke: #b07a0a;
+  --note-tradeoff-text: #3d2a00;
+  --note-risk-fill: #fbdedd;
+  --note-risk-stroke: #b42323;
+  --note-risk-text: #4b1113;
+  --note-decision-fill: #ebe4fb;
+  --note-decision-stroke: #5b4cf0;
+  --note-decision-text: #2a1a4d;
+
+  /* Motion */
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 320ms;
+
+  /* shadcn/ui semantic tokens, mapped onto the project palette. Primary
+     buttons are ink; the accent is applied in app code (`bg-brand`). */
   --background: var(--bg-base);
   --foreground: var(--text-primary);
   --card: var(--bg-surface);
   --card-foreground: var(--text-primary);
   --popover: var(--bg-elevated);
   --popover-foreground: var(--text-primary);
-  --primary: var(--accent-primary);
-  --primary-foreground: var(--bg-base);
+  --primary: var(--text-primary);
+  --primary-foreground: var(--bg-elevated);
   --secondary: var(--bg-subtle);
   --secondary-foreground: var(--text-primary);
   --muted: var(--bg-subtle);
@@ -51,27 +153,122 @@
   --accent-foreground: var(--text-primary);
   --destructive: var(--state-error);
   --border: var(--border-default);
-  --input: var(--border-default);
+  --input: var(--border-subtle);
   --ring: var(--accent-primary);
   --chart-1: var(--accent-primary);
-  --chart-2: var(--accent-ai);
+  --chart-2: var(--state-info);
   --chart-3: var(--state-success);
   --chart-4: var(--state-warning);
   --chart-5: var(--state-error);
   --radius: 0.625rem;
   --sidebar: var(--bg-surface);
   --sidebar-foreground: var(--text-primary);
-  --sidebar-primary: var(--accent-primary);
-  --sidebar-primary-foreground: var(--bg-base);
+  --sidebar-primary: var(--text-primary);
+  --sidebar-primary-foreground: var(--bg-elevated);
   --sidebar-accent: var(--bg-subtle);
   --sidebar-accent-foreground: var(--text-primary);
   --sidebar-border: var(--border-default);
   --sidebar-ring: var(--accent-primary);
 }
 
+.dark {
+  color-scheme: dark;
+
+  --bg-base: #0b0d12;
+  --bg-surface: #12151c;
+  --bg-elevated: #181c24;
+  --bg-subtle: #1f242e;
+
+  --border-default: #ffffff14;
+  --border-subtle: #ffffff26;
+
+  --text-primary: #e8ecf2;
+  --text-secondary: #b8c0cc;
+  --text-muted: #8a94a3;
+  --text-faint: #5a6372;
+
+  --accent-primary: #8b80ff;
+  --accent-primary-dim: #8b80ff1f;
+  --accent-on: #0b0d12;
+  --accent-ink: #a99fff;
+
+  --state-error: #ff7b7b;
+  --state-error-soft: #ff7b7b1a;
+  --state-success: #4ade80;
+  --state-success-soft: #4ade801a;
+  --state-warning: #f3c057;
+  --state-warning-soft: #f3c0571a;
+  --state-info: #8fb3ff;
+  --state-info-soft: #8fb3ff1a;
+
+  --glass: #161a2299;
+  --glass-strong: #161a22d9;
+  --glass-border: #ffffff14;
+  --glass-edge: #00000033;
+  --glass-highlight: #ffffff14;
+  --glass-shadow:
+    0 1px 1px #00000033, 0 16px 40px -16px #000000a6,
+    0 40px 80px -40px #00000080;
+  --card-shadow: 0 1px 0 #ffffff08 inset, 0 12px 30px -18px #000000b3;
+
+  --blob-a: #8b80ff1f;
+  --blob-b: #2a5d8f33;
+  --blob-c: #ffffff05;
+
+  --canvas-edge: #e2e8f0;
+  --canvas-handle: #f8fafc;
+  --canvas-handle-border: #0b0d12;
+  --canvas-grid: #ffffff24;
+  --canvas-grid-line: #ffffff0f;
+
+  /* Node palette: deep tinted fill, vivid stroke, light text. */
+  --node-neutral-fill: #1f2329;
+  --node-neutral-stroke: #8a94a3;
+  --node-neutral-text: #e8ecf2;
+  --node-blue-fill: #10233d;
+  --node-blue-stroke: #52a8ff;
+  --node-blue-text: #d6e8ff;
+  --node-purple-fill: #2e1938;
+  --node-purple-stroke: #bf7af0;
+  --node-purple-text: #f0e2fb;
+  --node-orange-fill: #331b00;
+  --node-orange-stroke: #ff990a;
+  --node-orange-text: #ffe6c7;
+  --node-red-fill: #3c1618;
+  --node-red-stroke: #ff6166;
+  --node-red-text: #ffdcdd;
+  --node-pink-fill: #3a1726;
+  --node-pink-stroke: #f75f8f;
+  --node-pink-text: #ffdbe7;
+  --node-green-fill: #0f2e18;
+  --node-green-stroke: #62c073;
+  --node-green-text: #d7f5de;
+  --node-teal-fill: #062822;
+  --node-teal-stroke: #0ac7b4;
+  --node-teal-text: #cdf7f1;
+
+  --note-info-fill: #1f2329;
+  --note-info-stroke: #5a6372;
+  --note-info-text: #e8ecf2;
+  --note-tradeoff-fill: #33270a;
+  --note-tradeoff-stroke: #f3c057;
+  --note-tradeoff-text: #fbe7b5;
+  --note-risk-fill: #3c1618;
+  --note-risk-stroke: #ff7b7b;
+  --note-risk-text: #ffdcdd;
+  --note-decision-fill: #251f45;
+  --note-decision-stroke: #8b80ff;
+  --note-decision-text: #ebe7ff;
+
+  --primary-foreground: var(--bg-base);
+  --sidebar-primary-foreground: var(--bg-base);
+}
+
 @theme inline {
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  /* Canvas Sketch mode; the variable is set by the workspace only. */
+  --font-sketch: var(--font-excalifont), var(--font-geist-sans), cursive;
   --font-heading: var(--font-geist-sans);
 
   /* Do not name a color `base`: it collides with the text-base font size.
@@ -88,12 +285,30 @@
   --color-copy-muted: var(--text-muted);
   --color-copy-faint: var(--text-faint);
   --color-brand: var(--accent-primary);
+  --color-brand-ink: var(--accent-ink);
+  --color-on-brand: var(--accent-on);
   --color-accent-dim: var(--accent-primary-dim);
   --color-ai: var(--accent-ai);
   --color-ai-text: var(--accent-ai-text);
   --color-error: var(--state-error);
+  --color-error-soft: var(--state-error-soft);
+  /* Text on a solid error button: same values as text on the accent. */
+  --color-on-error: var(--accent-on);
   --color-success: var(--state-success);
+  --color-success-soft: var(--state-success-soft);
   --color-warning: var(--state-warning);
+  --color-warning-soft: var(--state-warning-soft);
+  --color-info: var(--state-info);
+  --color-info-soft: var(--state-info-soft);
+  --color-glass: var(--glass);
+  --color-glass-strong: var(--glass-strong);
+  --color-glass-border: var(--glass-border);
+
+  --shadow-card: var(--card-shadow);
+  --shadow-glass: var(--glass-shadow);
+
+  --ease-spring: cubic-bezier(0.22, 1.2, 0.36, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 
   /* shadcn/ui utilities */
   --color-sidebar-ring: var(--sidebar-ring);
@@ -143,8 +358,354 @@
   }
   html {
     @apply font-sans;
+    -webkit-tap-highlight-color: transparent;
   }
   body {
     @apply bg-background text-foreground;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--accent-primary) 26%, transparent);
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Surfaces                                                            */
+/* ------------------------------------------------------------------ */
+@layer components {
+  /* Frosted glass for floating chrome: islands, sidebars, popovers. */
+  .glass,
+  .glass-strong {
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+    box-shadow:
+      var(--glass-shadow),
+      inset 0 1px 0 var(--glass-highlight),
+      0 0 0 1px var(--glass-edge);
+    -webkit-backdrop-filter: blur(24px) saturate(170%);
+    backdrop-filter: blur(24px) saturate(170%);
+  }
+  /* More opaque glass for dense text (menus, dialogs): keeps AA contrast. */
+  .glass-strong {
+    background: var(--glass-strong);
+    -webkit-backdrop-filter: blur(32px) saturate(180%);
+    backdrop-filter: blur(32px) saturate(180%);
+  }
+  /* Opaque card: lists, forms, dense data. */
+  .surface {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    box-shadow: var(--card-shadow);
+    border-radius: var(--radius-2xl);
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  /* Small uppercase section label. */
+  .kicker {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  .skeleton {
+    position: relative;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--text-primary) 7%, transparent);
+    border-radius: var(--radius-lg);
+  }
+  .skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in srgb, var(--bg-surface) 65%, transparent),
+      transparent
+    );
+    animation: shimmer 1.8s var(--ease-out-expo) infinite;
+  }
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-subtle) transparent;
+  }
+}
+
+@keyframes shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(3%, -2%, 0) scale(1.06);
+  }
+}
+
+/* Backdrop glows: static radial gradients (no blur filter) that drift
+   slowly when motion is allowed. */
+.backdrop-blob {
+  position: absolute;
+  border-radius: 9999px;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .backdrop-blob {
+    animation: drift 26s ease-in-out infinite;
+  }
+  .backdrop-blob:nth-child(2) {
+    animation-duration: 34s;
+    animation-direction: reverse;
+  }
+  .backdrop-blob:nth-child(3) {
+    animation-duration: 42s;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Motion: entrances and interactive cards                             */
+/* ------------------------------------------------------------------ */
+
+/* Page entrance: fade + 12px rise. Set `--stagger` (an index) on items of
+   a list to delay each by 40ms, capped at 8 steps (320ms). */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+}
+
+.enter {
+  animation: rise 400ms var(--ease-out-expo) both;
+  animation-delay: calc(min(var(--stagger, 0), 8) * 40ms);
+}
+
+/* Interactive card: lifts 2px with a stronger shadow on hover and presses
+   to 0.98. Uses the individual `translate` and `scale` properties, so it
+   combines with the entrance animation (`transform`). */
+.card-lift {
+  transition:
+    translate var(--duration-base) var(--ease-out-expo),
+    scale var(--duration-fast) var(--ease-out-expo),
+    box-shadow var(--duration-base) var(--ease-out-expo);
+}
+
+@media (hover: hover) {
+  .card-lift:hover {
+    translate: 0 -2px;
+    box-shadow: var(--glass-shadow);
+  }
+}
+
+.card-lift:active {
+  scale: 0.98;
+}
+
+/* Auth story diagram: components appear and connect one after another, on
+   a loop. Each part sets `--step`; nodes pop in, connections draw. */
+@keyframes story-node {
+  0% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  6%,
+  82% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  92%,
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+@keyframes story-edge {
+  0% {
+    opacity: 1;
+    stroke-dashoffset: 1;
+  }
+  8%,
+  82% {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+  92%,
+  100% {
+    opacity: 0;
+    stroke-dashoffset: 0;
+  }
+}
+
+.story-node {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: story-node 9s var(--ease-out-expo) infinite both;
+  animation-delay: calc(var(--step, 0) * 600ms);
+}
+
+.story-edge {
+  stroke-dasharray: 1;
+  animation: story-edge 9s var(--ease-out-expo) infinite both;
+  animation-delay: calc(var(--step, 0) * 600ms);
+}
+
+/* ------------------------------------------------------------------ */
+/* AI and chat                                                         */
+/* ------------------------------------------------------------------ */
+
+/* Soft violet glow around something the AI is working on (the AI button,
+   the sidebar mark). Breathes slowly when motion is allowed. */
+@keyframes ai-glow {
+  50% {
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--accent-ai) 55%, transparent),
+      0 0 22px 2px color-mix(in srgb, var(--accent-ai) 45%, transparent);
+  }
+}
+
+.ai-glow {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent-ai) 40%, transparent),
+    0 0 14px 0 color-mix(in srgb, var(--accent-ai) 30%, transparent);
+  animation: ai-glow 2.4s ease-in-out infinite;
+}
+
+/* The AI working strip: a slim line with an accent gradient sweeping across. */
+@keyframes ai-progress {
+  from {
+    background-position: -100% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
+}
+
+.ai-progress {
+  background-color: color-mix(in srgb, var(--accent-ai) 18%, transparent);
+  background-image: linear-gradient(90deg, transparent, var(--accent-ai), transparent);
+  background-size: 50% 100%;
+  background-repeat: no-repeat;
+  animation: ai-progress 1.4s linear infinite;
+}
+
+/* Chat message entrance: short fade + 6px rise. */
+@keyframes message-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+}
+
+.message-enter {
+  animation: message-in var(--duration-base) var(--ease-out-expo) both;
+}
+
+/* Stream connections (spec 38): the dashes (`6 5`, 11px period) flow slowly
+   from source to target. Two periods per loop, so it never jumps. Paused with
+   reduced motion below, and by the edge above 150 edges. */
+@keyframes edge-flow {
+  to {
+    stroke-dashoffset: -22;
+  }
+}
+
+.edge-flow {
+  animation: edge-flow 1.6s linear infinite;
+}
+
+/* Reattaching connections (spec 39a): only the selected connection's ends
+   can be grabbed, so a drag near an unselected end never moves it. */
+.react-flow__edge:not(.selected) .react-flow__edgeupdater {
+  pointer-events: none;
+}
+
+/* Theme switch: a circular reveal from the toggle (View Transitions API).
+   The animation itself is started from lib/theme.ts. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* ------------------------------------------------------------------ */
+/* Accessibility preferences                                           */
+/* ------------------------------------------------------------------ */
+@media (prefers-reduced-transparency: reduce) {
+  /* Through the tokens too, so `bg-glass` / `bg-glass-strong` (used where a
+     component sets its own background utility) become opaque as well. */
+  :root,
+  .dark {
+    --glass: var(--bg-surface);
+    --glass-strong: var(--bg-surface);
+  }
+  .glass,
+  .glass-strong {
+    background: var(--bg-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  [data-backdrop] {
+    display: none;
+  }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root,
+  .dark {
+    --glass: var(--bg-surface);
+    --glass-strong: var(--bg-surface);
+  }
+  .glass,
+  .glass-strong {
+    background: var(--bg-surface);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* The global rule below would hold the last keyframe (hidden story parts,
+     delayed entrances): switch these animations off and show the end state. */
+  .enter,
+  .story-node,
+  .story-edge,
+  .ai-glow,
+  .message-enter,
+  .edge-flow {
+    animation: none !important;
+  }
+  /* A still accent line instead of the sweep. */
+  .ai-progress {
+    animation: none !important;
+    background: var(--accent-ai);
+  }
+  .story-edge {
+    stroke-dashoffset: 0;
+  }
+  .card-lift:hover,
+  .card-lift:active {
+    translate: none;
+    scale: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

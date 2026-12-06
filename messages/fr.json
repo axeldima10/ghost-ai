@@ -1,0 +1,676 @@
+{
+  "common": {
+    "appName": "Ghost AI",
+    "cancel": "Annuler",
+    "close": "Fermer",
+    "loading": "Chargement…",
+    "language": "Langue",
+    "theme": {
+      "label": "Thème",
+      "light": "Clair",
+      "dark": "Sombre",
+      "system": "Système"
+    },
+    "errors": {
+      "generic": "Un problème est survenu. Veuillez réessayer.",
+      "network": "Impossible de joindre Ghost AI. Vérifiez votre connexion et réessayez.",
+      "unexpected": "Nous avons reçu une réponse inattendue. Veuillez réessayer."
+    }
+  },
+  "auth": {
+    "tagline": "Concevez vos systèmes ensemble, avec l'IA.",
+    "subtitle": "Un espace de travail en direct où votre équipe esquisse ses architectures, avec un architecte IA à vos côtés.",
+    "beats": {
+      "describe": {
+        "title": "Décrivez-le",
+        "text": "Parlez à Ghost AI du système que vous imaginez, avec vos mots."
+      },
+      "draw": {
+        "title": "Regardez-le se dessiner",
+        "text": "Il place les composants et les relie sur un canevas partagé."
+      },
+      "refine": {
+        "title": "Affinez-le ensemble",
+        "text": "Peaufinez-le en équipe, en temps réel, puis transformez-le en spécification."
+      }
+    },
+    "diagram": {
+      "label": "Un schéma qui se dessine : les composants apparaissent et se connectent un à un.",
+      "client": "Client",
+      "api": "API",
+      "cache": "Cache",
+      "database": "Base de données"
+    }
+  },
+  "home": {
+    "pageTitle": "Projets",
+    "greeting": {
+      "morning": "Bonjour {name}",
+      "afternoon": "Bonjour {name}",
+      "evening": "Bonsoir {name}",
+      "morningAnonymous": "Bonjour",
+      "afternoonAnonymous": "Bonjour",
+      "eveningAnonymous": "Bonsoir"
+    },
+    "guidance": "Décrivez le système que vous imaginez, Ghost AI le dessine pour vous.",
+    "prompt": {
+      "label": "Décrire un système",
+      "placeholder": "ex. Un raccourcisseur d'URL avec statistiques, un cache et une limite de débit",
+      "hint": "Appuyez sur Entrée pour créer le projet. Maj+Entrée ajoute une ligne.",
+      "submit": "Créer et concevoir",
+      "creating": "Création de votre projet…",
+      "untitledName": "Nouvelle conception",
+      "failed": "Impossible de créer le projet. Veuillez réessayer."
+    },
+    "quickStart": {
+      "title": "Démarrer rapidement",
+      "blank": {
+        "name": "Canevas vierge",
+        "description": "Partez d'un canevas vide et dessinez vous-même."
+      },
+      "useTemplate": "Créer un projet à partir du modèle {name}"
+    },
+    "recent": {
+      "title": "Projets récents",
+      "loading": "Chargement de l'aperçu…",
+      "edited": "Modifié {time}",
+      "shared": "Partagé avec vous",
+      "preview": "Aperçu de {name}",
+      "emptyCanvas": "Canevas vide",
+      "previewFailed": "Pas d'aperçu",
+      "collaborators": "{count, plural, one {# collaborateur} other {# collaborateurs}}",
+      "moreCollaborators": "+{count}"
+    },
+    "empty": {
+      "illustration": "Quelques composants reliés sur un canevas",
+      "description": "Vos projets apparaîtront ici dès que vous aurez créé le premier.",
+      "action": "Créer un projet"
+    }
+  },
+  "projects": {
+    "sidebar": {
+      "title": "Projets",
+      "mine": "Mes projets",
+      "shared": "Partagés avec moi",
+      "emptyMine": "Vous n'avez pas encore de projet.",
+      "emptyShared": "Personne n'a encore partagé de projet avec vous.",
+      "newProject": "Nouveau projet",
+      "rename": "Renommer",
+      "delete": "Supprimer",
+      "search": "Rechercher un projet",
+      "searchPlaceholder": "Rechercher un projet…",
+      "searchShortcut": "Appuyez sur / pour rechercher",
+      "noResults": "Aucun projet ne correspond à « {query} ».",
+      "matchesElsewhere": "{count, plural, one {# résultat} other {# résultats}} dans {tab}",
+      "actions": "Plus d'actions pour {name}",
+      "collapse": "Réduire le panneau",
+      "expand": "Agrandir le panneau"
+    },
+    "create": {
+      "title": "Créer un projet",
+      "description": "Donnez un nom à votre nouvelle conception. Vous pourrez le changer plus tard.",
+      "nameLabel": "Nom du projet",
+      "namePlaceholder": "ex. Système de paiement",
+      "idLabel": "Identifiant du projet :",
+      "idEmpty": "apparaît quand vous saisissez un nom",
+      "submit": "Créer le projet"
+    },
+    "rename": {
+      "title": "Renommer le projet",
+      "description": "Choisissez un nouveau nom pour <b>{name}</b>.",
+      "nameLabel": "Nom du projet",
+      "submit": "Renommer"
+    },
+    "delete": {
+      "title": "Supprimer ce projet ?",
+      "description": "<b>{name}</b> et son canevas seront supprimés pour tout le monde. Cette action est définitive.",
+      "submit": "Supprimer le projet"
+    },
+    "errors": {
+      "invalidName": "Veuillez donner un nom au projet.",
+      "idTaken": "Cet identifiant vient d'être pris. Nous en avons choisi un nouveau — réessayez.",
+      "notOwner": "Seul le propriétaire de ce projet peut le modifier.",
+      "notFound": "Ce projet n'existe plus."
+    },
+    "accessDenied": {
+      "title": "Vous ne pouvez pas ouvrir ce projet",
+      "description": "Il n'existe pas, ou il n'a pas été partagé avec vous. Demandez à son propriétaire de vous inviter.",
+      "back": "Retour à mes projets"
+    }
+  },
+  "share": {
+    "title": "Partager {name}",
+    "ownerDescription": "Invitez des personnes par e-mail pour concevoir ce projet avec vous.",
+    "collaboratorDescription": "Seul le propriétaire de ce projet peut choisir qui y a accès.",
+    "emailLabel": "Adresse e-mail",
+    "emailPlaceholder": "nom@entreprise.com",
+    "invite": "Inviter",
+    "copyLink": "Copier le lien",
+    "copied": "Lien copié",
+    "peopleTitle": "Personnes ayant accès",
+    "empty": "Personne d'autre pour l'instant. Invitez quelqu'un pour concevoir ensemble.",
+    "remove": "Retirer {name}",
+    "errors": {
+      "invalidEmail": "Saisissez une adresse e-mail valide, autre que la vôtre.",
+      "alreadyInvited": "Cette personne a déjà accès au projet.",
+      "notOwner": "Seul le propriétaire de ce projet peut gérer les accès.",
+      "notFound": "Ce projet n'existe plus.",
+      "copyFailed": "Impossible de copier le lien. Vous pouvez le copier depuis la barre d'adresse."
+    }
+  },
+  "editor": {
+    "navbar": {
+      "openSidebar": "Ouvrir les projets",
+      "closeSidebar": "Fermer les projets",
+      "share": "Partager",
+      "openAi": "Ouvrir Ghost AI",
+      "closeAi": "Fermer Ghost AI"
+    },
+    "save": {
+      "saved": "Enregistré",
+      "saving": "Enregistrement…",
+      "offline": "Hors ligne",
+      "error": "Non enregistré",
+      "saveNow": "Enregistrer maintenant",
+      "errorHint": "Vos dernières modifications ne sont pas encore enregistrées. Cliquez pour réessayer.",
+      "offlineHint": "Vous êtes hors ligne. Vos modifications seront enregistrées à votre retour."
+    },
+    "templates": {
+      "title": "Partir d'un modèle",
+      "description": "Choisissez un diagramme prêt à l'emploi. L'utiliser remplace tout le contenu du canevas actuel.",
+      "notReady": "Le canevas est encore en cours de chargement. Réessayez dans un instant.",
+      "use": "Utiliser ce modèle",
+      "useNamed": "Utiliser le modèle {name}",
+      "preview": "Aperçu du modèle {name}",
+      "items": {
+        "microservices": {
+          "name": "Microservices",
+          "description": "Une API gateway oriente les clients vers des services indépendants, chacun avec sa propre base de données, et une file de messages partagée."
+        },
+        "ciCdPipeline": {
+          "name": "Pipeline CI/CD",
+          "description": "Du commit à la production : build, tests, préproduction et une étape d'approbation, avec des alertes en cas d'échec."
+        },
+        "eventDriven": {
+          "name": "Architecture orientée événements",
+          "description": "Des producteurs publient des événements sur un bus central ; des consommateurs indépendants y réagissent et mettent à jour leurs propres données."
+        }
+      }
+    },
+    "presence": {
+      "others": "{count, plural, one {# autre personne} other {# autres personnes}} dans ce projet",
+      "more": "{count} de plus"
+    },
+    "workspace": {
+      "menu": {
+        "open": "Ouvrir le menu",
+        "backToProjects": "Retour aux projets",
+        "rename": "Renommer",
+        "templates": "Modèles",
+        "canvasStyle": {
+          "label": "Style du canevas",
+          "sketch": "Croquis",
+          "clean": "Épuré"
+        },
+        "grid": {
+          "label": "Grille",
+          "dots": "Points",
+          "lines": "Lignes",
+          "none": "Aucune"
+        }
+      },
+      "title": {
+        "inputLabel": "Nom du projet",
+        "renameHint": "Cliquez pour renommer",
+        "errors": {
+          "invalid": "Donnez un nom au projet.",
+          "notOwner": "Seul le propriétaire de ce projet peut le renommer.",
+          "notFound": "Ce projet n'existe plus.",
+          "network": "Impossible de joindre Ghost AI. Vérifiez votre connexion et réessayez.",
+          "generic": "Impossible de renommer le projet. Réessayez."
+        }
+      }
+    }
+  },
+  "canvas": {
+    "loading": "Chargement du canevas…",
+    "error": {
+      "title": "Impossible de se connecter au canevas.",
+      "description": "Vérifiez votre connexion, puis rechargez la page."
+    },
+    "controls": {
+      "label": "Commandes du canevas",
+      "zoomIn": "Zoom avant",
+      "zoomOut": "Zoom arrière",
+      "fitView": "Ajuster à l'écran",
+      "undo": "Annuler",
+      "redo": "Rétablir",
+      "withShortcut": "{label} ({shortcut})",
+      "zoomReset": "Zoom {percent} % — revenir à 100 %"
+    },
+    "node": {
+      "placeholder": "Nommez ce composant",
+      "label": "Nom du composant",
+      "locked": "Verrouillé"
+    },
+    "edge": {
+      "hint": "Décrivez cette connexion",
+      "edit": "Modifier le libellé de la connexion : {label}",
+      "input": "Libellé de la connexion"
+    },
+    "colors": {
+      "label": "Couleur du composant",
+      "names": {
+        "neutral": "Neutre",
+        "blue": "Bleu",
+        "purple": "Violet",
+        "orange": "Orange",
+        "red": "Rouge",
+        "pink": "Rose",
+        "green": "Vert",
+        "teal": "Turquoise"
+      }
+    },
+    "tools": {
+      "label": "Outils",
+      "names": {
+        "select": "Sélection",
+        "hand": "Main",
+        "library": "Composants",
+        "rectangle": "Rectangle",
+        "diamond": "Losange",
+        "ellipse": "Ellipse",
+        "cylinder": "Cylindre",
+        "connector": "Connecteur",
+        "text": "Texte",
+        "note": "Note"
+      },
+      "hint": "{name} — {key} ou {digit}",
+      "soon": "{name} — bientôt disponible",
+      "lock": "Garder l'outil après le tracé",
+      "lockHint": "Garder l'outil après le tracé — {key}"
+    },
+    "library": {
+      "title": "Composants",
+      "close": "Fermer les composants",
+      "search": "Rechercher un composant",
+      "searchPlaceholder": "Rechercher : cache, Redis, lb…",
+      "results": "Composants trouvés",
+      "noResults": "Rien ne correspond à « {query} ». Essayez un autre nom, comme « file » ou « Postgres ».",
+      "recent": "Utilisés récemment",
+      "layout": "Mise en page",
+      "hint": "Cliquez pour ajouter au centre de la vue, ou glissez sur le canevas.",
+      "add": "Ajouter {name}",
+      "addTech": "Ajouter {name} ({kind})",
+      "techTitle": "{name} · {kind}",
+      "zone": "Zone",
+      "zoneHint": "Un cadre pour une région, un VPC, un sous-réseau ou un niveau. Déposez-y des composants, ou sélectionnez-en et appuyez sur {shortcut}."
+    },
+    "help": {
+      "open": "Raccourcis clavier",
+      "title": "Raccourcis clavier",
+      "description": "Chaque outil est à une touche. Les raccourcis sont désactivés pendant la saisie.",
+      "or": "ou",
+      "groups": {
+        "tools": "Outils",
+        "edit": "Édition",
+        "view": "Affichage"
+      },
+      "edit": {
+        "undo": "Annuler",
+        "redo": "Rétablir",
+        "delete": "Supprimer la sélection",
+        "duplicate": "Dupliquer la sélection",
+        "group": "Grouper dans une zone",
+        "ungroup": "Dégrouper une zone"
+      },
+      "view": {
+        "zoomIn": "Zoom avant",
+        "zoomOut": "Zoom arrière",
+        "pan": "Se déplacer dans le canevas"
+      },
+      "keys": {
+        "ctrl": "Ctrl",
+        "shift": "Maj",
+        "delete": "Suppr",
+        "space": "Espace",
+        "drag": "glisser"
+      }
+    },
+    "components": {
+      "categories": {
+        "clients": "Clients",
+        "edge": "Bordure et réseau",
+        "compute": "Calcul",
+        "data": "Données",
+        "messaging": "Messagerie",
+        "platform": "Plateforme",
+        "external": "Services externes"
+      },
+      "kinds": {
+        "web-app": "Application web",
+        "mobile-app": "Application mobile",
+        "desktop-app": "Application de bureau",
+        "user": "Utilisateur",
+        "admin": "Admin",
+        "dns": "DNS",
+        "cdn": "CDN",
+        "load-balancer": "Load balancer",
+        "api-gateway": "API gateway",
+        "reverse-proxy": "Proxy inverse",
+        "firewall": "Pare-feu / WAF",
+        "vpn": "VPN",
+        "service": "Service",
+        "function": "Fonction serverless",
+        "worker": "Worker",
+        "cron-job": "Tâche planifiée",
+        "container": "Conteneur",
+        "sql-database": "Base SQL",
+        "nosql-database": "Base NoSQL",
+        "cache": "Cache",
+        "search-index": "Index de recherche",
+        "object-storage": "Stockage objet",
+        "data-warehouse": "Entrepôt de données",
+        "file-system": "Système de fichiers",
+        "message-queue": "File de messages",
+        "event-stream": "Flux d'événements",
+        "pubsub-topic": "Topic pub/sub",
+        "webhook": "Webhook",
+        "auth-provider": "Fournisseur d'identité",
+        "secrets-manager": "Gestionnaire de secrets",
+        "monitoring": "Supervision",
+        "logging": "Journalisation",
+        "feature-flags": "Feature flags",
+        "third-party-api": "API tierce",
+        "payment-provider": "Prestataire de paiement",
+        "messaging-provider": "Fournisseur e-mail / SMS"
+      }
+    },
+    "properties": {
+      "title": "Propriétés",
+      "close": "Masquer les propriétés",
+      "summary": {
+        "node": "Composant",
+        "edge": "Connexion",
+        "many": "{count, plural, one {# élément sélectionné} other {# éléments sélectionnés}}",
+        "zone": "Zone",
+        "note": "Note",
+        "text": "Texte"
+      },
+      "mixed": "Mixte",
+      "locked": "Verrouillé. Déverrouillez-le pour le modifier.",
+      "someLocked": "Les composants verrouillés ne sont pas modifiés.",
+      "sections": {
+        "component": "Type et technologie",
+        "display": "Affichage",
+        "description": "Description",
+        "color": "Couleur",
+        "shape": "Forme",
+        "textSize": "Taille du texte",
+        "layer": "Plan",
+        "actions": "Actions",
+        "flow": "Flux",
+        "protocol": "Protocole",
+        "action": "Action",
+        "note": "Note",
+        "routing": "Tracé",
+        "stroke": "Trait",
+        "arrowheads": "Pointes de flèche",
+        "zoneKind": "Type",
+        "zoneTitle": "Titre",
+        "tone": "Ton",
+        "text": "Texte"
+      },
+      "kind": {
+        "label": "Type de composant",
+        "placeholder": "Rechercher un type : cache, lb…",
+        "none": "Forme simple",
+        "noResults": "Aucun type ne correspond à « {query} »."
+      },
+      "tech": {
+        "label": "Technologie",
+        "placeholder": "Rechercher ou saisir : Redis…",
+        "none": "Aucune technologie",
+        "useText": "Utiliser « {text} »",
+        "noResults": "Aucune technologie ne correspond. Appuyez sur Entrée pour garder votre texte."
+      },
+      "description": {
+        "label": "Description",
+        "placeholder": "Une ligne, comme « TTL 10 s »"
+      },
+      "shapes": {
+        "rectangle": "Rectangle",
+        "diamond": "Losange",
+        "circle": "Ellipse",
+        "pill": "Pilule",
+        "cylinder": "Cylindre",
+        "hexagon": "Hexagone",
+        "queue": "File"
+      },
+      "display": {
+        "shape": "Forme",
+        "icon": "Icône",
+        "needsKind": "Choisissez un type pour afficher cet élément en icône."
+      },
+      "textSizes": {
+        "s": "Petit",
+        "m": "Moyen",
+        "l": "Grand"
+      },
+      "layer": {
+        "front": "Mettre au premier plan",
+        "back": "Mettre à l'arrière-plan"
+      },
+      "actions": {
+        "duplicate": "Dupliquer",
+        "duplicateHint": "Dupliquer — {shortcut}",
+        "lock": "Verrouiller",
+        "unlock": "Déverrouiller",
+        "delete": "Supprimer"
+      },
+      "flows": {
+        "sync": "Synchrone — attend la réponse",
+        "async": "Asynchrone — envoie et continue",
+        "stream": "Flux continu — un flot d'événements",
+        "replication": "Réplication — copie les données dans les deux sens",
+        "dependency": "Dépendance — s'appuie dessus, sans appel direct"
+      },
+      "flowNames": {
+        "sync": "Synchrone",
+        "async": "Asynchrone",
+        "stream": "Flux continu",
+        "replication": "Réplication",
+        "dependency": "Dépendance"
+      },
+      "protocol": {
+        "presets": "Protocoles courants",
+        "label": "Autre protocole",
+        "placeholder": "Ou saisissez-en un : Thrift…"
+      },
+      "action": {
+        "label": "Action",
+        "placeholder": "Un verbe : enregistre la commande"
+      },
+      "note": {
+        "label": "Note",
+        "placeholder": "≈ 12 ms, 5k req/s…"
+      },
+      "routings": {
+        "elbow": "Coudé",
+        "curved": "Courbe",
+        "straight": "Droit"
+      },
+      "strokes": {
+        "solid": "Plein",
+        "dashed": "Tirets",
+        "dotted": "Pointillés"
+      },
+      "arrowheads": {
+        "start": "Début",
+        "end": "Fin",
+        "swap": "Inverser le sens",
+        "heads": {
+          "none": "Aucune",
+          "arrow": "Flèche",
+          "triangle": "Triangle",
+          "dot": "Point",
+          "bar": "Barre"
+        }
+      },
+      "zone": {
+        "titlePlaceholder": "Par exemple « eu-west-1 » ou « Sous-réseau privé »",
+        "ungroup": "Dégrouper",
+        "ungroupHint": "Dégrouper — {shortcut}",
+        "group": "Grouper dans une zone",
+        "groupHint": "Grouper dans une zone — {shortcut}"
+      },
+      "text": {
+        "hint": "Double-cliquez sur le texte pour le modifier."
+      }
+    },
+    "zone": {
+      "label": "Titre de la zone",
+      "kinds": {
+        "region": "Région",
+        "availability-zone": "Zone de disponibilité",
+        "vpc": "VPC",
+        "subnet-public": "Sous-réseau public",
+        "subnet-private": "Sous-réseau privé",
+        "cluster": "Cluster",
+        "tier": "Niveau",
+        "trust-boundary": "Frontière de confiance",
+        "group": "Groupe"
+      },
+      "delete": {
+        "title": "Supprimer la zone seule, ou tout ce qui est dedans ?",
+        "description": "{items, plural, one {# élément est} other {# éléments sont}} à l'intérieur. Supprimer la zone seule les garde à leur place. Vous pouvez annuler l'un comme l'autre avec Ctrl+Z.",
+        "cancel": "Annuler",
+        "zoneOnly": "Supprimer la zone seule",
+        "everything": "Tout supprimer"
+      }
+    },
+    "note": {
+      "placeholder": "Écrivez une décision, un compromis ou un risque",
+      "label": "Texte de la note",
+      "tones": {
+        "info": "Note",
+        "tradeoff": "Compromis",
+        "risk": "Risque",
+        "decision": "Décision"
+      }
+    },
+    "text": {
+      "placeholder": "Saisissez un titre",
+      "label": "Texte"
+    }
+  },
+  "ai": {
+    "sidebar": {
+      "label": "Espace IA",
+      "idle": "Concevez et rédigez vos spécifications avec Ghost AI",
+      "working": "Ghost AI travaille…",
+      "close": "Fermer Ghost AI",
+      "architectTab": "Architecte",
+      "specsTab": "Spécifications",
+      "resize": "Redimensionner le panneau Ghost AI"
+    },
+    "chat": {
+      "emptyTitle": "Concevez avec l'architecte IA",
+      "emptyDescription": "Décrivez un système et Ghost AI en dessine l'architecture sur le canevas.",
+      "starters": {
+        "urlShortener": "Un raccourcisseur d'URL pour 100 M de liens par jour",
+        "chatApp": "Une messagerie en temps réel pour 1 M d'utilisateurs par jour",
+        "ecommerce": "Le backend d'une boutique en ligne avec paiements Stripe et e-mails de commande"
+      },
+      "placeholder": "Décrivez le système que vous voulez concevoir…",
+      "placeholderBusy": "Ghost AI travaille…",
+      "inputLabel": "Message à Ghost AI et à votre équipe",
+      "send": "Envoyer",
+      "sending": "Envoi…",
+      "busy": "Ghost AI travaille",
+      "hint": "Entrée pour envoyer · Maj+Entrée pour aller à la ligne",
+      "conversation": "Conversation",
+      "you": "Vous",
+      "loading": "Chargement des messages…",
+      "loadFailed": "Impossible de charger la discussion.",
+      "loadEarlier": "Afficher les messages précédents",
+      "errors": {
+        "invalid": "Ce message ne peut pas être envoyé.",
+        "notSent": "Message non envoyé. Réessayez.",
+        "notConnected": "Vous n'êtes pas encore connecté au projet. Réessayez dans un instant.",
+        "tooLong": "Un message peut contenir jusqu'à {max, number} caractères."
+      },
+      "suggestions": "Idées pour commencer"
+    },
+    "run": {
+      "updated": "Conception mise à jour : {changes}.",
+      "noChanges": "C'est fait. Le canevas n'avait besoin d'aucune modification.",
+      "canceled": "La conception a été annulée.",
+      "timedOut": "La conception a pris trop de temps et a été arrêtée. Les modifications déjà faites restent sur le canevas.",
+      "failed": "La conception a échoué. Les modifications faites avant l'erreur restent sur le canevas. Réessayez.",
+      "lostTrack": "Nous avons perdu le suivi de la conception. Ses modifications continuent d'apparaître sur le canevas.",
+      "startFailed": "Impossible de lancer la conception. Réessayez."
+    },
+    "tally": {
+      "componentsAdded": "{count, plural, one {# composant ajouté} other {# composants ajoutés}}",
+      "componentsUpdated": "{count, plural, one {# composant modifié} other {# composants modifiés}}",
+      "componentsRemoved": "{count, plural, one {# composant supprimé} other {# composants supprimés}}",
+      "connectionsAdded": "{count, plural, one {# connexion ajoutée} other {# connexions ajoutées}}",
+      "connectionsRemoved": "{count, plural, one {# connexion supprimée} other {# connexions supprimées}}"
+    },
+    "status": {
+      "fallback": {
+        "started": "Ghost AI s'est mis au travail",
+        "processing": "Ghost AI travaille…",
+        "complete": "Ghost AI a terminé",
+        "error": "Ghost AI a rencontré un problème"
+      },
+      "codes": {
+        "designStarted": "Ghost AI travaille sur « {prompt} »",
+        "designPlanning": "Préparation d'une nouvelle conception…",
+        "designReading": "Lecture du canevas ({nodes, plural, one {# composant} other {# composants}}, {edges, plural, one {# connexion} other {# connexions}})…",
+        "designUpdating": "Mise à jour du canevas : {changes}",
+        "designDone": "Terminé : {changes}.",
+        "designNotConfigured": "Ghost AI n'est pas configuré correctement : la conception n'a pas pu démarrer.",
+        "designFailed": "Ghost AI n'a pas pu terminer cette conception. Les modifications déjà faites restent sur le canevas.",
+        "specStarted": "Ghost AI lit le canevas et la discussion…",
+        "specWriting": "Rédaction de la spécification technique…",
+        "specSaving": "Enregistrement de la spécification technique…",
+        "specReady": "La spécification technique est prête.",
+        "specNotConfigured": "Ghost AI n'est pas configuré correctement : la spécification n'a pas pu être rédigée.",
+        "specFailed": "Ghost AI n'a pas pu rédiger la spécification.",
+        "specSaveFailed": "Ghost AI a rédigé la spécification mais n'a pas pu l'enregistrer. Réessayez.",
+        "rateLimited": "Ghost AI a atteint la limite de requêtes du modèle d'IA. Réessayez dans une minute."
+      },
+      "designDoneNoChanges": "Terminé : aucune modification n'était nécessaire."
+    }
+  },
+  "specs": {
+    "generate": "Générer une spécification",
+    "generating": "Rédaction de la spécification…",
+    "listLabel": "Spécifications générées",
+    "loading": "Chargement des spécifications…",
+    "empty": "Aucune spécification pour l'instant. Générez-en une à partir du canevas et de la discussion.",
+    "loadFailed": "Impossible de charger les spécifications.",
+    "retry": "Réessayer",
+    "download": "Télécharger",
+    "downloadNamed": "Télécharger {fileName}",
+    "preview": {
+      "fallbackTitle": "Spécification",
+      "generatedAt": "Générée le {date}",
+      "loading": "Chargement de la spécification…",
+      "empty": "Cette spécification est vide.",
+      "loadFailed": "Impossible de charger cette spécification. Réessayez.",
+      "notFound": "Cette spécification n'existe plus."
+    },
+    "run": {
+      "canvasLoading": "Le canevas est encore en cours de chargement. Réessayez dans un instant.",
+      "emptyCanvas": "Ajoutez des composants au canevas avant de générer une spécification.",
+      "chatUnreadable": "Impossible de lire la discussion avec l'IA. Réessayez.",
+      "startFailed": "Impossible de lancer la spécification. Réessayez.",
+      "untracked": "La spécification est en cours de rédaction, mais sa progression ne peut pas s'afficher ici. Rouvrez l'onglet Spécifications dans une minute pour la voir.",
+      "lostTrack": "Nous avons perdu le suivi de la spécification. Si elle se termine, elle apparaîtra dans la liste.",
+      "failed": "La spécification n'a pas pu être rédigée. Réessayez."
+    }
+  }
+}

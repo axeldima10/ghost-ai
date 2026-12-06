@@ -4,27 +4,26 @@ import { DEFAULT_SHAPE_SIZES } from "@/lib/canvas-shapes"
 import {
   CANVAS_EDGE_TYPE,
   CANVAS_NODE_TYPE,
-  NODE_COLORS,
   type CanvasEdge,
   type CanvasNode,
+  type ComponentNode,
   type NodeColor,
   type NodeShape,
 } from "@/types/canvas"
 
-/** A predefined diagram the user can start a canvas from. */
+/** Message keys of the templates' names and descriptions (`editor.templates.items`). */
+export type TemplateMessageKey = "microservices" | "ciCdPipeline" | "eventDriven"
+
+/**
+ * A predefined diagram the user can start a canvas from. Its name and
+ * description are messages (`editor.templates.items.<messageKey>`); node and
+ * edge labels are canvas content.
+ */
 export interface CanvasTemplate {
   id: string
-  name: string
-  description: string
+  messageKey: TemplateMessageKey
   nodes: CanvasNode[]
   edges: CanvasEdge[]
-}
-
-type NodeColorName = (typeof NODE_COLORS)[number]["name"]
-
-/** Fill of the named `NODE_COLORS` pair. */
-function colorOf(name: NodeColorName): NodeColor {
-  return NODE_COLORS.find((color) => color.name === name)!.fill
 }
 
 /** A node centered on grid cell (`col`, `row`), at its shape's default size. */
@@ -32,10 +31,10 @@ function node(
   id: string,
   label: string,
   shape: NodeShape,
-  color: NodeColorName,
+  color: NodeColor,
   col: number,
   row: number,
-): CanvasNode {
+): ComponentNode {
   const { width, height } = DEFAULT_SHAPE_SIZES[shape]
   return {
     id,
@@ -43,7 +42,7 @@ function node(
     position: { x: col * GRID_X - width / 2, y: row * GRID_Y - height / 2 },
     width,
     height,
-    data: { label, color: colorOf(color), shape },
+    data: { label, color, shape },
   }
 }
 
@@ -52,7 +51,7 @@ function node(
  * tuples; edge IDs and handles are derived from the node positions.
  */
 function template(
-  meta: Pick<CanvasTemplate, "id" | "name" | "description">,
+  meta: Pick<CanvasTemplate, "id" | "messageKey">,
   nodes: CanvasNode[],
   links: [source: string, target: string, label?: string][],
 ): CanvasTemplate {
@@ -81,9 +80,7 @@ export const CANVAS_TEMPLATES: CanvasTemplate[] = [
   template(
     {
       id: "microservices",
-      name: "Microservices",
-      description:
-        "An API gateway routing clients to independent services, each with its own data store, plus a shared queue.",
+      messageKey: "microservices",
     },
     [
       node("client", "Client", "pill", "neutral", 0, 1),
@@ -110,9 +107,7 @@ export const CANVAS_TEMPLATES: CanvasTemplate[] = [
   template(
     {
       id: "ci-cd-pipeline",
-      name: "CI/CD pipeline",
-      description:
-        "From commit to production: build, test, staging and an approval gate, with failure notifications.",
+      messageKey: "ciCdPipeline",
     },
     [
       node("commit", "Commit", "circle", "neutral", 0, 0),
@@ -139,9 +134,7 @@ export const CANVAS_TEMPLATES: CanvasTemplate[] = [
   template(
     {
       id: "event-driven",
-      name: "Event-driven system",
-      description:
-        "Producers publish events to a central bus; independent consumers react and update their own stores.",
+      messageKey: "eventDriven",
     },
     [
       node("web", "Web App", "rectangle", "neutral", 0, 0),
@@ -178,13 +171,19 @@ export function instantiateTemplate(
   const prefix = `${canvasTemplate.id}-${Date.now().toString(36)}-${importCounter}`
   const scoped = (id: string) => `${prefix}-${id}`
 
-  return {
-    nodes: canvasTemplate.nodes.map((n) => ({
+  // Zones (spec 40) are scoped too, so children keep pointing at them.
+  function scopedNode<T extends CanvasNode>(n: T): T {
+    return {
       ...n,
       id: scoped(n.id),
+      ...(n.parentId && { parentId: scoped(n.parentId) }),
       position: { ...n.position },
       data: { ...n.data },
-    })),
+    }
+  }
+
+  return {
+    nodes: canvasTemplate.nodes.map(scopedNode),
     edges: canvasTemplate.edges.map((e) => ({
       ...e,
       id: scoped(e.id),

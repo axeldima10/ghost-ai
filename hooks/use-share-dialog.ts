@@ -2,11 +2,20 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react"
 
-import { requestApi } from "@/lib/api-client"
+import { useTranslations } from "next-intl"
+
+import {
+  requestApi,
+  requestFailure,
+} from "@/lib/api-client"
+import {
+  readCollaborator,
+  readCollaboratorList,
+} from "@/lib/collaborator-response"
 import { workspacePath } from "@/lib/editor-routes"
 import type { Collaborator } from "@/types/collaborator"
 
-/** How long the copy-link button shows `Copied!`. */
+/** How long the copy-link button shows that the link was copied. */
 const COPIED_FEEDBACK_MS = 2000
 
 export interface ShareDialog {
@@ -30,43 +39,6 @@ export interface ShareDialog {
   copyLink: () => Promise<void>
 }
 
-function isCollaborator(value: unknown): value is Collaborator {
-  if (typeof value !== "object" || value === null) return false
-  const record = value as Record<string, unknown>
-  return (
-    typeof record.id === "string" &&
-    typeof record.email === "string" &&
-    (record.name === null || typeof record.name === "string") &&
-    (record.imageUrl === null || typeof record.imageUrl === "string")
-  )
-}
-
-function readCollaboratorList(data: unknown) {
-  if (typeof data === "object" && data !== null) {
-    const { collaborators, isOwner } = data as Record<string, unknown>
-    if (
-      Array.isArray(collaborators) &&
-      collaborators.every(isCollaborator) &&
-      typeof isOwner === "boolean"
-    ) {
-      return { collaborators, isOwner }
-    }
-  }
-  throw new Error("Unexpected response from the server")
-}
-
-function readCollaborator(data: unknown): Collaborator {
-  if (typeof data === "object" && data !== null) {
-    const { collaborator } = data as Record<string, unknown>
-    if (isCollaborator(collaborator)) return collaborator
-  }
-  throw new Error("Unexpected response from the server")
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "Something went wrong"
-}
-
 /**
  * Share dialog state: loads collaborators when opened, invites and removes
  * them (owner only, enforced by the API too) and copies the workspace link.
@@ -75,6 +47,7 @@ export function useShareDialog(
   projectId: string,
   initialIsOwner: boolean
 ): ShareDialog {
+  const t = useTranslations()
   const [isOpen, setIsOpen] = useState(false)
   const [isOwner, setIsOwner] = useState(initialIsOwner)
   const [collaborators, setCollaborators] = useState<Collaborator[]>([])
@@ -87,6 +60,26 @@ export function useShareDialog(
   const copiedTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   useEffect(() => () => clearTimeout(copiedTimer.current), [])
+
+  /** Human wording for a failed request, in the current language. */
+  function errorMessage(caught: unknown): string {
+    switch (requestFailure(caught)) {
+      case 400:
+        return t("share.errors.invalidEmail")
+      case 403:
+        return t("share.errors.notOwner")
+      case 404:
+        return t("share.errors.notFound")
+      case 409:
+        return t("share.errors.alreadyInvited")
+      case "network":
+        return t("common.errors.network")
+      case "unexpected":
+        return t("common.errors.unexpected")
+      default:
+        return t("common.errors.generic")
+    }
+  }
 
   const collaboratorsUrl = `/api/projects/${encodeURIComponent(projectId)}/collaborators`
 
@@ -162,7 +155,7 @@ export function useShareDialog(
         new URL(workspacePath(projectId), window.location.origin).href
       )
     } catch {
-      setError("Could not copy the link")
+      setError(t("share.errors.copyFailed"))
       return
     }
     setCopied(true)

@@ -11,7 +11,8 @@ import {
 } from "react"
 
 import { useSelf } from "@liveblocks/react"
-import { Bot, CircleAlert, LoaderCircle, SendHorizontal } from "lucide-react"
+import { CircleAlert, Ghost, LoaderCircle, SendHorizontal } from "lucide-react"
+import { useTranslations } from "next-intl"
 
 import { useAiActivity } from "@/components/editor/ai-activity"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -23,42 +24,68 @@ import {
   useAiChatFeed,
   useHasAiChatFeed,
 } from "@/hooks/use-ai-chat"
+import { useAiStatusText } from "@/hooks/use-ai-status-text"
 import type { DesignRun } from "@/hooks/use-design-run"
+import { useLocalDateFormat } from "@/hooks/use-local-date-format"
 import { getInitials } from "@/lib/initials"
 import { cn } from "@/lib/utils"
 import {
   isFinishedStatus,
   MAX_CHAT_MESSAGE_LENGTH,
-  statusText,
   type AiChatMessage,
   type AiStatusMessage,
 } from "@/types/tasks"
 
-const STARTER_PROMPTS = [
-  "Design an e-commerce backend",
-  "Create a chat app architecture",
-  "Build a CI/CD pipeline",
-]
+/** Starter chips: real requests, in the user's language (`ai.chat.starters`). */
+const STARTER_PROMPTS = ["urlShortener", "chatApp", "ecommerce"] as const
 
 /** Matches the textarea's `max-h-40`; past this it scrolls instead of growing. */
 const INPUT_MAX_HEIGHT = 160
 
-/**
- * Chat accent: the green of the canvas palette (`NODE_COLORS` green text,
- * `#62C073` in ui-context.md), on dark `page` text for contrast.
- */
-const accentFill = "bg-[#62C073] text-page"
+/** User chat bubbles: ink (the 30% role in ui-context.md). */
+const userBubble = "bg-primary text-primary-foreground"
+
+/** AI messages: on glass, beside the Ghost AI mark. */
+const aiBubble =
+  "border border-glass-border bg-glass-strong text-copy-primary shadow-card"
+
+/** Send button: the accent, reserved for the main action. */
+const sendButton = "bg-brand text-on-brand hover:bg-brand/90"
+
+/** The Ghost AI mark at message size: violet tile with the ghost. */
+function AiMark({ className }: { className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "flex size-6 shrink-0 items-center justify-center rounded-lg bg-brand text-on-brand shadow-card",
+        className,
+      )}
+    >
+      <Ghost className="size-3.5" />
+    </span>
+  )
+}
 
 /**
  * AI Architect tab: the room's shared chat (Liveblocks feed `ai-chat`), an
- * empty state with starter prompts, and the prompt input. Submitting posts the
+ * empty state, suggestion chips above the composer while the chat is empty,
+ * and the prompt input. Submitting posts the
  * prompt to the chat and starts a design run (`designRun`, owned by the
  * sidebar); the AI's final reply and any error arrive as chat messages, and
  * the canvas updates live through Liveblocks. While a run is active (this
  * client's, or anyone's in the room) the input is disabled and a status strip
  * above it shows the newest message of `ai-status-feed`.
  */
-export function AiArchitectPanel({ designRun }: { designRun: DesignRun }) {
+export function AiArchitectPanel({
+  designRun,
+  draftSeed = null,
+}: {
+  designRun: DesignRun
+  /** Text to put in the input when it changes (a prompt that was not sent). */
+  draftSeed?: string | null
+}) {
+  const t = useTranslations("ai.chat")
   const { latest, isGenerating } = useAiActivity()
   const hasFeed = useHasAiChatFeed()
   const { isRunActive, canStart, start } = designRun
@@ -68,6 +95,13 @@ export function AiArchitectPanel({ designRun }: { designRun: DesignRun }) {
   const [isSending, setIsSending] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
+  // Messages in the transcript; suggestion chips show while it is empty.
+  const [messageCount, setMessageCount] = useState(0)
+  const [seenSeed, setSeenSeed] = useState(draftSeed)
+  if (draftSeed !== seenSeed) {
+    setSeenSeed(draftSeed)
+    if (draftSeed) setDraft(draftSeed)
+  }
 
   // Grow the textarea with its content, between its min and max height.
   useLayoutEffect(() => {
@@ -88,10 +122,11 @@ export function AiArchitectPanel({ designRun }: { designRun: DesignRun }) {
       await start(content)
       setDraft((current) => (current.trim() === content ? "" : current))
     } catch (error) {
+      const reason = error instanceof AiChatSendError ? error.reason : "notSent"
       setSendError(
-        error instanceof AiChatSendError
-          ? error.message
-          : "Message not sent. Try again.",
+        reason === "tooLong"
+          ? t("errors.tooLong", { max: MAX_CHAT_MESSAGE_LENGTH })
+          : t(`errors.${reason}`),
       )
     } finally {
       setIsSending(false)
@@ -118,7 +153,8 @@ export function AiArchitectPanel({ designRun }: { designRun: DesignRun }) {
     inputRef.current?.focus()
   }
 
-  const emptyState = <ChatEmptyState onPickPrompt={applyStarterPrompt} />
+  const emptyState = <ChatEmptyState />
+  const isChatEmpty = !hasFeed || messageCount === 0
   const sendDisabled = isBusy || isSending || !canStart || !draft.trim()
 
   return (
@@ -126,7 +162,11 @@ export function AiArchitectPanel({ designRun }: { designRun: DesignRun }) {
       <ScrollArea className="min-h-0 flex-1">
         {/* The feed is created by the first message; until then the room has no chat. */}
         {hasFeed ? (
-          <ChatTranscript currentUserId={currentUserId} emptyState={emptyState} />
+          <ChatTranscript
+            currentUserId={currentUserId}
+            emptyState={emptyState}
+            onCountChange={setMessageCount}
+          />
         ) : (
           emptyState
         )}
@@ -135,8 +175,11 @@ export function AiArchitectPanel({ designRun }: { designRun: DesignRun }) {
       <form
         onSubmit={handleSubmit}
         aria-busy={isBusy || isSending}
-        className="border-t border-surface-border p-3"
+        className="p-3"
       >
+        {isChatEmpty && !isBusy && (
+          <SuggestionChips onPickPrompt={applyStarterPrompt} />
+        )}
         <AiStatusStrip
           status={latest?.status ?? null}
           isActive={isBusy}
@@ -162,12 +205,8 @@ export function AiArchitectPanel({ designRun }: { designRun: DesignRun }) {
             disabled={isBusy}
             rows={1}
             maxLength={MAX_CHAT_MESSAGE_LENGTH}
-            placeholder={
-              isBusy
-                ? "Ghost AI is working…"
-                : "Describe the system you want to build…"
-            }
-            aria-label="Message the room"
+            placeholder={isBusy ? t("placeholderBusy") : t("placeholder")}
+            aria-label={t("inputLabel")}
             className="max-h-40 min-h-18 resize-none overflow-y-auto rounded-xl bg-elevated pr-14 text-copy-primary [scrollbar-color:var(--border-subtle)_transparent] [scrollbar-width:thin] placeholder:text-copy-faint dark:bg-elevated"
           />
           <Button
@@ -175,15 +214,11 @@ export function AiArchitectPanel({ designRun }: { designRun: DesignRun }) {
             size="icon"
             disabled={sendDisabled}
             aria-label={
-              isBusy
-                ? "Ghost AI is working"
-                : isSending
-                  ? "Sending message"
-                  : "Send message"
+              isBusy ? t("busy") : isSending ? t("sending") : t("send")
             }
             className={cn(
-              "absolute right-3.5 bottom-2 hover:bg-[#62C073]/85 disabled:opacity-40",
-              accentFill,
+              "absolute right-3.5 bottom-2 disabled:opacity-40",
+              sendButton,
             )}
           >
             {isBusy || isSending ? (
@@ -194,44 +229,54 @@ export function AiArchitectPanel({ designRun }: { designRun: DesignRun }) {
           </Button>
         </div>
         <p className="mt-1.5 text-[0.7rem] text-copy-faint">
-          Enter to send · Shift+Enter for a new line
+          {t("hint")}
         </p>
       </form>
     </>
   )
 }
 
-function ChatEmptyState({
+function ChatEmptyState() {
+  const t = useTranslations("ai.chat")
+  return (
+    <div className="flex flex-col items-center gap-4 px-6 py-10 text-center">
+      <AiMark className="size-12 rounded-2xl [&_svg]:size-6" />
+      <div className="space-y-1">
+        <p className="text-sm font-medium text-copy-primary">
+          {t("emptyTitle")}
+        </p>
+        <p className="text-xs text-copy-muted">{t("emptyDescription")}</p>
+      </div>
+    </div>
+  )
+}
+
+/** Starter requests above the composer while the chat is empty. */
+function SuggestionChips({
   onPickPrompt,
 }: {
   onPickPrompt: (prompt: string) => void
 }) {
+  const t = useTranslations("ai.chat")
   return (
-    <div className="flex flex-col items-center gap-4 px-6 py-10 text-center">
-      <span className="flex size-12 items-center justify-center rounded-2xl bg-ai/15 text-ai-text">
-        <Bot className="size-6" />
-      </span>
-      <div className="space-y-1">
-        <p className="text-sm font-medium text-copy-primary">
-          Design with the AI Architect
-        </p>
-        <p className="text-xs text-copy-muted">
-          Describe a system and Ghost AI will sketch its architecture on the
-          canvas.
-        </p>
-      </div>
-      <div className="flex flex-wrap justify-center gap-2">
-        {STARTER_PROMPTS.map((prompt) => (
+    <div
+      role="group"
+      aria-label={t("suggestions")}
+      className="mb-2 flex flex-wrap gap-1.5"
+    >
+      {STARTER_PROMPTS.map((key) => {
+        const prompt = t(`starters.${key}`)
+        return (
           <button
-            key={prompt}
+            key={key}
             type="button"
             onClick={() => onPickPrompt(prompt)}
-            className="rounded-full bg-subtle px-3 py-1.5 text-xs text-ai-text transition-colors outline-none hover:bg-ai/15 focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="rounded-full border border-surface-border bg-elevated px-3 py-1.5 text-left text-xs text-copy-secondary transition-colors duration-(--duration-fast) outline-none hover:border-brand/40 hover:bg-accent-dim hover:text-brand-ink focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             {prompt}
           </button>
-        ))}
-      </div>
+        )
+      })}
     </div>
   )
 }
@@ -243,26 +288,41 @@ function ChatEmptyState({
 function ChatTranscript({
   currentUserId,
   emptyState,
+  onCountChange,
 }: {
   currentUserId: string | null
   emptyState: ReactNode
+  /** Reports how many messages are shown. */
+  onCountChange: (count: number) => void
 }) {
+  const t = useTranslations("ai.chat")
   const { entries, isLoading, error, hasFetchedAll, isFetchingMore, fetchMore } =
     useAiChatFeed()
   const endRef = useRef<HTMLDivElement>(null)
   const lastId = entries.at(-1)?.id
 
-  // Follow new messages; loading older ones (which changes only the start of
-  // the list) keeps the scroll position.
   useEffect(() => {
-    if (lastId) endRef.current?.scrollIntoView({ block: "end" })
+    onCountChange(entries.length)
+  }, [entries.length, onCountChange])
+  useEffect(() => () => onCountChange(0), [onCountChange])
+
+  // Follow new messages; loading older ones (which changes only the start of
+  // the list) keeps the scroll position. Scrolls the chat's own viewport
+  // only: `scrollIntoView` would also scroll the workspace sideways to reach
+  // the sidebar while it is closed (translated off-screen).
+  useEffect(() => {
+    if (!lastId) return
+    const viewport = endRef.current?.closest<HTMLElement>(
+      "[data-slot='scroll-area-viewport']",
+    )
+    if (viewport) viewport.scrollTop = viewport.scrollHeight
   }, [lastId])
 
   if (isLoading) {
     return (
       <p className="flex items-center justify-center gap-2 px-6 py-10 text-xs text-copy-muted">
         <LoaderCircle aria-hidden className="size-3.5 animate-spin" />
-        Loading messages…
+        {t("loading")}
       </p>
     )
   }
@@ -273,7 +333,7 @@ function ChatTranscript({
         className="flex items-center justify-center gap-2 px-6 py-10 text-xs text-error"
       >
         <CircleAlert aria-hidden className="size-3.5" />
-        Could not load the chat.
+        {t("loadFailed")}
       </p>
     )
   }
@@ -291,10 +351,10 @@ function ChatTranscript({
           className="self-center text-xs text-copy-muted"
         >
           {isFetchingMore && <LoaderCircle aria-hidden className="animate-spin" />}
-          Load earlier messages
+          {t("loadEarlier")}
         </Button>
       )}
-      <ol className="flex flex-col gap-3" aria-label="Conversation">
+      <ol className="flex flex-col gap-3" aria-label={t("conversation")}>
         {entries.map(({ id, message }) => (
           <ChatMessageItem
             key={id}
@@ -308,28 +368,6 @@ function ChatTranscript({
   )
 }
 
-const timeFormat = new Intl.DateTimeFormat(undefined, {
-  hour: "numeric",
-  minute: "2-digit",
-})
-const dateTimeFormat = new Intl.DateTimeFormat(undefined, {
-  month: "short",
-  day: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-})
-const fullFormat = new Intl.DateTimeFormat(undefined, {
-  dateStyle: "full",
-  timeStyle: "short",
-})
-
-/** Time only for today's messages, date and time for older ones. */
-function formatMessageTime(date: Date): string {
-  const today = new Date()
-  const sameDay = date.toDateString() === today.toDateString()
-  return (sameDay ? timeFormat : dateTimeFormat).format(date)
-}
-
 /** One message: sender, time and content. Own messages sit on the right. */
 function ChatMessageItem({
   message,
@@ -338,13 +376,15 @@ function ChatMessageItem({
   message: AiChatMessage
   isOwn: boolean
 }) {
+  const t = useTranslations("ai.chat")
+  const dateFormat = useLocalDateFormat()
   const date = new Date(message.timestamp)
   const isAssistant = message.role === "assistant"
 
   return (
     <li
       className={cn(
-        "flex max-w-[90%] gap-2",
+        "message-enter flex max-w-[90%] gap-2",
         isOwn ? "self-end" : "self-start",
       )}
     >
@@ -357,22 +397,20 @@ function ChatMessageItem({
               isAssistant ? "text-ai-text" : "text-copy-secondary",
             )}
           >
-            {isOwn ? "You" : message.sender.name}
+            {isOwn ? t("you") : message.sender.name}
           </span>
           <time
             dateTime={date.toISOString()}
-            title={fullFormat.format(date)}
+            title={dateFormat.fullDateTime(date)}
             className="shrink-0 text-copy-faint"
           >
-            {formatMessageTime(date)}
+            {dateFormat.messageTime(date)}
           </time>
         </p>
         <p
           className={cn(
             "rounded-2xl px-3 py-2 text-sm break-words whitespace-pre-wrap",
-            isAssistant
-              ? "border border-surface-border bg-elevated text-copy-primary"
-              : accentFill,
+            isAssistant ? aiBubble : userBubble,
           )}
         >
           {message.content}
@@ -383,16 +421,7 @@ function ChatMessageItem({
 }
 
 function SenderAvatar({ message }: { message: AiChatMessage }) {
-  if (message.role === "assistant") {
-    return (
-      <span
-        aria-hidden
-        className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-ai/15 text-ai-text"
-      >
-        <Bot className="size-3.5" />
-      </span>
-    )
-  }
+  if (message.role === "assistant") return <AiMark className="mt-0.5" />
   const { name, avatar, color } = message.sender
   return (
     <Avatar size="sm" className="mt-0.5" aria-hidden>
@@ -408,9 +437,10 @@ function SenderAvatar({ message }: { message: AiChatMessage }) {
 }
 
 /**
- * Compact strip above the input, shown only while a run is active: the newest
- * `ai-status-feed` message when it describes the current run, otherwise a
- * generic working line (a finished status is from an earlier run).
+ * Working strip above the input, shown only while a run is active: a slim
+ * animated gradient line and the current step (the newest `ai-status-feed`
+ * message when it describes the current run, otherwise a generic working
+ * line; a finished status is from an earlier run).
  */
 function AiStatusStrip({
   status,
@@ -419,6 +449,7 @@ function AiStatusStrip({
   status: AiStatusMessage | null
   isActive: boolean
 }) {
+  const statusText = useAiStatusText()
   const shown: AiStatusMessage | null = !isActive
     ? null
     : status && !isFinishedStatus(status)
@@ -428,13 +459,10 @@ function AiStatusStrip({
   return (
     <div role="status" aria-live="polite">
       {shown && (
-        <p className="mb-2 flex items-center gap-2 rounded-lg border border-[#62C073]/30 bg-elevated px-2.5 py-1.5 text-xs text-copy-primary">
-          <span aria-hidden className="relative flex size-2 shrink-0">
-            <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#62C073] opacity-60" />
-            <span className="relative inline-flex size-2 rounded-full bg-[#62C073]" />
-          </span>
-          <span className="line-clamp-2">{statusText(shown)}</span>
-        </p>
+        <div className="mb-2.5 flex flex-col gap-1.5">
+          <span aria-hidden className="ai-progress h-0.5 rounded-full" />
+          <p className="line-clamp-2 text-xs text-ai-text">{statusText(shown)}</p>
+        </div>
       )}
     </div>
   )

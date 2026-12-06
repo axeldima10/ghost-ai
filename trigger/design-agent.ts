@@ -3,7 +3,11 @@ import { APICallError, generateText, isStepCount, RetryError } from "ai"
 
 import { aiModel } from "@/lib/ai-model"
 import { centerOfBox, type Point } from "@/lib/canvas-layout"
+import type { Locale } from "@/lib/i18n/config"
+import { isComponentNode } from "@/lib/canvas-nodes"
+import { readHierarchy } from "@/lib/canvas-zones"
 import type { CanvasNode } from "@/types/canvas"
+import { MAX_STATUS_TEXT_LENGTH } from "@/types/tasks"
 
 import { AgentPresence } from "./design/agent-presence"
 import {
@@ -13,8 +17,8 @@ import {
   readCanvas,
   type DesignTally,
 } from "./design/canvas-tools"
-import { DESIGN_INSTRUCTIONS, designPrompt } from "./design/instructions"
-import { StatusFeed } from "./design/status-feed"
+import { designInstructions, designPrompt } from "./design/instructions"
+import { StatusFeed, type StatusUpdate } from "./design/status-feed"
 
 export const DESIGN_AGENT_TASK_ID = "design-agent"
 
@@ -23,6 +27,11 @@ export interface DesignAgentPayload {
   prompt: string
   /** Liveblocks room ID of the canvas to design on (= project ID). */
   roomId: string
+  /**
+   * Language of the labels and summary the model writes; English when
+   * absent (runs started before languages existed).
+   */
+  locale?: Locale
 }
 
 /** What a finished run returns (visible to whoever follows the run). */
@@ -48,7 +57,11 @@ function quote(text: string): string {
     : oneLine
 }
 
-/** "3 nodes added, 2 edges added", or "" when nothing changed. */
+/**
+ * "3 nodes added, 2 edges added", or "" when nothing changed. English, for
+ * the logs and the status text fallback; clients render the tally values in
+ * their own language.
+ */
 function describeTally(tally: DesignTally): string {
   const parts: [number, string, string][] = [
     [tally.nodesAdded, "node", "added"],
@@ -63,10 +76,14 @@ function describeTally(tally: DesignTally): string {
     .join(", ")
 }
 
-/** Where the agent's cursor starts: the middle of the existing diagram. */
-function startingCursor(nodes: readonly CanvasNode[]): Point {
+/** Where the agent's cursor starts: the middle of the existing components. */
+function startingCursor(allNodes: readonly CanvasNode[]): Point {
+  const { absolute } = readHierarchy(allNodes)
+  const nodes = allNodes.filter(isComponentNode)
   if (nodes.length === 0) return { x: 0, y: 0 }
-  const centers = nodes.map(centerOfBox)
+  const centers = nodes.map((node) =>
+    centerOfBox({ ...node, position: absolute.get(node.id) ?? node.position }),
+  )
   const xs = centers.map((center) => center.x)
   const ys = centers.map((center) => center.y)
   return {
@@ -75,19 +92,28 @@ function startingCursor(nodes: readonly CanvasNode[]): Point {
   }
 }
 
-/** A failure message safe to show every participant (no internals). */
-function failureMessage(error: unknown): string {
+/** A failure status safe to show every participant (no internals). */
+function failureStatus(error: unknown): StatusUpdate {
   const cause = RetryError.isInstance(error) ? error.lastError : error
   if (APICallError.isInstance(cause) && cause.statusCode === 429) {
-    return "Ghost AI hit the AI model's rate limit. Try again in a minute."
+    return {
+      code: "rateLimited",
+      text: "Ghost AI hit the AI model's rate limit. Try again in a minute.",
+    }
   }
   if (
     cause instanceof Error &&
     /api key|LIVEBLOCKS_SECRET_KEY/i.test(cause.message)
   ) {
-    return "Ghost AI is not configured correctly, so the design could not run."
+    return {
+      code: "designNotConfigured",
+      text: "Ghost AI is not configured correctly, so the design could not run.",
+    }
   }
-  return "Ghost AI could not finish this design. Changes made so far stay on the canvas."
+  return {
+    code: "designFailed",
+    text: "Ghost AI could not finish this design. Changes made so far stay on the canvas.",
+  }
 }
 
 /**
@@ -96,7 +122,9 @@ function failureMessage(error: unknown): string {
  * and delete edges) that write to the room with Liveblocks' `mutateFlow`, so
  * every participant sees each change as it happens. While it runs, the agent
  * appears in the room as "Ghost AI" (thinking, with a cursor on what it is
- * editing) and posts progress to the room's AI status feed.
+ * editing) and posts progress to the room's AI status feed as message codes,
+ * which each participant reads in their own language. The model writes labels
+ * and its summary in the language of the person who started the run.
  */
 export const designAgent = task({
   id: DESIGN_AGENT_TASK_ID,
@@ -107,14 +135,19 @@ export const designAgent = task({
     payload: DesignAgentPayload,
     { ctx, signal },
   ): Promise<DesignAgentOutput> => {
-    const { prompt, roomId } = payload
+    const { prompt, roomId, locale = "en" } = payload
     const presence = new AgentPresence(roomId)
     const status = new StatusFeed(roomId, ctx.run.id)
     const tally = createTally()
 
-    logger.info("Design agent started", { roomId, prompt })
+    logger.info("Design agent started", { roomId, prompt, locale })
     await status.prepare()
-    await status.publish("started", `Ghost AI is working on “${quote(prompt)}”`)
+    const quoted = quote(prompt)
+    await status.publish("started", {
+      code: "designStarted",
+      values: { prompt: quoted },
+      text: `Ghost AI is working on “${quoted}”`,
+    })
 
     try {
       const canvas = await readCanvas(roomId)
@@ -122,14 +155,18 @@ export const designAgent = task({
       await status.publish(
         "processing",
         canvas.nodes.length === 0
-          ? "Planning a new design…"
-          : `Reading the canvas (${canvas.nodes.length} nodes, ${canvas.edges.length} edges)…`,
+          ? { code: "designPlanning", text: "Planning a new design…" }
+          : {
+              code: "designReading",
+              values: { nodes: canvas.nodes.length, edges: canvas.edges.length },
+              text: `Reading the canvas (${canvas.nodes.length} nodes, ${canvas.edges.length} edges)…`,
+            },
       )
 
       let lastReported = ""
       const result = await generateText({
         model: aiModel,
-        instructions: DESIGN_INSTRUCTIONS,
+        instructions: designInstructions(locale),
         prompt: designPrompt(prompt, describeCanvas(canvas.nodes, canvas.edges)),
         tools: createCanvasTools({ roomId, presence, tally }),
         // One tool call at a time: each edit sees the previous one's result,
@@ -141,19 +178,29 @@ export const designAgent = task({
           const progress = describeTally(tally)
           if (progress && progress !== lastReported) {
             lastReported = progress
-            await status.publish("processing", `Updating the canvas: ${progress}`)
+            await status.publish("processing", {
+              code: "designUpdating",
+              values: { ...tally },
+              text: `Updating the canvas: ${progress}`,
+            })
           }
         },
       })
 
       const changes = describeTally(tally)
       const summary = result.text.trim()
-      await status.publish(
-        "complete",
-        changes
+      await status.publish("complete", {
+        code: "designDone",
+        values: {
+          ...tally,
+          ...(summary
+            ? { summary: summary.slice(0, MAX_STATUS_TEXT_LENGTH) }
+            : {}),
+        },
+        text: changes
           ? `Done: ${changes}.${summary ? ` ${summary}` : ""}`
           : summary || "Done: no changes were needed.",
-      )
+      })
       logger.info("Design agent finished", { roomId, ...tally })
       return { ...tally, summary }
     } catch (error) {
@@ -162,7 +209,7 @@ export const designAgent = task({
         error: error instanceof Error ? error.message : String(error),
         ...tally,
       })
-      await status.publish("error", failureMessage(error))
+      await status.publish("error", failureStatus(error))
       throw error
     } finally {
       await presence.stop()

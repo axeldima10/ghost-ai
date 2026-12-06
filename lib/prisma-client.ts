@@ -19,5 +19,31 @@ export function createPrismaClient(): PrismaClient {
     return new PrismaClient({ accelerateUrl: url });
   }
 
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+  return new PrismaClient({
+    adapter: new PrismaPg({ connectionString: withExplicitSslMode(url) }),
+  });
+}
+
+/** SSL modes `pg` 8 treats as aliases for `verify-full`. */
+const VERIFY_FULL_ALIASES = new Set(["prefer", "require", "verify-ca"]);
+
+/**
+ * `pg` 8 verifies the certificate and host name for `sslmode=prefer`,
+ * `require` and `verify-ca` (as `verify-full`) and warns that `pg` 9 will
+ * weaken them to libpq's meaning. Asking for `verify-full` keeps today's
+ * checks, now and after that upgrade, and silences the warning. A URL that
+ * opts into libpq semantics (`uselibpqcompat=true`) is left alone.
+ */
+export function withExplicitSslMode(connectionString: string): string {
+  let url: URL;
+  try {
+    url = new URL(connectionString);
+  } catch {
+    return connectionString;
+  }
+  const mode = url.searchParams.get("sslmode");
+  if (!mode || !VERIFY_FULL_ALIASES.has(mode)) return connectionString;
+  if (url.searchParams.get("uselibpqcompat") === "true") return connectionString;
+  url.searchParams.set("sslmode", "verify-full");
+  return url.toString();
 }

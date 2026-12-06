@@ -4,15 +4,23 @@ import { useCallback, useEffect, useRef, useState } from "react"
 
 import { useRoom } from "@liveblocks/react"
 import { useRealtimeRun } from "@trigger.dev/react-hooks"
+import { useLocale, useTranslations } from "next-intl"
 
 import { useSendAiChatMessage } from "@/hooks/use-ai-chat"
-import { ApiError, requestApi } from "@/lib/api-client"
+import { useDescribeTally } from "@/hooks/use-ai-status-text"
+import {
+  requestApi,
+  requestFailure,
+  UnexpectedResponseError,
+} from "@/lib/api-client"
 import type { designAgent } from "@/trigger/design-agent"
 
 // Starts design runs from the AI sidebar and follows the current user's run
 // with Trigger.dev Realtime. The canvas is not touched here: the agent edits
 // Liveblocks Storage itself and `useLiveblocksFlow` shows the changes, and the
 // room-wide status comes from the `ai-status-feed` feed (`useAiActivity`).
+// The run is started in the user's language, so the AI writes labels and its
+// summary in it; the final chat message is worded in it too.
 // Must be used inside a `RoomProvider`, above anything that unmounts during a
 // run (the sidebar's tab panels do).
 
@@ -54,43 +62,10 @@ function isStartResponse(
   )
 }
 
-function plural(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? "" : "s"}`
-}
-
-/** The AI's final chat message for a finished run. */
-function finalMessage(run: FinishedRun): string {
-  if (run.isSuccess && run.output) {
-    const summary = run.output.summary.trim()
-    if (summary) return summary
-    const { nodesAdded, nodesUpdated, nodesDeleted, edgesAdded, edgesDeleted } =
-      run.output
-    const changes = [
-      nodesAdded && `${plural(nodesAdded, "node")} added`,
-      nodesUpdated && `${plural(nodesUpdated, "node")} updated`,
-      nodesDeleted && `${plural(nodesDeleted, "node")} removed`,
-      edgesAdded && `${plural(edgesAdded, "edge")} added`,
-      edgesDeleted && `${plural(edgesDeleted, "edge")} removed`,
-    ].filter(Boolean)
-    return changes.length > 0
-      ? `Design updated: ${changes.join(", ")}.`
-      : "Done. The canvas needed no changes."
-  }
-  if (run.status === "CANCELED") return "The design run was canceled."
-  if (run.status === "TIMED_OUT" || run.status === "EXPIRED") {
-    return "The design run took too long and was stopped. Changes made so far stay on the canvas."
-  }
-  return "The design run failed. Changes made before the error stay on the canvas. Try again."
-}
-
-function startErrorMessage(error: unknown): string {
-  if (error instanceof ApiError) {
-    return `Could not start the design: ${error.message}.`
-  }
-  return "Could not start the design: the server could not be reached."
-}
-
 export function useDesignRun(): DesignRun {
+  const t = useTranslations()
+  const locale = useLocale()
+  const describeTally = useDescribeTally()
   const roomId = useRoom().id
   const { canSend, send, sendAssistant } = useSendAiChatMessage()
   const [activeRun, setActiveRun] = useState<ActiveRun | null>(null)
@@ -105,6 +80,26 @@ export function useDesignRun(): DesignRun {
     id: activeRun ? `design-run-${activeRun.runId}` : undefined,
   })
 
+  /** The AI's final chat message for a finished run. */
+  const finalMessage = useCallback(
+    (run: FinishedRun): string => {
+      if (run.isSuccess && run.output) {
+        const summary = run.output.summary.trim()
+        if (summary) return summary
+        const changes = describeTally({ ...run.output })
+        return changes
+          ? t("ai.run.updated", { changes })
+          : t("ai.run.noChanges")
+      }
+      if (run.status === "CANCELED") return t("ai.run.canceled")
+      if (run.status === "TIMED_OUT" || run.status === "EXPIRED") {
+        return t("ai.run.timedOut")
+      }
+      return t("ai.run.failed")
+    },
+    [t, describeTally],
+  )
+
   // Run finished (or could not be followed): post the AI's final message to
   // the room chat and reset, which re-enables the input.
   useEffect(() => {
@@ -113,9 +108,7 @@ export function useDesignRun(): DesignRun {
     if (!finished && !error) return
 
     finishedRunId.current = activeRun.runId
-    const content = finished
-      ? finalMessage(run)
-      : "Lost track of the design run. Its changes still appear on the canvas as they are made."
+    const content = finished ? finalMessage(run) : t("ai.run.lostTrack")
     void sendAssistant(content)
       .catch(() => {
         // The chat could not be reached; the status feed still shows the result.
@@ -125,7 +118,7 @@ export function useDesignRun(): DesignRun {
           current?.runId === activeRun.runId ? null : current,
         )
       })
-  }, [activeRun, run, error, sendAssistant])
+  }, [activeRun, run, error, sendAssistant, finalMessage, t])
 
   const start = useCallback(
     async (prompt: string) => {
@@ -136,20 +129,25 @@ export function useDesignRun(): DesignRun {
         try {
           const data = await requestApi("/api/ai/design", {
             method: "POST",
-            body: { prompt, roomId },
+            body: { prompt, roomId, locale },
           })
-          if (!isStartResponse(data)) {
-            throw new ApiError("unexpected response", 502)
-          }
+          if (!isStartResponse(data)) throw new UnexpectedResponseError()
           setActiveRun({ runId: data.runId, publicToken: data.publicToken })
         } catch (startError) {
-          await sendAssistant(startErrorMessage(startError)).catch(() => {})
+          const failure = requestFailure(startError)
+          const message =
+            failure === "network"
+              ? t("common.errors.network")
+              : failure === 404
+                ? t("projects.errors.notFound")
+                : t("ai.run.startFailed")
+          await sendAssistant(message).catch(() => {})
         }
       } finally {
         setIsStarting(false)
       }
     },
-    [roomId, send, sendAssistant],
+    [roomId, locale, send, sendAssistant, t],
   )
 
   return {

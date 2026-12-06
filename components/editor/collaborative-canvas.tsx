@@ -1,11 +1,12 @@
 "use client"
 
-import { useEffect, useImperativeHandle, useRef, type Ref } from "react"
+import { useCallback, useEffect, useImperativeHandle, useRef, type Ref } from "react"
 
 import {
   useCanRedo,
   useCanUndo,
   useRedo,
+  useRoom,
   useUndo,
   useUpdateMyPresence,
 } from "@liveblocks/react"
@@ -17,7 +18,6 @@ import {
 } from "@/components/editor/canvas-view"
 import { AiStatusFeed } from "@/components/editor/ai-status-feed"
 import { LiveCursors } from "@/components/editor/live-cursors"
-import { PresenceAvatars } from "@/components/editor/presence-avatars"
 import {
   instantiateTemplate,
   type CanvasTemplate,
@@ -50,8 +50,8 @@ interface CollaborativeCanvasProps {
 }
 
 /**
- * The canvas, with nodes and edges synced through Liveblocks Storage, and the
- * room's presence: live cursors and the participant avatar group. Loads the
+ * The canvas, with nodes and edges synced through Liveblocks Storage, live
+ * cursors and the shared AI status pill. Loads the
  * saved canvas into an empty room and autosaves changes to Vercel Blob.
  */
 export function CollaborativeCanvas({
@@ -70,6 +70,9 @@ export function CollaborativeCanvas({
   const canRedo = useCanRedo()
   const viewRef = useRef<CanvasViewHandle>(null)
   const updateMyPresence = useUpdateMyPresence()
+  const room = useRoom()
+  // One undo step for writes that touch nodes and edges together.
+  const batch = useCallback((write: () => void) => room.batch(write), [room])
 
   const replaceCanvas = useReplaceCanvas(flow)
   const nodes = flow.nodes ?? []
@@ -125,12 +128,12 @@ export function CollaborativeCanvas({
       onNodesChange={flow.onNodesChange}
       onEdgesChange={flow.onEdgesChange}
       onDelete={flow.onDelete}
+      batch={batch}
       history={{ undo, redo, canUndo, canRedo }}
       onCursorMove={(cursor) => updateMyPresence({ cursor })}
     >
       <LiveCursors />
       <AiStatusFeed />
-      <PresenceAvatars />
     </CanvasView>
   )
 }

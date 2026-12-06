@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 
-import { requestApi } from "@/lib/api-client"
+import { requestApi, UnexpectedResponseError } from "@/lib/api-client"
 import { projectSpecsUrl } from "@/lib/spec-routes"
 import type { ProjectSpecSummary } from "@/types/spec"
 
@@ -10,8 +10,8 @@ export interface ProjectSpecs {
   /** Newest first; kept from the last successful load while reloading. */
   specs: ProjectSpecSummary[]
   isLoading: boolean
-  /** Message from the last failed load. */
-  error: string | null
+  /** Whether the last load failed (the UI words it). */
+  hasError: boolean
   reload: () => void
 }
 
@@ -31,14 +31,14 @@ function readSpecList(data: unknown): ProjectSpecSummary[] {
     const { specs } = data as Record<string, unknown>
     if (Array.isArray(specs) && specs.every(isSpecSummary)) return specs
   }
-  throw new Error("Unexpected response from the server")
+  throw new UnexpectedResponseError()
 }
 
 interface LoadResult {
   /** The load request this result answers. */
   request: string
   specs: ProjectSpecSummary[]
-  error: string | null
+  failed: boolean
 }
 
 /**
@@ -59,14 +59,14 @@ export function useProjectSpecs(
       (data) => {
         if (!isCurrent) return
         try {
-          setResult({ request, specs: readSpecList(data), error: null })
-        } catch (parseError) {
-          setResult((previous) => failedResult(request, previous, parseError))
+          setResult({ request, specs: readSpecList(data), failed: false })
+        } catch {
+          setResult((previous) => failedResult(request, previous))
         }
       },
-      (loadError: unknown) => {
+      () => {
         if (!isCurrent) return
-        setResult((previous) => failedResult(request, previous, loadError))
+        setResult((previous) => failedResult(request, previous))
       },
     )
     return () => {
@@ -77,19 +77,11 @@ export function useProjectSpecs(
   return {
     specs: result?.specs ?? [],
     isLoading: result?.request !== request,
-    error: result?.request === request ? result.error : null,
+    hasError: result?.request === request && result.failed,
     reload: () => setReloads((count) => count + 1),
   }
 }
 
-function failedResult(
-  request: string,
-  previous: LoadResult | null,
-  error: unknown,
-): LoadResult {
-  return {
-    request,
-    specs: previous?.specs ?? [],
-    error: error instanceof Error ? error.message : "Could not load specs",
-  }
+function failedResult(request: string, previous: LoadResult | null): LoadResult {
+  return { request, specs: previous?.specs ?? [], failed: true }
 }

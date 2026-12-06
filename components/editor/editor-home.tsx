@@ -1,29 +1,48 @@
 "use client"
 
-import { Plus } from "lucide-react"
+import { HomeEmptyState } from "@/components/home/home-empty-state"
+import { HomeGreeting } from "@/components/home/home-greeting"
+import { PromptBox } from "@/components/home/prompt-box"
+import { QuickStarts } from "@/components/home/quick-starts"
+import { RecentProjects } from "@/components/home/recent-projects"
+import { Backdrop } from "@/components/shell/backdrop"
+import type { EditorProjects } from "@/types/project"
 
-import { useProjectActionsContext } from "@/components/editor/project-actions-context"
-import { Button } from "@/components/ui/button"
+interface EditorHomeProps extends EditorProjects {
+  /** The signed-in user's first name for the greeting, if Clerk has one. */
+  firstName: string | null
+}
 
-/** The /editor landing content shown when no project is open. */
-export function EditorHome() {
-  const { openCreate } = useProjectActionsContext()
+/**
+ * The projects home (/editor): greeting, "Describe a system" prompt, quick
+ * starts, then recent projects (or a first-time empty state).
+ */
+export function EditorHome({
+  ownedProjects,
+  sharedProjects,
+  firstName,
+}: EditorHomeProps) {
+  const hasProjects = ownedProjects.length + sharedProjects.length > 0
 
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-6 px-6 text-center">
-      <div className="flex max-w-md flex-col gap-2">
-        <h1 className="text-2xl font-semibold text-copy-primary">
-          Create a project or open an existing one
-        </h1>
-        <p className="text-copy-muted">
-          Start a new architecture workspace, or choose a project from the
-          sidebar.
-        </p>
+    <div className="scrollbar-thin relative isolate h-full overflow-y-auto">
+      <Backdrop />
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-10 px-4 pt-10 pb-16 sm:px-6 sm:pt-16">
+        <div className="enter mx-auto flex w-full max-w-2xl flex-col items-center gap-6">
+          <HomeGreeting firstName={firstName} />
+          <PromptBox />
+        </div>
+        <QuickStarts staggerFrom={1} />
+        {hasProjects ? (
+          <RecentProjects
+            ownedProjects={ownedProjects}
+            sharedProjects={sharedProjects}
+            staggerFrom={5}
+          />
+        ) : (
+          <HomeEmptyState />
+        )}
       </div>
-      <Button size="lg" onClick={openCreate}>
-        <Plus className="size-5" />
-        New Project
-      </Button>
     </div>
   )
 }

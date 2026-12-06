@@ -1,6 +1,7 @@
 "use client"
 
 import { Loader2 } from "lucide-react"
+import { useTranslations } from "next-intl"
 
 import { EditorDialog } from "@/components/editor/editor-dialog"
 import { SpecDownloadButton } from "@/components/editor/spec-download-button"
@@ -33,14 +34,19 @@ export function SpecPreviewDialog({
   createdLabel,
   onClose,
 }: SpecPreviewDialogProps) {
+  const t = useTranslations()
   return (
     <EditorDialog
       open={open && spec !== null}
       onOpenChange={(next) => {
         if (!next) onClose()
       }}
-      title={spec?.fileName ?? "Spec"}
-      description={createdLabel ? `Generated ${createdLabel}` : undefined}
+      title={spec?.fileName ?? t("specs.preview.fallbackTitle")}
+      description={
+        createdLabel
+          ? t("specs.preview.generatedAt", { date: createdLabel })
+          : undefined
+      }
       // A column capped at the viewport: the body (60vh at most) shrinks so
       // the header and footer stay on screen and only the body scrolls.
       contentClassName="flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-3xl"
@@ -48,11 +54,13 @@ export function SpecPreviewDialog({
         spec &&
         downloadUrl && (
           <>
-            <DialogClose render={<Button variant="outline" />}>Close</DialogClose>
+            <DialogClose render={<Button variant="outline" />}>
+              {t("common.close")}
+            </DialogClose>
             <SpecDownloadButton
               href={downloadUrl}
               fileName={spec.fileName}
-              label="Download"
+              label={t("specs.download")}
               variant="default"
               className="bg-ai text-white hover:bg-ai/80"
             />
@@ -67,6 +75,7 @@ export function SpecPreviewDialog({
 }
 
 function SpecPreviewBody({ url }: { url: string }) {
+  const t = useTranslations("specs.preview")
   const { markdown, isLoading, error } = useSpecContent(url)
 
   return (
@@ -78,19 +87,19 @@ function SpecPreviewBody({ url }: { url: string }) {
             className="flex items-center gap-2 py-8 text-sm text-copy-muted"
           >
             <Loader2 className="size-4 animate-spin" />
-            Loading spec…
+            {t("loading")}
           </p>
         )}
         {error && (
           <p role="alert" className="py-8 text-sm text-error">
-            {error}
+            {error === "notFound" ? t("notFound") : t("loadFailed")}
           </p>
         )}
         {markdown !== null &&
           (markdown.trim() ? (
             <SpecMarkdown markdown={markdown} />
           ) : (
-            <p className="py-8 text-sm text-copy-muted">This spec is empty.</p>
+            <p className="py-8 text-sm text-copy-muted">{t("empty")}</p>
           ))}
       </div>
     </ScrollArea>

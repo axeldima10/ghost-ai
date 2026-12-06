@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 import { MAX_SNAPSHOT_ITEMS, parseCanvasSnapshot } from "@/lib/canvas-snapshot"
+import { localeSchema } from "@/lib/i18n/locale-schema"
 import { type ParseResult, readJsonObject } from "@/lib/project-input"
 import { aiChatMessageSchema } from "@/types/tasks"
 
@@ -23,6 +24,8 @@ const specContextShape = {
   /** Canvas nodes; validated as a whole with `edges` below. */
   nodes: z.array(z.unknown()).max(MAX_SNAPSHOT_ITEMS),
   edges: z.array(z.unknown()).max(MAX_SNAPSHOT_ITEMS),
+  /** Language the spec is written in; English when absent. */
+  locale: localeSchema,
 }
 
 /**
@@ -81,7 +84,7 @@ async function parseBody<T extends z.ZodType>(
     : { ok: false, error: firstIssue(result.error) }
 }
 
-/** Spec trigger: `{ roomId, chatHistory, nodes, edges }`, all required. */
+/** Spec trigger: `{ roomId, chatHistory, nodes, edges }` required, `locale` optional. */
 export function parseSpecRequestInput(
   request: Request,
 ): Promise<ParseResult<SpecRequestInput>> {
