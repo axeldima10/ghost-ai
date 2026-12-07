@@ -1,7 +1,7 @@
 import { mutateFlow, type MutableFlow } from "@liveblocks/react-flow/node"
 import { jsonSchema, tool, type JSONSchema7 } from "ai"
 
-import { createEdgeId, facingSides } from "@/lib/canvas-edges"
+import { createEdgeId, facingSides, type NodeBox } from "@/lib/canvas-edges"
 import {
   EDGE_PROTOCOLS,
   edgeProtocolName,
@@ -11,21 +11,53 @@ import {
 import {
   centerOfBox,
   findFreePosition,
+  NODE_GAP,
   normalizeSize,
   topLeftFromCenter,
   type Point,
 } from "@/lib/canvas-layout"
-import { isComponentNode, isZoneNode } from "@/lib/canvas-nodes"
-import { readHierarchy, sizeOf } from "@/lib/canvas-zones"
+import {
+  DEFAULT_NOTE_WIDTH,
+  estimateNoteHeight,
+  isComponentNode,
+  isNoteNode,
+  isTextNode,
+  isZoneNode,
+} from "@/lib/canvas-nodes"
+import {
+  adoptionOf,
+  descendantsOf,
+  groupIntoZone,
+  readHierarchy,
+  ungroupZone,
+  withPlacement,
+  type Hierarchy,
+  type Placement,
+} from "@/lib/canvas-zones"
+import {
+  boxesOverlap,
+  reviewDesign,
+  withLayoutSizes,
+  type DesignIssues,
+  type TouchedItems,
+} from "@/lib/design-review"
 import { nodeColorOf } from "@/lib/node-colors"
 import { isComponentKind } from "@/lib/node-details"
-import { componentKindName, componentKindOf } from "@/lib/system-components"
-import { findTechnology, technologyName } from "@/lib/technologies"
+import {
+  COMPONENT_CATALOG,
+  COMPONENT_CATEGORIES,
+  componentKindName,
+  componentKindOf,
+} from "@/lib/system-components"
+import { findTechnology, technologyName, TECHNOLOGIES } from "@/lib/technologies"
 import {
   ARROW_HEADS,
   COMPONENT_KINDS,
   CANVAS_EDGE_TYPE,
   CANVAS_NODE_TYPE,
+  CANVAS_NOTE_TYPE,
+  DEFAULT_NODE_COLOR,
+  DEFAULT_NOTE_TONE,
   EDGE_FLOWS,
   EDGE_ROUTINGS,
   EDGE_STROKES,
@@ -33,8 +65,13 @@ import {
   MAX_EDGE_PROTOCOL_LENGTH,
   MAX_NODE_DESCRIPTION_LENGTH,
   MAX_NODE_TECH_LENGTH,
+  MAX_NOTE_TEXT_LENGTH,
+  MAX_ZONE_DEPTH,
+  MAX_ZONE_LABEL_LENGTH,
   NODE_COLOR_NAMES,
   NODE_SHAPES,
+  NOTE_TONES,
+  ZONE_KINDS,
   type ArrowHead,
   type CanvasEdge,
   type CanvasEdgeData,
@@ -46,25 +83,39 @@ import {
   type EdgeStroke,
   type NodeColor,
   type NodeShape,
+  type NoteNode,
+  type NoteTone,
+  type ZoneKind,
 } from "@/types/canvas"
 
 import type { AgentPresence } from "./agent-presence"
 import { getTaskLiveblocks } from "./liveblocks-client"
 
 // The canvas actions the design agent can take, as AI SDK tools. Every tool
-// validates its input against the canvas schema (allowed shapes, palette
-// colors, sizes), applies the layout rules from `lib/canvas-layout.ts`, and
-// writes to the room through `mutateFlow`, the server side of the same
-// `useLiveblocksFlow` storage the editor uses, so changes reach every
-// participant live. Tools run one at a time (see the task), so each one sees
-// the previous one's result.
+// validates its input against the canvas schema (allowed shapes, kinds,
+// palette colors, sizes, zone kinds, note tones), applies the layout rules
+// from `lib/canvas-layout.ts`, and writes to the room through `mutateFlow`,
+// the server side of the same `useLiveblocksFlow` storage the editor uses, so
+// changes reach every participant live. Tools run one at a time (see the
+// task), so each one sees the previous one's result.
+//
+// Since spec 41 the agent works with components, zones and notes. A node in
+// a zone stores a position relative to the zone; the agent always works in
+// canvas coordinates, converted here. Like a person dropping a node, a
+// component or note placed over a zone goes inside it. Locked nodes (spec
+// 39) are off-limits: the tools refuse to move, resize, change, delete or
+// group them, but connections to them are allowed.
 
 type CanvasFlow = MutableFlow<CanvasNode, CanvasEdge>
 
-// The agent sees and edits components only: zones, notes and free text
-// (spec 40) are left alone until spec 41 teaches it to use them. A node in
-// a zone stores a position relative to the zone; the agent always works in
-// canvas coordinates, converted here.
+/** Runs `change` on the room's flow as one storage mutation. */
+export type FlowWriter = (change: (flow: CanvasFlow) => void) => Promise<void>
+
+/** The Liveblocks writer for a room: the `flow` storage key, as the editor uses. */
+function roomWriter(roomId: string): FlowWriter {
+  return (change) =>
+    mutateFlow<CanvasNode, CanvasEdge>({ client: getTaskLiveblocks(), roomId }, change)
+}
 
 /** A component by ID; undefined for a missing ID or another node type. */
 function componentOf(flow: CanvasFlow, id: string): ComponentNode | undefined {
@@ -72,25 +123,67 @@ function componentOf(flow: CanvasFlow, id: string): ComponentNode | undefined {
   return node && isComponentNode(node) ? node : undefined
 }
 
-/** A node's box in canvas coordinates. */
-function absoluteBox(flow: CanvasFlow, node: CanvasNode) {
-  const position = readHierarchy(flow.nodes).absolute.get(node.id) ?? node.position
-  return { position, width: node.width, height: node.height }
+function isLocked(node: CanvasNode): boolean {
+  return isComponentNode(node) && node.data.locked === true
+}
+
+function lockedRefusal(id: string): ToolOutcome {
+  return refused(
+    `"${id}" is locked by someone on the team: leave it as it is. You may still connect edges to it.`,
+  )
+}
+
+/** The hierarchy of the flow's nodes, notes sized from their text. */
+function hierarchyOf(flow: CanvasFlow): Hierarchy<CanvasNode> {
+  return readHierarchy(withLayoutSizes(flow.nodes))
+}
+
+/** A node's box in canvas coordinates (a note's height estimated from its text). */
+function absoluteBox(hierarchy: Hierarchy<CanvasNode>, id: string): NodeBox & { width: number; height: number } {
+  const node = hierarchy.byId.get(id)
+  return {
+    position: hierarchy.absolute.get(id) ?? node?.position ?? { x: 0, y: 0 },
+    width: node?.width ?? 0,
+    height: node?.height ?? 0,
+  }
 }
 
 /** Every node but zones (which components may sit in), in canvas coordinates. */
-function obstacles(flow: CanvasFlow, exceptId?: string) {
-  const { absolute } = readHierarchy(flow.nodes)
-  return flow.nodes
+function obstacles(hierarchy: Hierarchy<CanvasNode>, exceptId?: string): NodeBox[] {
+  return [...hierarchy.byId.values()]
     .filter((node) => !isZoneNode(node) && node.id !== exceptId)
-    .map((node) => ({ position: absolute.get(node.id) ?? node.position, ...sizeOf(node) }))
+    .map((node) => absoluteBox(hierarchy, node.id))
 }
 
 /** The stored position for a node whose top-left goes to `point` (canvas coordinates). */
-function storedPosition(flow: CanvasFlow, node: CanvasNode, point: Point): Point {
-  const { absolute } = readHierarchy(flow.nodes)
-  const origin = node.parentId ? absolute.get(node.parentId) : undefined
+function storedPosition(hierarchy: Hierarchy<CanvasNode>, node: CanvasNode, point: Point): Point {
+  const parentId = hierarchy.parents.get(node.id)
+  const origin = parentId ? hierarchy.absolute.get(parentId) : undefined
   return origin ? { x: point.x - origin.x, y: point.y - origin.y } : point
+}
+
+/** Moves a node into (or out of) a zone without moving it on screen. */
+function applyPlacement(flow: CanvasFlow, placement: Placement): void {
+  flow.updateNode(placement.id, (node) => withPlacement(node, placement))
+}
+
+/**
+ * Puts a node in the zone under its center, or takes it out of the zone it
+ * left, as dropping it there would (spec 40). Returns the zone it ends in.
+ */
+function adopt(flow: CanvasFlow, id: string): string | null {
+  const hierarchy = hierarchyOf(flow)
+  const placement = adoptionOf(hierarchy, id)
+  if (placement) applyPlacement(flow, placement)
+  return placement ? placement.parentId : hierarchy.parents.get(id) ?? null
+}
+
+/** `prefix-1`, `prefix-2`… : the first ID not on the canvas. */
+function freeId(flow: CanvasFlow, prefix: string): string {
+  for (let index = 1; ; index++) {
+    const id = `${prefix}-${index}`
+    if (!flow.getNode(id)) return id
+  }
 }
 
 // Nodes store palette names; legacy fill hexes still in a room are read as
@@ -100,13 +193,19 @@ const COLOR_NAMES: readonly NodeColor[] = NODE_COLOR_NAMES
 const MAX_LABEL_LENGTH = 60
 const NODE_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,47}$/
 
+/** Most nodes one zone can be drawn around in one call. */
+const MAX_ZONE_MEMBERS = 40
+
 /** Counts of what a run changed, for status messages and the run output. */
 export interface DesignTally {
   nodesAdded: number
   nodesUpdated: number
   nodesDeleted: number
   edgesAdded: number
+  edgesUpdated: number
   edgesDeleted: number
+  zonesAdded: number
+  notesAdded: number
 }
 
 export function createTally(): DesignTally {
@@ -115,8 +214,21 @@ export function createTally(): DesignTally {
     nodesUpdated: 0,
     nodesDeleted: 0,
     edgesAdded: 0,
+    edgesUpdated: 0,
     edgesDeleted: 0,
+    zonesAdded: 0,
+    notesAdded: 0,
   }
+}
+
+/** IDs of what a run added or changed, for the final review. */
+export interface RunChanges extends TouchedItems {
+  nodes: Set<string>
+  edges: Set<string>
+}
+
+export function createRunChanges(): RunChanges {
+  return { nodes: new Set(), edges: new Set() }
 }
 
 /** What a tool reports back to the model. */
@@ -177,12 +289,41 @@ function readEnum<T extends string>(
   allowed: readonly T[],
 ): T | undefined {
   const value = readString(fields, key, 32)
-  if (value === undefined) return undefined
+  if (value === undefined || value === "") return undefined
   const normalized = value.toLowerCase()
   if (!(allowed as readonly string[]).includes(normalized)) {
     throw new Error(`"${key}" must be one of: ${allowed.join(", ")}`)
   }
   return normalized as T
+}
+
+function requireEnum<T extends string>(fields: Fields, key: string, allowed: readonly T[]): T {
+  const value = readEnum(fields, key, allowed)
+  if (!value) throw new Error(`"${key}" is required, one of: ${allowed.join(", ")}`)
+  return value
+}
+
+function readNodeId(fields: Fields, key: string): string {
+  const id = requireString(fields, key, 48).toLowerCase()
+  if (!NODE_ID_PATTERN.test(id)) {
+    throw new Error(`"${key}" may only use lowercase letters, digits and hyphens`)
+  }
+  return id
+}
+
+function requireIdList(fields: Fields, key: string, max: number): string[] {
+  const value = fields[key]
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new Error(`"${key}" must be a non-empty list of node IDs`)
+  }
+  if (value.length > max) throw new Error(`"${key}" may list at most ${max} node IDs`)
+  const ids = value.map((item) => {
+    if (typeof item !== "string" || !item.trim()) {
+      throw new Error(`"${key}" must only hold node IDs (strings)`)
+    }
+    return item.trim()
+  })
+  return [...new Set(ids)]
 }
 
 /** A JSON-schema tool input whose values are checked by `parse`. */
@@ -204,6 +345,22 @@ function input<T>(schema: JSONSchema7, parse: (fields: Fields) => T) {
   })
 }
 
+// ---------------------------------------------------------------------------
+// The catalogs, as the model reads them in the tool descriptions.
+
+/** "clients: web-app, mobile-app…; edge: dns, cdn…" */
+const KINDS_BY_CATEGORY = COMPONENT_CATEGORIES.map(
+  (category) =>
+    `${category}: ${COMPONENT_CATALOG.filter((kind) => kind.category === category)
+      .map((kind) => kind.id)
+      .join(", ")}`,
+).join("; ")
+
+/** "PostgreSQL (sql-database), Redis (cache)…" */
+const TECHNOLOGY_LIST = TECHNOLOGIES.map((tech) => `${tech.name} (${tech.kind})`).join(", ")
+
+const EDGE_PROTOCOLS_LIST = EDGE_PROTOCOLS.map((preset) => preset.name).join(", ")
+
 const idProperty: JSONSchema7 = { type: "string", description: "ID of an existing node." }
 const shapeProperty: JSONSchema7 = {
   type: "string",
@@ -214,12 +371,11 @@ const shapeProperty: JSONSchema7 = {
 const kindProperty: JSONSchema7 = {
   type: "string",
   enum: [...COMPONENT_KINDS],
-  description:
-    "What the component is. Set it on every system component: it gives the node its standard shape, color, size and icon.",
+  description: `What the component is. Set it on every system component: it gives the node its standard shape, color, size and icon. Catalog kinds by category: ${KINDS_BY_CATEGORY}.`,
 }
 const techProperty: JSONSchema7 = {
   type: "string",
-  description: `Optional technology implementing the component, as its product name ("Redis", "PostgreSQL", "Kafka", "Stripe"), at most ${MAX_NODE_TECH_LENGTH} characters. Shown under the label.`,
+  description: `Optional technology implementing the component, as its product name, at most ${MAX_NODE_TECH_LENGTH} characters. Shown under the label. Catalog technologies, with their kind: ${TECHNOLOGY_LIST}. Another product name is allowed.`,
 }
 const descriptionProperty: JSONSchema7 = {
   type: "string",
@@ -233,6 +389,44 @@ const colorProperty: JSONSchema7 = {
 const labelProperty: JSONSchema7 = {
   type: "string",
   description: `Short component name, at most ${MAX_LABEL_LENGTH} characters.`,
+}
+const edgeLabelProperty: JSONSchema7 = {
+  type: "string",
+  description:
+    "The action, as a short verb phrase (\"writes orders\", \"publishes OrderPlaced\"). Not the protocol, which has its own field.",
+}
+const flowProperty: JSONSchema7 = {
+  type: "string",
+  enum: [...EDGE_FLOWS],
+  description:
+    "How the components talk. sync: request waiting for a response (solid line); async: fire and forget, through a queue or webhook (dashed); stream: continuous events (dashed, animated); replication: data copied between stores (dotted, two heads); dependency: uses or depends on (dotted). Defaults to the protocol's usual flow.",
+}
+const protocolProperty: JSONSchema7 = {
+  type: "string",
+  description: `Protocol, at most ${MAX_EDGE_PROTOCOL_LENGTH} characters: a preset (${EDGE_PROTOCOLS_LIST}) or another short name.`,
+}
+const edgeNoteProperty: JSONSchema7 = {
+  type: "string",
+  description: `Optional small figure or condition ("≈ 12 ms", "5k req/s", "only on a miss"), at most ${MAX_EDGE_NOTE_LENGTH} characters.`,
+}
+const routingProperty: JSONSchema7 = {
+  type: "string",
+  enum: [...EDGE_ROUTINGS],
+  description: "Optional path style; elbow (right angles) by default.",
+}
+const strokeProperty: JSONSchema7 = {
+  type: "string",
+  enum: [...EDGE_STROKES],
+  description: "Optional stroke; leave it out so the flow decides.",
+}
+const arrowheadsProperty: JSONSchema7 = {
+  type: "object",
+  description:
+    "Optional heads at each end; the flow decides when left out. { \"start\": \"arrow\", \"end\": \"arrow\" } shows request/response.",
+  properties: {
+    start: { type: "string", enum: [...ARROW_HEADS], description: "Head at the source end." },
+    end: { type: "string", enum: [...ARROW_HEADS], description: "Head at the target end." },
+  },
 }
 
 /**
@@ -253,25 +447,58 @@ function kindFor(kind: ComponentKind | undefined, tech: string | undefined) {
   return findTechnology(tech)?.kind
 }
 
-const EDGE_PROTOCOLS_LIST = EDGE_PROTOCOLS.map((preset) => preset.name).join(", ")
+// ---------------------------------------------------------------------------
+// Edges
 
-interface EdgeArgs {
+interface EdgeFields {
+  label?: string
   flow?: EdgeFlow
+  /** "" clears it. */
   protocol?: string
+  /** "" clears it. */
   note?: string
   routing?: EdgeRouting
   stroke?: EdgeStroke
   arrowheads?: { start?: ArrowHead; end?: ArrowHead }
 }
 
+function readArrowheads(fields: Fields): EdgeFields["arrowheads"] {
+  const value = fields.arrowheads
+  if (value === undefined || value === null) return undefined
+  if (typeof value !== "object" || Array.isArray(value)) {
+    throw new Error('"arrowheads" must be an object such as { "start": "none", "end": "arrow" }')
+  }
+  const start = readEnum<ArrowHead>(value as Fields, "start", ARROW_HEADS)
+  const end = readEnum<ArrowHead>(value as Fields, "end", ARROW_HEADS)
+  return start || end ? { start, end } : undefined
+}
+
+function readEdgeFields(fields: Fields): EdgeFields {
+  const protocol = readString(fields, "protocol", MAX_EDGE_PROTOCOL_LENGTH)
+  return {
+    label: readString(fields, "label", MAX_LABEL_LENGTH),
+    flow: readEnum<EdgeFlow>(fields, "flow", EDGE_FLOWS),
+    protocol: protocol === undefined ? undefined : protocol && storedEdgeProtocol(protocol),
+    note: readString(fields, "note", MAX_EDGE_NOTE_LENGTH),
+    routing: readEnum<EdgeRouting>(fields, "routing", EDGE_ROUTINGS),
+    stroke: readEnum<EdgeStroke>(fields, "stroke", EDGE_STROKES),
+    arrowheads: readArrowheads(fields),
+  }
+}
+
+function hasEdgeFields(edge: EdgeFields): boolean {
+  return Object.values(edge).some((value) => value !== undefined)
+}
+
 /**
- * The optional fields of a new edge: only those given, with the flow
- * defaulting to the protocol preset's usual flow (Kafka → stream).
+ * The data of a new edge: only the fields given, with the flow defaulting to
+ * the protocol preset's usual flow (Kafka → stream). No routing means elbow.
  */
-function newEdgeSemantics(args: EdgeArgs): Omit<CanvasEdgeData, "label"> {
+function newEdgeData(args: EdgeFields): CanvasEdgeData {
   const flow =
     args.flow ?? (args.protocol ? edgeProtocolOf(args.protocol)?.defaultFlow : undefined)
   return {
+    label: args.label ?? "",
     ...(flow && { flow }),
     ...(args.protocol && { protocol: args.protocol }),
     ...(args.note && { note: args.note }),
@@ -281,6 +508,34 @@ function newEdgeSemantics(args: EdgeArgs): Omit<CanvasEdgeData, "label"> {
       arrowheads: {
         start: args.arrowheads.start ?? "none",
         end: args.arrowheads.end ?? "arrow",
+      },
+    }),
+  }
+}
+
+/** The data change for an existing edge: only the fields given. */
+function edgeDataUpdate(existing: CanvasEdge, args: EdgeFields): Partial<CanvasEdgeData> {
+  const current = existing.data?.arrowheads
+  // A protocol preset sets its usual flow when the edge has none.
+  const nextFlow =
+    args.flow ??
+    (existing.data?.flow
+      ? undefined
+      : args.protocol
+        ? edgeProtocolOf(args.protocol)?.defaultFlow
+        : undefined)
+  return {
+    ...(args.label !== undefined && { label: args.label }),
+    ...(nextFlow && { flow: nextFlow }),
+    // `undefined` deletes the field (Liveblocks' reconcile).
+    ...(args.protocol !== undefined && { protocol: args.protocol || undefined }),
+    ...(args.note !== undefined && { note: args.note || undefined }),
+    ...(args.routing && { routing: args.routing }),
+    ...(args.stroke && { stroke: args.stroke }),
+    ...(args.arrowheads && {
+      arrowheads: {
+        start: args.arrowheads.start ?? current?.start ?? "none",
+        end: args.arrowheads.end ?? current?.end ?? "arrow",
       },
     }),
   }
@@ -301,19 +556,15 @@ function describeEdgeDetails(data: CanvasEdgeData | undefined): string {
   ].join(", ")
 }
 
-// ---------------------------------------------------------------------------
-// Canvas helpers
-
 /** Re-points every edge attached to `nodeId` at the sides facing its other end. */
 function refreshEdgeHandles(flow: CanvasFlow, nodeId: string): void {
+  const hierarchy = hierarchyOf(flow)
   for (const edge of flow.edges) {
     if (edge.source !== nodeId && edge.target !== nodeId) continue
-    const source = componentOf(flow, edge.source)
-    const target = componentOf(flow, edge.target)
-    if (!source || !target) continue
+    if (!componentOf(flow, edge.source) || !componentOf(flow, edge.target)) continue
     const [sourceHandle, targetHandle] = facingSides(
-      absoluteBox(flow, source),
-      absoluteBox(flow, target),
+      absoluteBox(hierarchy, edge.source),
+      absoluteBox(hierarchy, edge.target),
     )
     if (edge.sourceHandle !== sourceHandle || edge.targetHandle !== targetHandle) {
       flow.updateEdge(edge.id, { sourceHandle, targetHandle })
@@ -321,32 +572,98 @@ function refreshEdgeHandles(flow: CanvasFlow, nodeId: string): void {
   }
 }
 
-/** A short text description of the canvas, for the model's prompt. */
+function findEdge(
+  flow: CanvasFlow,
+  selector: { id?: string; source?: string; target?: string },
+): CanvasEdge | undefined {
+  return selector.id
+    ? flow.getEdge(selector.id)
+    : flow.edges.find(
+        (edge) => edge.source === selector.source && edge.target === selector.target,
+      )
+}
+
+function readEdgeSelector(fields: Fields) {
+  const selector = {
+    id: readString(fields, "id", 128),
+    source: readString(fields, "source", 128),
+    target: readString(fields, "target", 128),
+  }
+  if (!selector.id && !(selector.source && selector.target)) {
+    throw new Error("Give the edge id, or both source and target")
+  }
+  return selector
+}
+
+// ---------------------------------------------------------------------------
+// The canvas as the model reads it
+
+function rounded(point: Point): string {
+  return `(${Math.round(point.x)}, ${Math.round(point.y)})`
+}
+
+function oneLine(text: string): string {
+  return text.replace(/\s+/g, " ").trim()
+}
+
+/**
+ * A short text description of the canvas, for the model's prompt: every
+ * component (kind, tech, detail, shape, color, center, size, zone, locked),
+ * zone (kind, title, bounds, outer zone), note, free text and edge, in canvas
+ * coordinates.
+ */
 export function describeCanvas(
   allNodes: readonly CanvasNode[],
   edges: readonly CanvasEdge[],
 ): string {
-  const nodes = allNodes.filter(isComponentNode)
-  if (nodes.length === 0) return "The canvas is empty."
-  const { absolute } = readHierarchy(allNodes)
-  const nodeLines = nodes.map((node) => {
-    const center = centerOfBox({ ...node, position: absolute.get(node.id) ?? node.position })
+  if (allNodes.length === 0) return "The canvas is empty."
+  const hierarchy = readHierarchy(withLayoutSizes(allNodes))
+  const box = (id: string) => absoluteBox(hierarchy, id)
+  const inZone = (id: string) => {
+    const parent = hierarchy.parents.get(id)
+    return parent ? `, in zone "${parent}"` : ""
+  }
+
+  const components = allNodes.filter(isComponentNode)
+  const zones = allNodes.filter(isZoneNode)
+  const notes = allNodes.filter(isNoteNode)
+  const texts = allNodes.filter(isTextNode)
+
+  const componentLines = components.map((node) => {
     const { kind, tech, description } = node.data
     const details = [
       ...(isComponentKind(kind) ? [`kind ${kind}`] : []),
       ...(tech ? [`tech "${technologyName(tech)}"`] : []),
       ...(description ? [`detail "${description}"`] : []),
+      node.data.shape,
+      nodeColorOf(node.data.color),
     ]
-    const label = node.data.label || (isComponentKind(kind) ? `(unnamed ${componentKindName(kind)})` : "")
-    return `- id "${node.id}": "${label}" (${[...details, node.data.shape, nodeColorOf(node.data.color)].join(", ")}), center (${Math.round(center.x)}, ${Math.round(center.y)}), size ${node.width ?? "?"}×${node.height ?? "?"}`
+    const label =
+      node.data.label || (isComponentKind(kind) ? `(unnamed ${componentKindName(kind)})` : "")
+    const { width, height } = box(node.id)
+    return `- id "${node.id}": "${label}" (${details.join(", ")}), center ${rounded(centerOfBox(box(node.id)))}, size ${width}×${height}${inZone(node.id)}${node.data.locked ? ", LOCKED" : ""}`
   })
+  const zoneLines = zones.map((zone) => {
+    const { position, width, height } = box(zone.id)
+    return `- id "${zone.id}": "${zone.data.label}" (${zone.data.zoneKind}), from ${rounded(position)} to ${rounded({ x: position.x + width, y: position.y + height })}${inZone(zone.id)}`
+  })
+  const noteLines = notes.map(
+    (note) =>
+      `- id "${note.id}": ${note.data.tone} "${oneLine(note.data.text)}", center ${rounded(centerOfBox(box(note.id)))}${inZone(note.id)}`,
+  )
+  const textLines = texts.map(
+    (text) => `- id "${text.id}": "${oneLine(text.data.text)}", at ${rounded(box(text.id).position)}`,
+  )
   const edgeLines = edges.map((edge) => {
     const details = describeEdgeDetails(edge.data)
     return `- id "${edge.id}": "${edge.source}" → "${edge.target}"${edge.data?.label ? ` ("${edge.data.label}")` : ""}${details ? ` (${details})` : ""}`
   })
   return [
-    `Nodes (${nodes.length}):`,
-    ...nodeLines,
+    `Components (${components.length}):`,
+    ...(componentLines.length > 0 ? componentLines : ["- none"]),
+    ...(zoneLines.length > 0 ? [`Zones (${zones.length}):`, ...zoneLines] : []),
+    ...(noteLines.length > 0 ? [`Notes (${notes.length}):`, ...noteLines] : []),
+    ...(textLines.length > 0 ? [`Free texts (${texts.length}):`, ...textLines] : []),
     `Edges (${edges.length}):`,
     ...(edgeLines.length > 0 ? edgeLines : ["- none"]),
   ].join("\n")
@@ -355,15 +672,53 @@ export function describeCanvas(
 /** Reads the room's current nodes and edges without changing anything. */
 export async function readCanvas(
   roomId: string,
+  write: FlowWriter = roomWriter(roomId),
 ): Promise<{ nodes: CanvasNode[]; edges: CanvasEdge[] }> {
   let snapshot = { nodes: [] as CanvasNode[], edges: [] as CanvasEdge[] }
-  await mutateFlow<CanvasNode, CanvasEdge>(
-    { client: getTaskLiveblocks(), roomId },
-    (flow) => {
-      snapshot = { nodes: [...flow.nodes], edges: [...flow.edges] }
-    },
-  )
+  await write((flow) => {
+    snapshot = { nodes: [...flow.nodes], edges: [...flow.edges] }
+  })
   return snapshot
+}
+
+/** What the final review fixed and what it left. */
+export interface DesignReviewOutcome {
+  fixed: { overlaps: number; zonesGrown: number }
+  issues: DesignIssues
+  details: string[]
+}
+
+/**
+ * The final pass after the model is done (`reviewDesign`): moves the
+ * overlapping items the run placed, grows zones around what they hold, and
+ * counts what is left (unlabeled connections, overlaps, zone conflicts).
+ */
+export async function applyDesignReview(
+  roomId: string,
+  touched: TouchedItems,
+  write: FlowWriter = roomWriter(roomId),
+): Promise<DesignReviewOutcome> {
+  let outcome: DesignReviewOutcome = {
+    fixed: { overlaps: 0, zonesGrown: 0 },
+    issues: { unlabeledEdges: 0, overlaps: 0, zoneConflicts: 0 },
+    details: [],
+  }
+  await write((flow) => {
+    const review = reviewDesign(flow.nodes, flow.edges, touched)
+    const fixed = new Map(review.nodes.map((node) => [node.id, node]))
+    for (const id of review.changed) {
+      const node = fixed.get(id)
+      if (!node) continue
+      flow.updateNode(id, {
+        position: node.position,
+        // Only zones grow; a note's height is never stored.
+        ...(isZoneNode(node) && { width: node.width, height: node.height }),
+      })
+    }
+    for (const id of review.moved) refreshEdgeHandles(flow, id)
+    outcome = { fixed: review.fixed, issues: review.issues, details: review.details }
+  })
+  return outcome
 }
 
 // ---------------------------------------------------------------------------
@@ -371,11 +726,21 @@ export async function readCanvas(
 
 interface CanvasToolsOptions {
   roomId: string
-  presence: AgentPresence
+  presence: Pick<AgentPresence, "moveTo">
   tally: DesignTally
+  /** What the run added or changed, filled in as the tools run. */
+  changes: RunChanges
+  /** Where the tools write; the room's Liveblocks storage by default. */
+  write?: FlowWriter
 }
 
-export function createCanvasTools({ roomId, presence, tally }: CanvasToolsOptions) {
+export function createCanvasTools({
+  roomId,
+  presence,
+  tally,
+  changes,
+  write = roomWriter(roomId),
+}: CanvasToolsOptions) {
   /**
    * Applies `change` to the room in one storage mutation, then moves the
    * agent's cursor to the point the change returns (if any).
@@ -386,20 +751,19 @@ export function createCanvasTools({ roomId, presence, tally }: CanvasToolsOption
     let result: { outcome: ToolOutcome; focus?: Point } = {
       outcome: refused("The change was not applied."),
     }
-    await mutateFlow<CanvasNode, CanvasEdge>(
-      { client: getTaskLiveblocks(), roomId },
-      (flow) => {
-        result = change(flow)
-      },
-    )
+    await write((flow) => {
+      result = change(flow)
+    })
     if (result.focus) await presence.moveTo(result.focus)
     return result.outcome
   }
 
+  const inZoneText = (zone: string | null) => (zone ? ` inside zone "${zone}"` : "")
+
   return {
     addNode: tool({
       description:
-        "Add a node (a system component) to the canvas, centered on (x, y). Overlapping positions are moved to the nearest free grid cell.",
+        "Add a component to the canvas, centered on (x, y). Overlapping positions are moved to the nearest free grid cell. A component placed inside a zone's area goes into that zone.",
       inputSchema: input(
         {
           type: "object",
@@ -414,7 +778,7 @@ export function createCanvasTools({ roomId, presence, tally }: CanvasToolsOption
             tech: techProperty,
             description: descriptionProperty,
             shape: shapeProperty,
-            color: { ...colorProperty, description: "Palette color name; optional when kind is set (the kind's color is used). Use one color per kind of component." },
+            color: { ...colorProperty, description: "Palette color name; optional when kind is set (the kind's color is used)." },
             x: { type: "number", description: "Center x, in canvas units." },
             y: { type: "number", description: "Center y, in canvas units." },
             width: { type: "number", description: "Optional width; omit for the default size." },
@@ -423,10 +787,7 @@ export function createCanvasTools({ roomId, presence, tally }: CanvasToolsOption
           required: ["id", "label", "x", "y"],
         },
         (fields) => {
-          const id = requireString(fields, "id", 48).toLowerCase()
-          if (!NODE_ID_PATTERN.test(id)) {
-            throw new Error('"id" may only use lowercase letters, digits and hyphens')
-          }
+          const id = readNodeId(fields, "id")
           const tech = readString(fields, "tech", MAX_NODE_TECH_LENGTH) || undefined
           const kind = kindFor(readEnum<ComponentKind>(fields, "kind", COMPONENT_KINDS), tech)
           const definition = kind ? componentKindOf(kind) : undefined
@@ -461,7 +822,7 @@ export function createCanvasTools({ roomId, presence, tally }: CanvasToolsOption
           const position = findFreePosition(
             topLeftFromCenter({ x: args.x, y: args.y }, size),
             size,
-            obstacles(flow),
+            obstacles(hierarchyOf(flow)),
           )
           const node: CanvasNode = {
             id: args.id,
@@ -478,10 +839,12 @@ export function createCanvasTools({ roomId, presence, tally }: CanvasToolsOption
             },
           }
           flow.addNode(node)
+          const zone = adopt(flow, node.id)
           tally.nodesAdded += 1
-          const center = centerOfBox(node)
+          changes.nodes.add(node.id)
+          const center = centerOfBox({ position, ...size })
           return {
-            outcome: done(`Added "${args.id}" centered at (${center.x}, ${center.y}).`),
+            outcome: done(`Added "${args.id}" centered at (${center.x}, ${center.y})${inZoneText(zone)}.`),
             focus: center,
           }
         }),
@@ -489,7 +852,7 @@ export function createCanvasTools({ roomId, presence, tally }: CanvasToolsOption
 
     moveNode: tool({
       description:
-        "Move an existing node so it is centered on (x, y). Overlapping positions are moved to the nearest free grid cell.",
+        "Move an existing component, note or zone so it is centered on (x, y). Components and notes go to the nearest free grid cell and join or leave zones like a dropped item; moving a zone moves everything inside it. Locked components cannot move.",
       inputSchema: input(
         {
           type: "object",
@@ -508,27 +871,50 @@ export function createCanvasTools({ roomId, presence, tally }: CanvasToolsOption
       ),
       execute: (args) =>
         edit((flow) => {
-          const node = componentOf(flow, args.id)
+          const node = flow.getNode(args.id)
           if (!node) return { outcome: refused(`No node with id "${args.id}".`) }
-          const size = normalizeSize(node.data.shape, node.width, node.height)
+          if (isLocked(node)) return { outcome: lockedRefusal(node.id) }
+          const hierarchy = hierarchyOf(flow)
+          const { width, height } = absoluteBox(hierarchy, node.id)
+          const size = { width, height }
+
+          if (isZoneNode(node)) {
+            const position = topLeftFromCenter({ x: args.x, y: args.y }, size)
+            flow.updateNode(node.id, { position: storedPosition(hierarchy, node, position) })
+            const inside = descendantsOf(hierarchy, node.id)
+            for (const id of inside) {
+              refreshEdgeHandles(flow, id)
+              changes.nodes.add(id)
+            }
+            tally.nodesUpdated += 1
+            changes.nodes.add(node.id)
+            const center = centerOfBox({ position, ...size })
+            return {
+              outcome: done(`Moved zone "${node.id}" and its ${inside.size} item(s) to center (${center.x}, ${center.y}).`),
+              focus: center,
+            }
+          }
+
           const position = findFreePosition(
             topLeftFromCenter({ x: args.x, y: args.y }, size),
             size,
-            obstacles(flow, node.id),
+            obstacles(hierarchy, node.id),
           )
-          flow.updateNode(node.id, { position: storedPosition(flow, node, position) })
+          flow.updateNode(node.id, { position: storedPosition(hierarchy, node, position) })
+          const zone = adopt(flow, node.id)
           refreshEdgeHandles(flow, node.id)
           tally.nodesUpdated += 1
+          changes.nodes.add(node.id)
           const center = centerOfBox({ position, ...size })
           return {
-            outcome: done(`Moved "${node.id}" to center (${center.x}, ${center.y}).`),
+            outcome: done(`Moved "${node.id}" to center (${center.x}, ${center.y})${inZoneText(zone)}.`),
             focus: center,
           }
         }),
     }),
 
     resizeNode: tool({
-      description: "Resize an existing node, keeping its center in place.",
+      description: "Resize an existing component, keeping its center in place.",
       inputSchema: input(
         {
           type: "object",
@@ -548,15 +934,18 @@ export function createCanvasTools({ roomId, presence, tally }: CanvasToolsOption
       execute: (args) =>
         edit((flow) => {
           const node = componentOf(flow, args.id)
-          if (!node) return { outcome: refused(`No node with id "${args.id}".`) }
+          if (!node) return { outcome: refused(`No component with id "${args.id}".`) }
+          if (isLocked(node)) return { outcome: lockedRefusal(node.id) }
+          const hierarchy = hierarchyOf(flow)
           const size = normalizeSize(node.data.shape, args.width, args.height)
-          const center = centerOfBox(absoluteBox(flow, node))
+          const center = centerOfBox(absoluteBox(hierarchy, node.id))
           flow.updateNode(node.id, {
-            position: storedPosition(flow, node, topLeftFromCenter(center, size)),
+            position: storedPosition(hierarchy, node, topLeftFromCenter(center, size)),
             ...size,
           })
           refreshEdgeHandles(flow, node.id)
           tally.nodesUpdated += 1
+          changes.nodes.add(node.id)
           return {
             outcome: done(`Resized "${node.id}" to ${size.width}×${size.height}.`),
             focus: center,
@@ -566,7 +955,7 @@ export function createCanvasTools({ roomId, presence, tally }: CanvasToolsOption
 
     updateNode: tool({
       description:
-        "Change an existing node's label, kind, tech, description, color and/or shape. An empty tech or description removes it. Changing the kind alone keeps the node's shape and color.",
+        "Change an existing component's label, kind, tech, description, color and/or shape. An empty tech or description removes it. Changing the kind alone keeps the node's shape and color. Locked components cannot change.",
       inputSchema: input(
         {
           type: "object",
@@ -609,7 +998,8 @@ export function createCanvasTools({ roomId, presence, tally }: CanvasToolsOption
       execute: (args) =>
         edit((flow) => {
           const node = componentOf(flow, args.id)
-          if (!node) return { outcome: refused(`No node with id "${args.id}".`) }
+          if (!node) return { outcome: refused(`No component with id "${args.id}".`) }
+          if (isLocked(node)) return { outcome: lockedRefusal(node.id) }
           flow.updateNodeData(node.id, {
             ...(args.label !== undefined && { label: args.label }),
             ...(args.kind && { kind: args.kind }),
@@ -621,15 +1011,17 @@ export function createCanvasTools({ roomId, presence, tally }: CanvasToolsOption
             ...(args.shape && { shape: args.shape }),
           })
           tally.nodesUpdated += 1
+          changes.nodes.add(node.id)
           return {
             outcome: done(`Updated "${node.id}".`),
-            focus: centerOfBox(absoluteBox(flow, node)),
+            focus: centerOfBox(absoluteBox(hierarchyOf(flow), node.id)),
           }
         }),
     }),
 
     deleteNode: tool({
-      description: "Delete a node and every edge connected to it.",
+      description:
+        "Delete a component (and every edge connected to it), a note, or a zone. Deleting a zone keeps what is inside it, in place. Locked components cannot be deleted.",
       inputSchema: input(
         {
           type: "object",
@@ -640,9 +1032,20 @@ export function createCanvasTools({ roomId, presence, tally }: CanvasToolsOption
       ),
       execute: (args) =>
         edit((flow) => {
-          const node = componentOf(flow, args.id)
+          const node = flow.getNode(args.id)
           if (!node) return { outcome: refused(`No node with id "${args.id}".`) }
-          const focus = centerOfBox(absoluteBox(flow, node))
+          if (isLocked(node)) return { outcome: lockedRefusal(node.id) }
+          const focus = centerOfBox(absoluteBox(hierarchyOf(flow), node.id))
+          if (isZoneNode(node)) {
+            const released = ungroupZone(flow.nodes, node.id)
+            for (const placement of released) applyPlacement(flow, placement)
+            flow.removeNode(node.id)
+            tally.nodesDeleted += 1
+            return {
+              outcome: done(`Deleted zone "${node.id}"; its ${released.length} item(s) stay in place.`),
+              focus,
+            }
+          }
           const attached = flow.edges
             .filter((edge) => edge.source === node.id || edge.target === node.id)
             .map((edge) => edge.id)
@@ -659,86 +1062,41 @@ export function createCanvasTools({ roomId, presence, tally }: CanvasToolsOption
 
     addEdge: tool({
       description:
-        "Connect two existing nodes with a directed edge (arrow from source to target), saying how they talk: flow, protocol, action label and note. Connecting the same pair again updates only the fields you give; an empty protocol or note removes it.",
+        "Connect two existing components with a directed edge (arrow from source to target), saying how they talk: the action label, flow, protocol and note. Connecting the same pair again updates only the fields you give. Locked components can be connected.",
       inputSchema: input(
         {
           type: "object",
           properties: {
-            source: { type: "string", description: "ID of the node the arrow starts at." },
-            target: { type: "string", description: "ID of the node the arrow points to." },
-            label: {
-              type: "string",
-              description:
-                "Optional action, as a short verb phrase (\"writes orders\", \"publishes OrderPlaced\"). Not the protocol, which has its own field.",
-            },
-            flow: {
-              type: "string",
-              enum: [...EDGE_FLOWS],
-              description:
-                "How the components talk. sync: request waiting for a response (solid line); async: fire and forget (dashed); stream: continuous events (dashed, animated); replication: data copied between stores (dotted, two heads); dependency: uses or depends on (dotted). Defaults to the protocol's usual flow.",
-            },
-            protocol: {
-              type: "string",
-              description: `Optional protocol, at most ${MAX_EDGE_PROTOCOL_LENGTH} characters: a preset (${EDGE_PROTOCOLS_LIST}) or another short name.`,
-            },
-            note: {
-              type: "string",
-              description: `Optional small annotation ("≈ 12 ms", "5k req/s", "only on a miss"), at most ${MAX_EDGE_NOTE_LENGTH} characters.`,
-            },
-            routing: {
-              type: "string",
-              enum: [...EDGE_ROUTINGS],
-              description: "Optional path style; elbow (right angles) by default.",
-            },
-            stroke: {
-              type: "string",
-              enum: [...EDGE_STROKES],
-              description: "Optional stroke; leave it out so the flow decides.",
-            },
-            startArrowhead: {
-              type: "string",
-              enum: [...ARROW_HEADS],
-              description:
-                "Optional head at the source end; \"arrow\" shows request/response. none by default.",
-            },
-            endArrowhead: {
-              type: "string",
-              enum: [...ARROW_HEADS],
-              description: "Optional head at the target end; arrow by default.",
-            },
+            source: { type: "string", description: "ID of the component the arrow starts at." },
+            target: { type: "string", description: "ID of the component the arrow points to." },
+            label: { ...edgeLabelProperty, description: `Required for a new edge. ${edgeLabelProperty.description}` },
+            flow: flowProperty,
+            protocol: protocolProperty,
+            note: edgeNoteProperty,
+            routing: routingProperty,
+            stroke: strokeProperty,
+            arrowheads: arrowheadsProperty,
           },
-          required: ["source", "target"],
+          required: ["source", "target", "label"],
         },
-        (fields) => {
-          const protocol = readString(fields, "protocol", MAX_EDGE_PROTOCOL_LENGTH)
-          const start = readEnum<ArrowHead>(fields, "startArrowhead", ARROW_HEADS)
-          const end = readEnum<ArrowHead>(fields, "endArrowhead", ARROW_HEADS)
-          return {
-            source: requireString(fields, "source", 128),
-            target: requireString(fields, "target", 128),
-            label: readString(fields, "label", MAX_LABEL_LENGTH),
-            flow: readEnum<EdgeFlow>(fields, "flow", EDGE_FLOWS),
-            // "" clears the field.
-            protocol:
-              protocol === undefined ? undefined : protocol && storedEdgeProtocol(protocol),
-            note: readString(fields, "note", MAX_EDGE_NOTE_LENGTH),
-            routing: readEnum<EdgeRouting>(fields, "routing", EDGE_ROUTINGS),
-            stroke: readEnum<EdgeStroke>(fields, "stroke", EDGE_STROKES),
-            arrowheads: start || end ? { start, end } : undefined,
-          }
-        },
+        (fields) => ({
+          source: requireString(fields, "source", 128),
+          target: requireString(fields, "target", 128),
+          ...readEdgeFields(fields),
+        }),
       ),
       execute: (args) =>
         edit((flow) => {
           const source = componentOf(flow, args.source)
           const target = componentOf(flow, args.target)
-          if (!source) return { outcome: refused(`No node with id "${args.source}".`) }
-          if (!target) return { outcome: refused(`No node with id "${args.target}".`) }
+          if (!source) return { outcome: refused(`No component with id "${args.source}".`) }
+          if (!target) return { outcome: refused(`No component with id "${args.target}".`) }
           if (source.id === target.id) {
-            return { outcome: refused("An edge must connect two different nodes.") }
+            return { outcome: refused("An edge must connect two different components.") }
           }
-          const sourceBox = absoluteBox(flow, source)
-          const targetBox = absoluteBox(flow, target)
+          const hierarchy = hierarchyOf(flow)
+          const sourceBox = absoluteBox(hierarchy, source.id)
+          const targetBox = absoluteBox(hierarchy, target.id)
           const sourceCenter = centerOfBox(sourceBox)
           const targetCenter = centerOfBox(targetBox)
           const focus = {
@@ -746,35 +1104,19 @@ export function createCanvasTools({ roomId, presence, tally }: CanvasToolsOption
             y: (sourceCenter.y + targetCenter.y) / 2,
           }
 
-          const existing = flow.edges.find(
-            (edge) => edge.source === source.id && edge.target === target.id,
-          )
+          const existing = findEdge(flow, { source: source.id, target: target.id })
           if (existing) {
-            const current = existing.data?.arrowheads
-            // A protocol preset sets its usual flow when the edge has none.
-            const nextFlow =
-              args.flow ??
-              (existing.data?.flow
-                ? undefined
-                : args.protocol
-                  ? edgeProtocolOf(args.protocol)?.defaultFlow
-                  : undefined)
-            flow.updateEdgeData(existing.id, {
-              ...(args.label !== undefined && { label: args.label }),
-              ...(nextFlow && { flow: nextFlow }),
-              // `undefined` deletes the field (Liveblocks' reconcile).
-              ...(args.protocol !== undefined && { protocol: args.protocol || undefined }),
-              ...(args.note !== undefined && { note: args.note || undefined }),
-              ...(args.routing && { routing: args.routing }),
-              ...(args.stroke && { stroke: args.stroke }),
-              ...(args.arrowheads && {
-                arrowheads: {
-                  start: args.arrowheads.start ?? current?.start ?? "none",
-                  end: args.arrowheads.end ?? current?.end ?? "arrow",
-                },
-              }),
-            })
+            flow.updateEdgeData(existing.id, edgeDataUpdate(existing, args))
+            tally.edgesUpdated += 1
+            changes.edges.add(existing.id)
             return { outcome: done(`Edge "${existing.id}" already existed; updated it.`), focus }
+          }
+          if (!args.label) {
+            return {
+              outcome: refused(
+                'A new edge needs "label": the action, as a short verb phrase ("writes orders").',
+              ),
+            }
           }
 
           const [sourceHandle, targetHandle] = facingSides(sourceBox, targetBox)
@@ -785,11 +1127,56 @@ export function createCanvasTools({ roomId, presence, tally }: CanvasToolsOption
             target: target.id,
             sourceHandle,
             targetHandle,
-            data: { label: args.label ?? "", ...newEdgeSemantics(args) },
+            data: newEdgeData(args),
           }
           flow.addEdge(edge)
           tally.edgesAdded += 1
+          changes.edges.add(edge.id)
           return { outcome: done(`Added edge "${edge.id}" from "${source.id}" to "${target.id}".`), focus }
+        }),
+    }),
+
+    updateEdge: tool({
+      description:
+        "Change an existing edge, chosen by its id or by its source and target: its action label, flow, protocol, note, routing, stroke or arrowheads. Only the fields you give change; an empty protocol or note removes it.",
+      inputSchema: input(
+        {
+          type: "object",
+          properties: {
+            id: { type: "string", description: "ID of the edge." },
+            source: { type: "string", description: "Source node ID (with target, instead of id)." },
+            target: { type: "string", description: "Target node ID (with source, instead of id)." },
+            label: edgeLabelProperty,
+            flow: flowProperty,
+            protocol: protocolProperty,
+            note: edgeNoteProperty,
+            routing: routingProperty,
+            stroke: strokeProperty,
+            arrowheads: arrowheadsProperty,
+          },
+        },
+        (fields) => {
+          const edgeFields = readEdgeFields(fields)
+          if (!hasEdgeFields(edgeFields)) {
+            throw new Error(
+              "Give at least one of label, flow, protocol, note, routing, stroke or arrowheads",
+            )
+          }
+          return { selector: readEdgeSelector(fields), ...edgeFields }
+        },
+      ),
+      execute: (args) =>
+        edit((flow) => {
+          const edge = findEdge(flow, args.selector)
+          if (!edge) return { outcome: refused("No such edge.") }
+          flow.updateEdgeData(edge.id, edgeDataUpdate(edge, args))
+          tally.edgesUpdated += 1
+          changes.edges.add(edge.id)
+          const source = componentOf(flow, edge.source)
+          return {
+            outcome: done(`Updated edge "${edge.id}".`),
+            focus: source ? centerOfBox(absoluteBox(hierarchyOf(flow), source.id)) : undefined,
+          }
         }),
     }),
 
@@ -804,33 +1191,227 @@ export function createCanvasTools({ roomId, presence, tally }: CanvasToolsOption
             target: { type: "string", description: "Target node ID (with source, instead of id)." },
           },
         },
-        (fields) => {
-          const selector = {
-            id: readString(fields, "id", 128),
-            source: readString(fields, "source", 128),
-            target: readString(fields, "target", 128),
-          }
-          if (!selector.id && !(selector.source && selector.target)) {
-            throw new Error("Give the edge id, or both source and target")
-          }
-          return selector
-        },
+        readEdgeSelector,
       ),
       execute: (args) =>
         edit((flow) => {
-          const edge = args.id
-            ? flow.getEdge(args.id)
-            : flow.edges.find(
-                (candidate) =>
-                  candidate.source === args.source && candidate.target === args.target,
-              )
+          const edge = findEdge(flow, args)
           if (!edge) return { outcome: refused("No such edge.") }
           flow.removeEdge(edge.id)
           tally.edgesDeleted += 1
           const source = componentOf(flow, edge.source)
           return {
             outcome: done(`Deleted edge "${edge.id}".`),
-            focus: source ? centerOfBox(absoluteBox(flow, source)) : undefined,
+            focus: source ? centerOfBox(absoluteBox(hierarchyOf(flow), source.id)) : undefined,
+          }
+        }),
+    }),
+
+    addZone: tool({
+      description: `Draw a zone (a boundary showing where components run) around existing nodes. The tool computes the zone's bounds with padding and puts the nodes inside it; list zones to nest them (at most ${MAX_ZONE_DEPTH} levels). The zone must not cover nodes that are not listed, nor overlap another zone: place the nodes of different zones with an empty grid column (or row) between them first. Locked components cannot be put in a zone.`,
+      inputSchema: input(
+        {
+          type: "object",
+          properties: {
+            id: {
+              type: "string",
+              description: "New unique zone ID: lowercase letters, digits and hyphens, e.g. \"private-subnet\".",
+            },
+            label: {
+              type: "string",
+              description: `Zone title, at most ${MAX_ZONE_LABEL_LENGTH} characters ("Private subnet", "eu-west-1").`,
+            },
+            zoneKind: {
+              type: "string",
+              enum: [...ZONE_KINDS],
+              description:
+                "region: a cloud region; availability-zone: one data center of a region; vpc: a private network; subnet-public: reachable from the internet (load balancers, gateways); subnet-private: not reachable from the internet (services, data); cluster: a Kubernetes or compute cluster; tier: a layer such as web, app or data; trust-boundary: where trust changes (third parties, user devices); group: any other grouping.",
+            },
+            nodeIds: {
+              type: "array",
+              items: { type: "string" },
+              description: "IDs of the components, notes and zones to put inside the zone.",
+            },
+            color: { ...colorProperty, description: "Optional tint; neutral by default." },
+          },
+          required: ["id", "label", "zoneKind", "nodeIds"],
+        },
+        (fields) => ({
+          id: readNodeId(fields, "id"),
+          label: requireString(fields, "label", MAX_ZONE_LABEL_LENGTH),
+          zoneKind: requireEnum<ZoneKind>(fields, "zoneKind", ZONE_KINDS),
+          nodeIds: requireIdList(fields, "nodeIds", MAX_ZONE_MEMBERS),
+          color: readEnum<NodeColor>(fields, "color", COLOR_NAMES) ?? DEFAULT_NODE_COLOR,
+        }),
+      ),
+      execute: (args) =>
+        edit((flow) => {
+          if (flow.getNode(args.id)) {
+            return { outcome: refused(`A node with id "${args.id}" already exists; pick another id.`) }
+          }
+          const missing = args.nodeIds.filter((id) => !flow.getNode(id))
+          if (missing.length > 0) {
+            return { outcome: refused(`No node with id ${missing.map((id) => `"${id}"`).join(", ")}.`) }
+          }
+          const locked = args.nodeIds.filter((id) => {
+            const node = flow.getNode(id)
+            return node !== undefined && isLocked(node)
+          })
+          if (locked.length > 0) {
+            return {
+              outcome: refused(
+                `${locked.map((id) => `"${id}"`).join(", ")} ${locked.length === 1 ? "is" : "are"} locked and cannot be put in a zone: leave ${locked.length === 1 ? "it" : "them"} out.`,
+              ),
+            }
+          }
+
+          const sized = withLayoutSizes(flow.nodes)
+          const grouped = groupIntoZone(sized, new Set(args.nodeIds))
+          if (!grouped) {
+            return {
+              outcome: refused(`This would nest zones more than ${MAX_ZONE_DEPTH} levels deep.`),
+            }
+          }
+          const hierarchy = readHierarchy(sized)
+          const origin = grouped.zone.parentId
+            ? hierarchy.absolute.get(grouped.zone.parentId) ?? { x: 0, y: 0 }
+            : { x: 0, y: 0 }
+          const zoneBox = {
+            position: {
+              x: origin.x + grouped.zone.position.x,
+              y: origin.y + grouped.zone.position.y,
+            },
+            width: grouped.zone.width,
+            height: grouped.zone.height,
+          }
+
+          // What the zone would cover without holding it: not a member, not
+          // inside a member, not a zone the new one sits in.
+          const inside = new Set(args.nodeIds)
+          for (const id of args.nodeIds) {
+            for (const descendant of descendantsOf(hierarchy, id)) inside.add(descendant)
+          }
+          const outer = new Set<string>()
+          let parent = grouped.zone.parentId
+          while (parent) {
+            outer.add(parent)
+            parent = hierarchy.parents.get(parent)
+          }
+          const covered = sized.filter(
+            (node) =>
+              !inside.has(node.id) &&
+              !outer.has(node.id) &&
+              boxesOverlap(zoneBox, absoluteBox(hierarchy, node.id)),
+          )
+          if (covered.length > 0) {
+            const names = covered.map((node) => `"${node.id}"`).join(", ")
+            return {
+              outcome: refused(
+                `A zone around ${args.nodeIds.map((id) => `"${id}"`).join(", ")} would span from (${zoneBox.position.x}, ${zoneBox.position.y}) to (${zoneBox.position.x + (zoneBox.width ?? 0)}, ${zoneBox.position.y + (zoneBox.height ?? 0)}) and overlap ${names}. Add them to nodeIds if they belong in it, or move nodes so an empty grid column or row separates this zone's nodes from the others, then try again.`,
+              ),
+            }
+          }
+
+          flow.addNode({
+            ...grouped.zone,
+            id: args.id,
+            data: { label: args.label, zoneKind: args.zoneKind, color: args.color },
+          })
+          for (const placement of grouped.placements) {
+            applyPlacement(flow, { ...placement, parentId: args.id })
+            changes.nodes.add(placement.id)
+          }
+          tally.zonesAdded += 1
+          changes.nodes.add(args.id)
+          const center = centerOfBox(zoneBox)
+          return {
+            outcome: done(
+              `Added zone "${args.id}" from (${zoneBox.position.x}, ${zoneBox.position.y}) to (${zoneBox.position.x + (zoneBox.width ?? 0)}, ${zoneBox.position.y + (zoneBox.height ?? 0)}) around ${grouped.placements.map((placement) => `"${placement.id}"`).join(", ")}${grouped.zone.parentId ? `, inside zone "${grouped.zone.parentId}"` : ""}.`,
+            ),
+            focus: center,
+          }
+        }),
+    }),
+
+    addNote: tool({
+      description:
+        "Add a sticky note explaining an assumption, decision, trade-off or risk, placed in free space near a node (or above the diagram when no node is given).",
+      inputSchema: input(
+        {
+          type: "object",
+          properties: {
+            text: {
+              type: "string",
+              description: `The note, short and specific (one or two sentences, ideally under 140 characters; at most ${MAX_NOTE_TEXT_LENGTH}).`,
+            },
+            tone: {
+              type: "string",
+              enum: [...NOTE_TONES],
+              description:
+                "info: a remark or a stated assumption; decision: a design decision and its reason; tradeoff: what was given up for what; risk: a risk such as a single point of failure.",
+            },
+            near: {
+              type: "string",
+              description: "Optional ID of the node the note is about; it is placed next to it.",
+            },
+          },
+          required: ["text", "tone"],
+        },
+        (fields) => ({
+          text: requireString(fields, "text", MAX_NOTE_TEXT_LENGTH),
+          tone: readEnum<NoteTone>(fields, "tone", NOTE_TONES) ?? DEFAULT_NOTE_TONE,
+          near: readString(fields, "near", 128) || undefined,
+        }),
+      ),
+      execute: (args) =>
+        edit((flow) => {
+          const near = args.near ? flow.getNode(args.near) : undefined
+          if (args.near && !near) return { outcome: refused(`No node with id "${args.near}".`) }
+          const hierarchy = hierarchyOf(flow)
+          const size = { width: DEFAULT_NOTE_WIDTH, height: estimateNoteHeight(args.text) }
+
+          // Zones the note may sit in: those around its node. Any other zone
+          // is kept clear, like a node.
+          const allowed = new Set<string>()
+          let parent = near ? hierarchy.parents.get(near.id) : undefined
+          while (parent) {
+            allowed.add(parent)
+            parent = hierarchy.parents.get(parent)
+          }
+          const others = [...hierarchy.byId.values()]
+            .filter((node) => !allowed.has(node.id))
+            .map((node) => absoluteBox(hierarchy, node.id))
+
+          let center: Point
+          if (near) {
+            const box = absoluteBox(hierarchy, near.id)
+            center = {
+              x: box.position.x + box.width / 2,
+              y: box.position.y + box.height + NODE_GAP + size.height / 2,
+            }
+          } else if (others.length > 0) {
+            const left = Math.min(...others.map((box) => box.position.x))
+            const top = Math.min(...others.map((box) => box.position.y))
+            center = { x: left + size.width / 2, y: top - NODE_GAP - size.height / 2 }
+          } else {
+            center = { x: 0, y: 0 }
+          }
+          const position = findFreePosition(topLeftFromCenter(center, size), size, others)
+          const note: NoteNode = {
+            id: freeId(flow, "note"),
+            type: CANVAS_NOTE_TYPE,
+            position,
+            width: DEFAULT_NOTE_WIDTH,
+            data: { text: args.text, tone: args.tone },
+          }
+          flow.addNode(note)
+          const zone = adopt(flow, note.id)
+          tally.notesAdded += 1
+          changes.nodes.add(note.id)
+          const focus = centerOfBox({ position, ...size })
+          return {
+            outcome: done(`Added ${args.tone} note "${note.id}" centered at (${focus.x}, ${focus.y})${inZoneText(zone)}.`),
+            focus,
           }
         }),
     }),

@@ -80,6 +80,20 @@ export const MIN_TEXT_WIDTH = 80
  */
 export const ESTIMATED_TEXT_HEIGHT = 48
 
+/**
+ * A note's height for layout where it cannot be measured (the design agent
+ * runs on a server): its tag line, then its text wrapped at about 22
+ * characters per line in a 200px note (14px font, a bit more for Excalifont),
+ * plus padding. Errs on the tall side.
+ */
+export function estimateNoteHeight(text: string, width: number = DEFAULT_NOTE_WIDTH): number {
+  const charsPerLine = Math.max(8, Math.floor(((width - 26) / DEFAULT_NOTE_WIDTH) * 25))
+  const lines = text
+    .split("\n")
+    .reduce((total, line) => total + Math.max(1, Math.ceil(line.length / charsPerLine)), 0)
+  return Math.ceil((44 + lines * 20) / 20) * 20
+}
+
 /** A new, empty zone of the default size, centered on `center`. */
 export function createZoneNode(
   center: Point,

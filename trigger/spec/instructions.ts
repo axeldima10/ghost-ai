@@ -18,15 +18,17 @@ import type { AiChatMessage } from "@/types/tasks"
 
 /** What each `##` section covers, in order (the headings are per language). */
 const SECTION_CONTENTS = [
-  "a short overview of the system and its purpose",
-  "what the system must do, and what it deliberately does not",
-  "how the components fit together, where they run (the zones: regions, networks, tiers, trust boundaries) and the main request/data flows",
-  "one ### subsection per component (responsibility, interfaces, dependencies)",
-  "entities, storage choices and retention",
+  "a short overview of the system, its purpose and its scale",
+  "### Functional requirements (what the system must do, and what it deliberately does not) and ### Non-functional requirements (latency, throughput, availability, durability, security) with the numbers stated on the canvas or in the chat, or the assumed ones marked as assumptions",
+  "how the components fit together, zone by zone (regions, networks, subnets, tiers, trust boundaries): what runs where and what may reach what; components outside any zone are described together",
+  "one ### subsection per component: its role, its technology, how it scales and how it fails (failure mode and what happens to the rest of the system)",
+  "the main flows as numbered steps, one step per labeled connection (who calls whom, with which protocol and flow, doing what, and any figure in its note)",
+  "entities, their key fields, storage choices, partitioning and retention",
   "public APIs, events and third-party integrations",
-  "scalability, reliability, security, observability",
+  "the consistency model of each data store (strong, eventual, read-your-writes), replication, and the caching strategy (what is cached, where, TTLs, invalidation)",
   "the design decisions taken and the trade-offs accepted, each with its reason",
-  "undecided points and the risks they carry",
+  "the risks and how each is mitigated",
+  "what is still undecided",
 ] as const
 
 /** One string per entry of tuple `T` (a homomorphic mapping keeps the tuple). */
@@ -42,31 +44,35 @@ type SectionHeadings = StringsFor<typeof SECTION_CONTENTS>
 export const SPEC_SECTIONS: Record<Locale, SectionHeadings> = {
   en: [
     "Overview",
-    "Goals and non-goals",
-    "Architecture overview",
+    "Requirements",
+    "Architecture by zone",
     "Components",
-    "Data model and storage",
-    "APIs and integrations",
-    "Non-functional requirements",
+    "Data flows",
+    "Data model",
+    "APIs",
+    "Consistency and caching",
     "Decisions and trade-offs",
-    "Open questions and risks",
+    "Risks",
+    "Open questions",
   ],
   fr: [
     "Présentation",
-    "Objectifs et hors périmètre",
-    "Vue d'ensemble de l'architecture",
+    "Exigences",
+    "Architecture par zone",
     "Composants",
-    "Modèle de données et stockage",
-    "API et intégrations",
-    "Exigences non fonctionnelles",
+    "Flux de données",
+    "Modèle de données",
+    "API",
+    "Cohérence et cache",
     "Décisions et compromis",
-    "Questions ouvertes et risques",
+    "Risques",
+    "Questions ouvertes",
   ],
 }
 
 const LANGUAGE_RULES: Record<Locale, string> = {
   en: "Write the whole spec in English.",
-  fr: "Write the whole spec in French (français): title, headings, prose, tables and diagram labels, with correct French spelling and accents. Keep the names engineers use untranslated: component names exactly as on the canvas, product and technology names (PostgreSQL, Redis, Kafka) and standard terms French engineers say in English (load balancer, API gateway, cache, CDN, worker, backend).",
+  fr: "Write the whole spec in French (français): title, headings (the ### requirement headings as « Exigences fonctionnelles » and « Exigences non fonctionnelles »), prose, tables and diagram labels, with correct French spelling and accents. Keep the names engineers use untranslated: component names exactly as on the canvas, product and technology names (PostgreSQL, Redis, Kafka), protocols and standard terms French engineers say in English (load balancer, API gateway, cache, CDN, worker, backend).",
 }
 
 /** System instructions for spec generation, writing in `locale`. */
@@ -88,7 +94,8 @@ Rules:
 - Base every statement on the canvas and the chat. Where they leave something undecided, state a sensible assumption and mark it as an assumption, or list it under open questions. Do not invent product requirements.
 - Use the component names exactly as they appear on the canvas. Name each component's kind and technology where you describe it (for example "Session Cache, a Redis cache").
 - Describe where components run from the zones (for example "the API runs in the private subnet of the eu-west VPC"); public subnets and trust boundaries matter for security.
-- Every decision note and every trade-off note goes under the decisions and trade-offs section, every risk note under the open questions and risks section, in your words but keeping their meaning. When there are none, write what the canvas and chat imply, marked as assumptions.
+- Every decision note and every trade-off note goes under the decisions and trade-offs section, every risk note under the risks section, in your words but keeping their meaning. A remark that states assumptions (it often starts with "Assumed:" or "Hypothèse :") gives the numbers for the non-functional requirements, still marked as assumptions. When there are no decision, trade-off or risk notes, write what the canvas and chat imply, marked as assumptions.
+- In the data flows, follow the connections in order from the client: cite each labeled connection once, with its protocol and flow (sync, async, stream, replication), so a reader can trace every request.
 - Prefer concise prose, bullet lists and tables. A Mermaid diagram is allowed in a fenced \`mermaid\` block.
 - Reply with the Markdown document only: no preamble, no closing remarks, and do not wrap the whole document in a code fence.`
 }

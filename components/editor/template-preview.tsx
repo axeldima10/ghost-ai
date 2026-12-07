@@ -4,10 +4,12 @@ import {
 } from "@/components/editor/node-shape"
 import { isNetworkZone, isNoteNode, isTextNode, isZoneNode } from "@/lib/canvas-nodes"
 import { readHierarchy, sizeOf } from "@/lib/canvas-zones"
+import { edgeArrowheadsOf, edgeStrokeOf } from "@/lib/edge-style"
 import { nodeColorOf, nodePalette } from "@/lib/node-colors"
 import { noteColors } from "@/lib/note-tones"
+import { componentKindOf } from "@/lib/system-components"
 import { cn } from "@/lib/utils"
-import type { CanvasSnapshot, ComponentNode } from "@/types/canvas"
+import type { CanvasSnapshot, ComponentNode, EdgeStroke } from "@/types/canvas"
 
 /** Fixed preview viewport, in SVG units. */
 const PREVIEW_WIDTH = 320
@@ -35,8 +37,48 @@ function boxesOf(diagram: CanvasSnapshot): Map<string, Box> {
   )
 }
 
-function centerOf(box: Box) {
+interface Point {
+  x: number
+  y: number
+}
+
+function centerOf(box: Box): Point {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+}
+
+/** Length of an arrowhead, in screen pixels whatever the preview's scale. */
+const PREVIEW_HEAD_SIZE = 5
+
+/**
+ * Where the line from the box's center toward `toward` leaves the box, so a
+ * connection starts and ends at the outline (close enough for every shape at
+ * preview size) and its arrowhead is not hidden under the node.
+ */
+function borderPoint(box: Box, toward: Point): Point {
+  const center = centerOf(box)
+  const dx = toward.x - center.x
+  const dy = toward.y - center.y
+  if (dx === 0 && dy === 0) return center
+  const t = Math.min(
+    dx === 0 ? Infinity : box.width / 2 / Math.abs(dx),
+    dy === 0 ? Infinity : box.height / 2 / Math.abs(dy),
+  )
+  return { x: center.x + dx * t, y: center.y + dy * t }
+}
+
+/** A small triangle at `tip`, pointing away from `from`. */
+function arrowHead(from: Point, tip: Point, size: number): string {
+  const length = Math.hypot(tip.x - from.x, tip.y - from.y) || 1
+  const ux = (tip.x - from.x) / length
+  const uy = (tip.y - from.y) / length
+  const baseX = tip.x - ux * size
+  const baseY = tip.y - uy * size
+  const half = size * 0.55
+  return [
+    `${tip.x},${tip.y}`,
+    `${baseX - uy * half},${baseY + ux * half}`,
+    `${baseX + uy * half},${baseY - ux * half}`,
+  ].join(" ")
 }
 
 /** Bounding box of all nodes; a unit box when there are none. */
@@ -54,9 +96,19 @@ function boundsOf(boxes: Box[]): Box {
   }
 }
 
+/**
+ * Preview dash patterns per stroke, in screen pixels (strokes do not scale
+ * with the preview), so async and dotted connections read at card size.
+ */
+const PREVIEW_DASHES: Record<EdgeStroke, string | undefined> = {
+  solid: undefined,
+  dashed: "4 3",
+  dotted: "1 2.5",
+}
+
 function PreviewNode({ node, box }: { node: ComponentNode; box: Box }) {
   const { x, y, width, height } = box
-  const { shape } = node.data
+  const { shape, kind } = node.data
   // Palette colors are CSS variables: they go in `style`, which follows the
   // theme, not in presentation attributes.
   const palette = nodePalette(nodeColorOf(node.data.color))
@@ -64,6 +116,8 @@ function PreviewNode({ node, box }: { node: ComponentNode; box: Box }) {
     style: { fill: palette.fill, stroke: palette.stroke },
     strokeWidth: 1,
     vectorEffect: "non-scaling-stroke" as const,
+    // Services run by someone else have a dashed outline, as on the canvas.
+    strokeDasharray: kind && componentKindOf(kind).dashed ? PREVIEW_DASHES.dashed : undefined,
   }
 
   switch (shape) {
@@ -117,10 +171,12 @@ function PreviewNode({ node, box }: { node: ComponentNode; box: Box }) {
 
 /**
  * A static picture of a diagram (a starter template or a saved canvas):
- * zones as faint rounded frames (dashed for network boundaries), nodes drawn
- * with their shape and color, notes as small tone-colored cards, free text
- * as a faint bar, edges as straight lines between node centers, scaled to
- * fit a fixed viewport. No React Flow instance involved.
+ * zones as faint rounded frames (dashed for network boundaries), components
+ * drawn with their kind's shape and color (dashed outline for external
+ * services), notes as small tone-colored cards, free text as a faint bar,
+ * connections as straight lines between outlines with their flow's stroke
+ * (dashed for async, dotted for replication) and arrowheads, scaled to fit a
+ * fixed viewport. No React Flow instance involved.
  */
 export function TemplatePreview({
   diagram,
@@ -180,19 +236,30 @@ export function TemplatePreview({
           const source = boxes.get(edge.source)
           const target = boxes.get(edge.target)
           if (!source || !target) return null
-          const from = centerOf(source)
-          const to = centerOf(target)
+          const from = borderPoint(source, centerOf(target))
+          const to = borderPoint(target, centerOf(source))
+          const heads = edgeArrowheadsOf(edge.data)
+          const headSize = PREVIEW_HEAD_SIZE / scale
           return (
-            <line
-              key={edge.id}
-              x1={from.x}
-              y1={from.y}
-              x2={to.x}
-              y2={to.y}
-              className="stroke-copy-muted"
-              strokeWidth={1}
-              vectorEffect="non-scaling-stroke"
-            />
+            <g key={edge.id}>
+              <line
+                x1={from.x}
+                y1={from.y}
+                x2={to.x}
+                y2={to.y}
+                className="stroke-copy-muted"
+                strokeWidth={1}
+                strokeLinecap="round"
+                strokeDasharray={PREVIEW_DASHES[edgeStrokeOf(edge.data)]}
+                vectorEffect="non-scaling-stroke"
+              />
+              {heads.end !== "none" && (
+                <polygon points={arrowHead(from, to, headSize)} className="fill-copy-muted" />
+              )}
+              {heads.start !== "none" && (
+                <polygon points={arrowHead(to, from, headSize)} className="fill-copy-muted" />
+              )}
+            </g>
           )
         })}
         {diagram.nodes.map((node) => {

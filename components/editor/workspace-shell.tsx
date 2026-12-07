@@ -7,13 +7,14 @@ import { AiSidebar } from "@/components/editor/ai-sidebar"
 import { CanvasRoom } from "@/components/editor/canvas-room"
 import type { CollaborativeCanvasHandle } from "@/components/editor/collaborative-canvas"
 import { ShareDialog } from "@/components/editor/share-dialog"
-import { CANVAS_TEMPLATES } from "@/components/editor/starter-templates"
 import { StarterTemplatesModal } from "@/components/editor/starter-templates-modal"
 import { WorkspaceActionsIsland } from "@/components/editor/workspace-actions-island"
 import { WorkspaceTitleIsland } from "@/components/editor/workspace-title-island"
 import type { SaveStatus } from "@/hooks/use-canvas-autosave"
+import { useLocalizeTemplate } from "@/hooks/use-localize-template"
 import { usePendingStart } from "@/hooks/use-pending-start"
 import { useShareDialog } from "@/hooks/use-share-dialog"
+import { templateOf } from "@/lib/starter-templates"
 import { cn } from "@/lib/utils"
 import type { ProjectSummary } from "@/types/project"
 
@@ -52,13 +53,16 @@ export function WorkspaceShell({ project, isOwner }: WorkspaceShellProps) {
   const { pending, clear: clearPending } = usePendingStart(project.id)
   const pendingPrompt = pending?.kind === "prompt" ? pending.prompt : null
   const isCanvasReady = saveStatus !== null
+  const localizeTemplate = useLocalizeTemplate()
 
   useEffect(() => {
     if (pending?.kind !== "template" || !isCanvasReady) return
-    const template = CANVAS_TEMPLATES.find(({ id }) => id === pending.templateId)
-    if (template) canvasRef.current?.loadTemplate(template)
+    const template = templateOf(pending.templateId)
+    if (template) {
+      canvasRef.current?.importTemplate(template, localizeTemplate(template), "replace")
+    }
     clearPending()
-  }, [pending, isCanvasReady, clearPending])
+  }, [pending, isCanvasReady, clearPending, localizeTemplate])
 
   const takePendingPrompt = useCallback(() => {
     clearPending()
@@ -116,11 +120,11 @@ export function WorkspaceShell({ project, isOwner }: WorkspaceShellProps) {
       <StarterTemplatesModal
         open={isTemplatesOpen}
         onOpenChange={setIsTemplatesOpen}
-        onImport={(template) => {
+        onImport={(template, mode) => {
           // Empty until the room has loaded the canvas.
           const canvas = canvasRef.current
-          if (!canvas) return false
-          canvas.loadTemplate(template)
+          if (!canvas || !isCanvasReady) return false
+          canvas.importTemplate(template, localizeTemplate(template), mode)
           return true
         }}
       />

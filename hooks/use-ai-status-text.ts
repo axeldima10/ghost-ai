@@ -4,7 +4,7 @@ import { useCallback } from "react"
 
 import { useFormatter, useTranslations } from "next-intl"
 
-import type { AiStatusMessage, AiStatusValues } from "@/types/tasks"
+import type { AiStatusMessage } from "@/types/tasks"
 
 // Status messages (the room's `ai-status-feed`, spec run metadata) carry a
 // message code and values rather than a sentence, so each person reads them
@@ -17,11 +17,30 @@ const TALLY_PARTS = [
   ["nodesUpdated", "componentsUpdated"],
   ["nodesDeleted", "componentsRemoved"],
   ["edgesAdded", "connectionsAdded"],
+  ["edgesUpdated", "connectionsUpdated"],
   ["edgesDeleted", "connectionsRemoved"],
+  ["zonesAdded", "zonesAdded"],
+  ["notesAdded", "notesAdded"],
 ] as const
 
+/**
+ * What a design run's final review could not fix (spec 41), in the order
+ * they are listed, with their message keys.
+ */
+const ISSUE_PARTS = [
+  ["unlabeledEdges", "unlabeledEdges"],
+  ["overlaps", "overlaps"],
+  ["zoneConflicts", "zoneConflicts"],
+] as const
+
+/**
+ * Status values, or a run's output: only the count fields named here are
+ * read, so other fields (an output's summary and issues) are ignored.
+ */
+type CountFields = Readonly<Record<string, unknown>>
+
 /** A count from the values, or 0 when it is missing or not a count. */
-function countOf(values: AiStatusValues | undefined, key: string): number {
+function countOf(values: CountFields | undefined, key: string): number {
   const value = values?.[key]
   return typeof value === "number" && Number.isInteger(value) && value > 0
     ? value
@@ -33,7 +52,7 @@ function countOf(values: AiStatusValues | undefined, key: string): number {
  * added"), or "" when nothing changed. Takes the tally fields of a status's
  * values or of a run's output.
  */
-export function useDescribeTally(): (tally: AiStatusValues | undefined) => string {
+export function useDescribeTally(): (tally: CountFields | undefined) => string {
   const t = useTranslations("ai.tally")
   const format = useFormatter()
 
@@ -49,10 +68,36 @@ export function useDescribeTally(): (tally: AiStatusValues | undefined) => strin
   )
 }
 
+/**
+ * Lists what a design run's review left to check ("To check: 1 connection
+ * without an action."), or "" when it left nothing. Takes the issue fields
+ * of a status's values or of a run's output issues.
+ */
+export function useDescribeDesignIssues(): (
+  issues: CountFields | undefined,
+) => string {
+  const t = useTranslations("ai.issues")
+  const format = useFormatter()
+
+  return useCallback(
+    (issues) => {
+      const parts = ISSUE_PARTS.flatMap(([field, key]) => {
+        const count = countOf(issues, field)
+        return count > 0 ? [t(key, { count })] : []
+      })
+      return parts.length > 0
+        ? t("toCheck", { issues: format.list(parts, { type: "conjunction" }) })
+        : ""
+    },
+    [t, format],
+  )
+}
+
 /** Renders a status message in the current language. */
 export function useAiStatusText(): (message: AiStatusMessage) => string {
   const t = useTranslations("ai.status")
   const describeTally = useDescribeTally()
+  const describeIssues = useDescribeDesignIssues()
 
   return useCallback(
     (message) => {
@@ -71,9 +116,11 @@ export function useAiStatusText(): (message: AiStatusMessage) => string {
         const changes = describeTally(values)
         const summary =
           typeof values?.summary === "string" ? values.summary : ""
-        if (!changes) return summary || t("designDoneNoChanges")
-        const done = t("codes.designDone", { changes })
-        return summary ? `${done} ${summary}` : done
+        const issues = describeIssues(values)
+        const done = changes
+          ? [t("codes.designDone", { changes }), summary]
+          : [summary || t("designDoneNoChanges")]
+        return [...done, issues].filter(Boolean).join(" ")
       }
       if (code === "designStarted") {
         const prompt = typeof values?.prompt === "string" ? values.prompt : ""
@@ -87,6 +134,6 @@ export function useAiStatusText(): (message: AiStatusMessage) => string {
       }
       return t(`codes.${code}`)
     },
-    [t, describeTally],
+    [t, describeTally, describeIssues],
   )
 }

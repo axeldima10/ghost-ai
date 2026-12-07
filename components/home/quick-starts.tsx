@@ -6,7 +6,7 @@ import { Plus } from "lucide-react"
 import { useTranslations } from "next-intl"
 
 import { useProjectActionsContext } from "@/components/editor/project-actions-context"
-import { CANVAS_TEMPLATES } from "@/components/editor/starter-templates"
+import { CANVAS_TEMPLATES } from "@/lib/starter-templates"
 import { TemplatePreview } from "@/components/editor/template-preview"
 
 const cardClass =
