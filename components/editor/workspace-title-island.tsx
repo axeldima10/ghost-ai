@@ -6,9 +6,12 @@ import { useStatus } from "@liveblocks/react"
 import {
   ArrowLeft,
   Ban,
+  Command,
+  Download,
   Grid3x3,
   Grip,
   LayoutTemplate,
+  Magnet,
   Menu,
   Monitor,
   Moon,
@@ -20,8 +23,10 @@ import {
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 
+import { ShortcutKeys } from "@/components/shell/shortcut-keys"
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
@@ -45,6 +50,7 @@ import {
   type CanvasStyle,
 } from "@/lib/canvas-preferences"
 import { EDITOR_HOME_PATH } from "@/lib/editor-routes"
+import { shortcutKeys } from "@/lib/shortcuts"
 import {
   isThemePreference,
   setThemePreference,
@@ -79,12 +85,17 @@ interface WorkspaceTitleIslandProps {
   saveStatus: SaveStatus | null
   onSaveNow: () => void
   onOpenTemplates: () => void
+  /** Opens the command palette (spec 43). */
+  onOpenPalette: () => void
+  /** Opens the image export (spec 43). */
+  onExport: () => void
   className?: string
 }
 
 /**
- * Top-left island: the menu (back to projects, rename, templates, canvas
- * style and grid (this user's view only, never synced), theme),
+ * Top-left island: the menu (back to projects, rename, templates, command
+ * palette, export image, canvas style, grid and snap to grid (this user's
+ * view only, never synced), theme),
  * the project name (click to rename inline, owner only) and the save status
  * as a dot and a word. Renders inside the Liveblocks room (connection state).
  */
@@ -94,6 +105,8 @@ export function WorkspaceTitleIsland({
   saveStatus,
   onSaveNow,
   onOpenTemplates,
+  onOpenPalette,
+  onExport,
   className,
 }: WorkspaceTitleIslandProps) {
   const t = useTranslations("editor.workspace")
@@ -159,7 +172,7 @@ export function WorkspaceTitleIsland({
 
   return (
     <div className={cn("relative", className)}>
-      <div className="glass flex h-12 min-w-0 items-center gap-1 rounded-2xl p-1.5">
+      <div className="glass island-enter flex h-12 min-w-0 items-center gap-1 rounded-2xl p-1.5">
         <DropdownMenu>
           <DropdownMenuTrigger
             aria-label={t("menu.open")}
@@ -200,6 +213,15 @@ export function WorkspaceTitleIsland({
             <DropdownMenuItem onClick={onOpenTemplates} className={menuItemClass}>
               <LayoutTemplate />
               {t("menu.templates")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={onOpenPalette} className={menuItemClass}>
+              <Command />
+              {t("menu.commandPalette")}
+              <ShortcutKeys keys={shortcutKeys("commandPalette")} className="ml-auto pl-4" />
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={onExport} className={menuItemClass}>
+              <Download />
+              {t("menu.exportImage")}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
@@ -252,6 +274,14 @@ export function WorkspaceTitleIsland({
                   )
                 })}
               </DropdownMenuRadioGroup>
+              <DropdownMenuCheckboxItem
+                checked={canvasPreferences.snap}
+                onCheckedChange={(checked) => setCanvasPreference("snap", checked)}
+                className={cn(menuItemClass, "pr-8")}
+              >
+                <Magnet />
+                {t("menu.snapToGrid")}
+              </DropdownMenuCheckboxItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>

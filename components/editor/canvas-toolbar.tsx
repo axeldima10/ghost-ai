@@ -113,7 +113,8 @@ export function CanvasToolbar({ tools, history }: CanvasToolbarProps) {
       <div
         role="toolbar"
         aria-label={t("label")}
-        className="glass absolute z-30 flex items-center gap-0.5 overflow-x-auto rounded-2xl p-1 [scrollbar-width:none] max-md:inset-x-3 max-md:bottom-16 md:top-3 md:left-1/2 md:-translate-x-1/2"
+        data-coach="toolbar"
+        className="glass island-enter absolute z-30 flex items-center gap-0.5 overflow-x-auto rounded-2xl p-1 [scrollbar-width:none] max-md:inset-x-3 max-md:bottom-16 md:top-3 md:left-1/2 md:-translate-x-1/2"
       >
         {TOOL_GROUPS.map((group, index) => (
           <Fragment key={group[0]}>
@@ -233,6 +234,7 @@ function ToolButton({ tool, isActive, onSelect, onDragStart }: ToolButtonProps) 
             aria-pressed={available ? isActive : undefined}
             aria-disabled={available ? undefined : true}
             onClick={available ? onSelect : undefined}
+            data-coach={tool.id === "library" ? "library" : undefined}
             draggable={onDragStart !== undefined}
             onDragStart={onDragStart}
             className={cn(buttonClass, onDragStart && "active:cursor-grabbing")}

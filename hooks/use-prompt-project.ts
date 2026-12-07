@@ -5,6 +5,7 @@ import { useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 
+import type { AiRunChoice } from "@/lib/ai-providers"
 import { requestFailure } from "@/lib/api-client"
 import { workspacePath } from "@/lib/editor-routes"
 import { savePendingStart } from "@/lib/pending-start"
@@ -24,9 +25,10 @@ export interface PromptProject {
   clearError: () => void
   /**
    * Creates a project named after the prompt's first words, then opens its
-   * workspace, where the prompt is sent to the AI (`PendingStart`).
+   * workspace, where the prompt is sent to the AI (`PendingStart`) with
+   * `choice`, the model and effort picked on the home (spec 45a).
    */
-  create: (prompt: string) => Promise<void>
+  create: (prompt: string, choice?: AiRunChoice | null) => Promise<void>
 }
 
 /**
@@ -43,9 +45,16 @@ export function usePromptProject(): PromptProject {
   /** Room ID of a create whose outcome is unknown, with the name it used. */
   const unconfirmed = useRef<{ name: string; roomId: string } | null>(null)
 
+  /** The model and effort the first run uses (spec 45a). */
+  const runChoice = useRef<AiRunChoice | null>(null)
+
   function open(projectId: string, prompt: string) {
     unconfirmed.current = null
-    savePendingStart(projectId, { kind: "prompt", prompt })
+    savePendingStart(projectId, {
+      kind: "prompt",
+      prompt,
+      ...(runChoice.current ? { choice: runChoice.current } : {}),
+    })
     router.push(workspacePath(projectId))
   }
 
@@ -77,9 +86,10 @@ export function usePromptProject(): PromptProject {
     }
   }
 
-  async function create(prompt: string) {
+  async function create(prompt: string, choice?: AiRunChoice | null) {
     const trimmed = prompt.trim()
     if (!trimmed || isCreating) return
+    runChoice.current = choice ?? null
 
     // Names without Latin letters or digits have no slug: use a default name.
     const fromPrompt = nameFromPrompt(trimmed)

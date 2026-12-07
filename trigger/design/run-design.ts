@@ -1,6 +1,5 @@
 import { generateText, isStepCount, type LanguageModel } from "ai"
 
-import { aiModel } from "@/lib/ai-model"
 import type { Locale } from "@/lib/i18n/config"
 import type { CanvasEdge, CanvasNode } from "@/types/canvas"
 
@@ -41,7 +40,11 @@ export interface DesignRunOptions {
   onStepEnd?: (tally: DesignTally, calls: StepToolCall[]) => Promise<void> | void
   /** Where the tools write; the room's Liveblocks storage by default. */
   write?: FlowWriter
-  model?: LanguageModel
+  /**
+   * The model to run: the starter's own connection in the task
+   * (`loadRunModel`), an environment key in the eval (spec 45).
+   */
+  model: LanguageModel
 }
 
 /** One tool call of a step and the tool's answer. */
@@ -75,7 +78,7 @@ export async function runDesign({
   signal,
   onStepEnd,
   write,
-  model = aiModel,
+  model,
 }: DesignRunOptions): Promise<DesignRunResult> {
   const tally = createTally()
   const changes = createRunChanges()

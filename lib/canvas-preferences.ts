@@ -1,6 +1,6 @@
 /**
- * How this user sees the canvas: the drawing style (Sketch / Clean) and the
- * background grid (dots / lines / none). View preferences only, stored per
+ * How this user sees the canvas: the drawing style (Sketch / Clean), the
+ * background grid (dots / lines / none) and snap to grid (spec 43). View preferences only, stored per
  * browser in localStorage: never in the diagram, never synced to
  * collaborators. A small external store read with `useSyncExternalStore`.
  */
@@ -14,17 +14,21 @@ export type CanvasGrid = (typeof CANVAS_GRIDS)[number]
 export interface CanvasPreferences {
   style: CanvasStyle
   grid: CanvasGrid
+  /** Dragged and drawn items snap to the 24px grid. */
+  snap: boolean
 }
 
 /** What the server renders and hydration starts from. */
 export const DEFAULT_CANVAS_PREFERENCES: CanvasPreferences = {
   style: "sketch",
   grid: "dots",
+  snap: false,
 }
 
 const STORAGE_KEYS = {
   style: "ghost-canvas-style",
   grid: "ghost-canvas-grid",
+  snap: "ghost-canvas-snap",
 } as const satisfies Record<keyof CanvasPreferences, string>
 
 export function isCanvasStyle(value: unknown): value is CanvasStyle {
@@ -39,9 +43,11 @@ function readStored(): CanvasPreferences {
   try {
     const style = window.localStorage.getItem(STORAGE_KEYS.style)
     const grid = window.localStorage.getItem(STORAGE_KEYS.grid)
+    const snap = window.localStorage.getItem(STORAGE_KEYS.snap)
     return {
       style: isCanvasStyle(style) ? style : DEFAULT_CANVAS_PREFERENCES.style,
       grid: isCanvasGrid(grid) ? grid : DEFAULT_CANVAS_PREFERENCES.grid,
+      snap: snap === null ? DEFAULT_CANVAS_PREFERENCES.snap : snap === "true",
     }
   } catch {
     return DEFAULT_CANVAS_PREFERENCES
@@ -73,7 +79,7 @@ export function setCanvasPreference<K extends keyof CanvasPreferences>(
   if (preferences[key] === value) return
   current = { ...preferences, [key]: value }
   try {
-    window.localStorage.setItem(STORAGE_KEYS[key], value)
+    window.localStorage.setItem(STORAGE_KEYS[key], String(value))
   } catch {
     // Storage unavailable: the choice still applies for this visit.
   }
@@ -82,9 +88,7 @@ export function setCanvasPreference<K extends keyof CanvasPreferences>(
 
 /** Another tab changed a preference. */
 function onStorage(event: StorageEvent) {
-  if (event.key !== STORAGE_KEYS.style && event.key !== STORAGE_KEYS.grid) {
-    return
-  }
+  if (!Object.values(STORAGE_KEYS).some((key) => key === event.key)) return
   current = readStored()
   emit()
 }

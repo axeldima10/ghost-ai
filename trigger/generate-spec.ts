@@ -1,10 +1,11 @@
 import { logger, metadata, schemaTask } from "@trigger.dev/sdk"
-import { APICallError, generateText, RetryError } from "ai"
+import { generateText } from "ai"
 
-import { aiModel } from "@/lib/ai-model"
 import { generateSpecPayloadSchema } from "@/lib/spec-input"
 import type { AiStatusCode, AiStatusKind } from "@/types/tasks"
 
+import { runFailureOf, runFailureStatus } from "./ai/run-failure"
+import { loadRunModel } from "./ai/run-model"
 import {
   describeCanvasForSpec,
   describeChatForSpec,
@@ -46,22 +47,19 @@ function setStatus(status: AiStatusKind, { code, text }: SpecStatus): void {
     .set("text", value.text)
 }
 
-/** A failure status safe to show the user (no internals). */
-function failureStatus(error: unknown): SpecStatus {
-  const cause = RetryError.isInstance(error) ? error.lastError : error
-  if (APICallError.isInstance(cause) && cause.statusCode === 429) {
-    return {
-      code: "rateLimited",
-      text: "Ghost AI hit the AI model's rate limit. Try again in a minute.",
+const NOT_CONFIGURED: SpecStatus = {
+  code: "specNotConfigured",
+  text: "Ghost AI is not configured correctly, so the spec could not be generated.",
+}
+
+/** A failure status safe to show the user (no internals, no provider text). */
+function failureStatus(failure: ReturnType<typeof runFailureOf>): SpecStatus {
+  return (
+    runFailureStatus(failure, NOT_CONFIGURED) ?? {
+      code: "specFailed",
+      text: "Ghost AI could not generate the spec.",
     }
-  }
-  if (cause instanceof Error && /api key/i.test(cause.message)) {
-    return {
-      code: "specNotConfigured",
-      text: "Ghost AI is not configured correctly, so the spec could not be generated.",
-    }
-  }
-  return { code: "specFailed", text: "Ghost AI could not generate the spec." }
+  )
 }
 
 /** Removes a code fence the model may have wrapped the whole document in. */
@@ -72,20 +70,33 @@ function unwrapMarkdown(text: string): string {
 }
 
 /**
- * Spec generation. Gemini reads the canvas (nodes and edges) and the room's
+ * Spec generation. The starter's own model (spec 45) reads the canvas (nodes and edges) and the room's
  * AI chat and writes a Markdown technical spec in the requester's language
  * (`locale`; headings from `SPEC_SECTIONS`), which is stored (Vercel Blob +
  * `ProjectSpec` record) and returned with its ID as the run's output.
  * Progress is reported in the run's metadata (`status`, `code`, `text`). A failed
  * attempt is retried (trigger.config.ts defaults): the spec is saved last, as
- * one new record, so a retry never leaves a duplicate.
+ * one new record, so a retry never leaves a duplicate. Failures retrying
+ * cannot fix (no connection, key refused, no credits, model gone) end the
+ * run at once.
  */
 export const generateSpec = schemaTask({
   id: GENERATE_SPEC_TASK_ID,
   schema: generateSpecPayloadSchema,
   maxDuration: 300,
   run: async (payload, { signal }): Promise<GenerateSpecOutput> => {
-    const { projectId, roomId, chatHistory, nodes, edges, locale } = payload
+    const {
+      projectId,
+      roomId,
+      chatHistory,
+      nodes,
+      edges,
+      locale,
+      connectionId,
+      userId,
+      modelId,
+      effort,
+    } = payload
     logger.info("Spec generation started", {
       projectId,
       roomId,
@@ -93,6 +104,7 @@ export const generateSpec = schemaTask({
       edges: edges.length,
       chatMessages: chatHistory.length,
       locale,
+      userId,
     })
     setStatus("started", {
       code: "specStarted",
@@ -102,6 +114,8 @@ export const generateSpec = schemaTask({
     // Which step failed, for the log and the user's message.
     let step: "generate" | "save" = "generate"
     try {
+      const { model, info } = await loadRunModel({ connectionId, userId, modelId, effort })
+      logger.info("Spec generation model", { ...info })
       const prompt = specPrompt(
         describeCanvasForSpec(nodes, edges),
         describeChatForSpec(chatHistory),
@@ -112,7 +126,7 @@ export const generateSpec = schemaTask({
       })
 
       const result = await generateText({
-        model: aiModel,
+        model,
         instructions: specInstructions(locale),
         prompt,
         abortSignal: signal,
@@ -140,11 +154,16 @@ export const generateSpec = schemaTask({
       })
       return { specId, markdown }
     } catch (error) {
+      const failure = runFailureOf(error)
+      // Provider errors are logged by reason and HTTP status only: their
+      // messages can quote part of the key.
       logger.error("Spec generation failed", {
         projectId,
         roomId,
         step,
-        error: error instanceof Error ? error.message : String(error),
+        reason: failure.reason,
+        httpStatus: failure.httpStatus,
+        ...(failure.reason === "other" ? { error: failure.error.message } : {}),
       })
       setStatus(
         "error",
@@ -153,9 +172,9 @@ export const generateSpec = schemaTask({
               code: "specSaveFailed",
               text: "Ghost AI wrote the spec but could not save it. Try again.",
             }
-          : failureStatus(error),
+          : failureStatus(failure),
       )
-      throw error
+      throw failure.error
     }
   },
 })

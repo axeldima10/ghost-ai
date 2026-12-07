@@ -1,5 +1,6 @@
 import { z } from "zod"
 
+import { aiEffortSchema, aiModelIdSchema } from "@/lib/ai-providers"
 import { MAX_SNAPSHOT_ITEMS, parseCanvasSnapshot } from "@/lib/canvas-snapshot"
 import { localeSchema } from "@/lib/i18n/locale-schema"
 import { type ParseResult, readJsonObject } from "@/lib/project-input"
@@ -48,14 +49,42 @@ function withCanvas<T extends { nodes: unknown[]; edges: unknown[] }>(
   return { ...value, nodes: canvas.nodes, edges: canvas.edges }
 }
 
-/** Body of `POST /api/ai/spec`. The project comes from `roomId`, never the client. */
-export const specRequestSchema = z.object(specContextShape).transform(withCanvas)
+/**
+ * Body of `POST /api/ai/spec`. The project comes from `roomId`, never the
+ * client. `modelId` and `effort` (spec 45a) are optional and checked
+ * against the caller's connection by the route.
+ */
+export const specRequestSchema = z
+  .object({
+    ...specContextShape,
+    modelId: aiModelIdSchema.optional(),
+    effort: aiEffortSchema.optional(),
+  })
+  .transform(withCanvas)
 
 export type SpecRequestInput = z.output<typeof specRequestSchema>
 
-/** Payload of the `generate-spec` task: the request plus the verified project. */
+/**
+ * Payload of the `generate-spec` task: the request plus the verified project
+ * and the starter's connection. Payloads are stored and shown in the
+ * Trigger.dev dashboard, so never a key.
+ */
 export const generateSpecPayloadSchema = z
-  .object({ projectId: idSchema, ...specContextShape })
+  .object({
+    projectId: idSchema,
+    /** The starter's `AiConnection` (spec 45); the task loads its key itself. */
+    connectionId: idSchema,
+    /** Clerk user ID of the starter; the connection must belong to them. */
+    userId: idSchema,
+    /**
+     * The model and effort for this run (spec 45a), checked by the route;
+     * the task checks the model again against the connection. Absent in
+     * runs started before 45a (the connection's default model then).
+     */
+    modelId: aiModelIdSchema.optional(),
+    effort: aiEffortSchema.nullable().optional(),
+    ...specContextShape,
+  })
   .transform(withCanvas)
 
 export type GenerateSpecPayload = z.output<typeof generateSpecPayloadSchema>
@@ -63,8 +92,14 @@ export type GenerateSpecPayload = z.output<typeof generateSpecPayloadSchema>
 /** Body of `POST /api/ai/spec/token`. */
 export const specTokenRequestSchema = z.object({ runId: idSchema })
 
-/** `` `path`: message `` for the first issue, as a 400 error message. */
+/**
+ * `` `path`: message `` for the first issue, as a 400 error message; a
+ * malformed `modelId` or `effort` is `invalid_model` (spec 45a).
+ */
 function firstIssue(error: z.ZodError): string {
+  if (error.issues.some((issue) => issue.path[0] === "modelId" || issue.path[0] === "effort")) {
+    return "invalid_model"
+  }
   const issue = error.issues[0]
   if (!issue) return "Invalid request body"
   const path = issue.path.join(".")
@@ -84,7 +119,10 @@ async function parseBody<T extends z.ZodType>(
     : { ok: false, error: firstIssue(result.error) }
 }
 
-/** Spec trigger: `{ roomId, chatHistory, nodes, edges }` required, `locale` optional. */
+/**
+ * Spec trigger: `{ roomId, chatHistory, nodes, edges }` required, `locale`,
+ * `modelId` and `effort` optional.
+ */
 export function parseSpecRequestInput(
   request: Request,
 ): Promise<ParseResult<SpecRequestInput>> {

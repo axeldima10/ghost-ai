@@ -41,9 +41,22 @@
  *   rejected on load and repaired on save, grouping / ungrouping / dropping
  *   into a zone / deleting a zone keep everything where it is drawn,
  *   duplicates follow their zone, and the spec prompt lists zones and notes.
+ * - delight pass (spec 43): copy / paste lifts items out of zones that are
+ *   not copied, keeps the edges between them, gives fresh IDs and moves each
+ *   paste further; foreign or broken clipboard text is ignored; alignment
+ *   guides snap edges and centers within the threshold only; the shortcuts
+ *   table matches the keys the canvas handles and every row of the sheet
+ *   has a label in both languages; the palette search is bilingual and fuzzy.
  */
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
+
+import { alignToNeighbors } from "@/lib/alignment-guides"
+import { copySelection, pastedItems, readClipboard } from "@/lib/canvas-clipboard"
+import { commandScore } from "@/lib/command-search"
+import { cssTimeToMs } from "@/lib/edge-draw-in"
+import { ALL_ITEMS, libraryItemTerms } from "@/lib/component-library"
+import { matchesShortcut, shortcutSheet, SHORTCUT_GROUPS } from "@/lib/shortcuts"
 
 import enMessages from "@/messages/en.json"
 import frMessages from "@/messages/fr.json"
@@ -1599,6 +1612,112 @@ check("design instructions follow the senior method in both languages", () => {
     assert.match(en, rule)
   }
   assert.match(designInstructions("fr"), /Hypothèse/)
+})
+
+check("copy / paste: zones lifted, edges kept, fresh IDs, each paste further", () => {
+  const zone = { id: "zone-1", type: CANVAS_ZONE_TYPE, position: { x: 100, y: 100 }, width: 400, height: 300, data: { label: "VPC", zoneKind: "vpc" as const, color: "neutral" as const } }
+  const inner = { id: "a", type: CANVAS_NODE_TYPE, parentId: "zone-1", position: { x: 20, y: 30 }, width: 120, height: 60, selected: true, data: { label: "API", color: "blue" as const, shape: "rectangle" as const } }
+  const outer = { id: "b", type: CANVAS_NODE_TYPE, position: { x: 700, y: 100 }, width: 120, height: 60, selected: true, data: { label: "DB", color: "orange" as const, shape: "cylinder" as const } }
+  const other = { id: "c", type: CANVAS_NODE_TYPE, position: { x: 900, y: 100 }, width: 120, height: 60, data: { label: "Cache", color: "red" as const, shape: "rectangle" as const } }
+  const edges = [
+    { id: "e1", type: CANVAS_EDGE_TYPE, source: "a", target: "b", sourceHandle: "right", targetHandle: "left", data: { label: "reads", protocol: "sql" } },
+    { id: "e2", type: CANVAS_EDGE_TYPE, source: "b", target: "c", data: { label: "" } },
+  ]
+  const text = copySelection([zone, inner, outer, other] as CanvasNode2[], edges as Parameters<typeof copySelection>[1])
+  assert.ok(text)
+  const snapshot = readClipboard(text)
+  assert.ok(snapshot)
+  assert.equal(snapshot.nodes.length, 2)
+  assert.equal(snapshot.edges.length, 1)
+  const lifted = snapshot.nodes.find((node) => node.id === "a")
+  assert.deepEqual(lifted?.position, { x: 120, y: 130 })
+  assert.equal(lifted?.parentId, undefined)
+  const first = pastedItems(snapshot, 1)
+  const second = pastedItems(snapshot, 2)
+  assert.ok(first.nodes.every((node) => !["a", "b"].includes(node.id) && node.selected))
+  const api = (nodes: CanvasNode2[]) => nodes.find((node) => "label" in node.data && node.data.label === "API")
+  assert.deepEqual(api(first.nodes)?.position, { x: 140, y: 150 })
+  assert.deepEqual(api(second.nodes)?.position, { x: 160, y: 170 })
+  const ids = new Set(first.nodes.map((node) => node.id))
+  assert.ok(ids.has(first.edges[0].source) && ids.has(first.edges[0].target))
+  assert.equal(first.edges[0].data?.protocol, "sql")
+  assert.equal(copySelection([other] as CanvasNode2[], []), null)
+  assert.equal(readClipboard("hello"), null)
+  assert.equal(readClipboard(JSON.stringify({ format: "ghost-ai/canvas@1", snapshot: { nodes: [{ id: 1 }], edges: [] } })), null)
+})
+
+check("motion tokens parse in ms and s", () => {
+  assert.equal(cssTimeToMs("250ms"), 250)
+  assert.equal(cssTimeToMs(" 0.25s"), 250)
+  assert.equal(cssTimeToMs("fast"), null)
+})
+
+check("alignment guides snap within the threshold only", () => {
+  const neighbor = { x: 0, y: 0, width: 100, height: 50 }
+  const near = alignToNeighbors({ x: 4, y: 200, width: 100, height: 50 }, [neighbor], 6)
+  assert.equal(near.x, 0)
+  assert.equal(near.y, 200)
+  assert.ok(near.guides.some((guide) => guide.orientation === "vertical" && guide.at === 0 && guide.from === 0 && guide.to === 250))
+  const center = alignToNeighbors({ x: 300, y: 2, width: 40, height: 46 }, [neighbor], 6)
+  assert.equal(center.y, 2)
+  const centered = alignToNeighbors({ x: 300, y: 4, width: 40, height: 40 }, [neighbor], 6)
+  assert.equal(centered.y, 5)
+  assert.ok(centered.guides.some((guide) => guide.orientation === "horizontal" && guide.at === 25))
+  const far = alignToNeighbors({ x: 20, y: 200, width: 100, height: 50 }, [neighbor], 6)
+  assert.deepEqual(far, { x: 20, y: 200, guides: [] })
+})
+
+check("the shortcuts table drives the keys and the sheet, in both languages", () => {
+  const key = (key: string, mods: { ctrl?: boolean; shift?: boolean; alt?: boolean } = {}) => ({
+    key,
+    ctrlKey: Boolean(mods.ctrl),
+    metaKey: false,
+    shiftKey: Boolean(mods.shift),
+    altKey: Boolean(mods.alt),
+  })
+  assert.ok(matchesShortcut(key("z", { ctrl: true }), "undo"))
+  assert.ok(!matchesShortcut(key("Z", { ctrl: true, shift: true }), "undo"))
+  assert.ok(matchesShortcut(key("Z", { ctrl: true, shift: true }), "redo"))
+  assert.ok(matchesShortcut(key("y", { ctrl: true }), "redo"))
+  assert.ok(matchesShortcut(key("G", { ctrl: true, shift: true }), "ungroup"))
+  assert.ok(!matchesShortcut(key("G", { ctrl: true, shift: true }), "group"))
+  assert.ok(matchesShortcut({ ...key("k"), metaKey: true }, "commandPalette"))
+  assert.ok(matchesShortcut(key("?", { shift: true }), "shortcuts"))
+  assert.ok(matchesShortcut(key("S", { shift: true }), "snapToGrid"))
+  assert.ok(!matchesShortcut(key("s"), "snapToGrid"))
+  assert.ok(matchesShortcut(key("i"), "toggleAi"))
+  assert.ok(!matchesShortcut(key("i", { alt: true }), "toggleAi"))
+  assert.ok(!matchesShortcut(key("c", { ctrl: true }), "copy"), "copy is handled by the copy event")
+  const sheet = shortcutSheet()
+  assert.deepEqual(Object.keys(sheet), [...SHORTCUT_GROUPS])
+  assert.ok(sheet.ai.length >= 3 && sheet.tools.length === 11)
+  for (const [locale, messages] of LOCALES) {
+    const help = (messages.canvas as MessageTree).help as MessageTree
+    for (const group of SHORTCUT_GROUPS) {
+      assert.ok((help.groups as MessageTree)[group], `${locale} group ${group}`)
+      for (const row of sheet[group]) {
+        if (row.label.type === "shortcut") {
+          assert.ok((help.actions as MessageTree)[row.label.id], `${locale} ${row.label.id}`)
+        }
+      }
+    }
+  }
+})
+
+check("the command palette search is bilingual, accent-insensitive and fuzzy", () => {
+  const shortcuts = ["Keyboard shortcuts", ...enMessages.commandPalette.keywords.shortcuts.split(" ")]
+  assert.equal(commandScore("redis", shortcuts), 0, "no fuzzy match across words")
+  const newProject = ["New project", ...enMessages.commandPalette.keywords.newProject.split(" ")]
+  assert.ok(commandScore("nouveau projet", newProject) > 0)
+  assert.ok(commandScore("new", newProject) > commandScore("prj", newProject))
+  assert.ok(commandScore("prj", newProject) > 0)
+  assert.equal(commandScore("zzz", newProject), 0)
+  const queue = ALL_ITEMS.find((item) => item.id === "kind:message-queue")
+  assert.ok(queue)
+  assert.ok(commandScore("file d’attente", ["Queue", ...libraryItemTerms(queue)]) > 0)
+  const redis = ALL_ITEMS.find((item) => item.id === "tech:redis")
+  assert.ok(redis)
+  assert.ok(commandScore("rds", ["Redis", ...libraryItemTerms(redis)]) > 0)
 })
 
 void (async () => {

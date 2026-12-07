@@ -1,14 +1,16 @@
-import { logger, task } from "@trigger.dev/sdk"
-import { APICallError, RetryError } from "ai"
+import { logger, metadata, task } from "@trigger.dev/sdk"
 
 import { centerOfBox, type Point } from "@/lib/canvas-layout"
+import type { AiEffort } from "@/lib/ai-providers"
 import type { Locale } from "@/lib/i18n/config"
 import { isComponentNode } from "@/lib/canvas-nodes"
 import { readHierarchy } from "@/lib/canvas-zones"
 import { hasDesignIssues, type DesignIssues } from "@/lib/design-review"
 import type { CanvasNode } from "@/types/canvas"
-import { MAX_STATUS_TEXT_LENGTH } from "@/types/tasks"
+import { MAX_STATUS_TEXT_LENGTH, type AiStatusCode } from "@/types/tasks"
 
+import { runFailureOf, runFailureStatus } from "./ai/run-failure"
+import { loadRunModel } from "./ai/run-model"
 import { AgentPresence } from "./design/agent-presence"
 import { readCanvas, type DesignTally } from "./design/canvas-tools"
 import { runDesign } from "./design/run-design"
@@ -26,6 +28,29 @@ export interface DesignAgentPayload {
    * absent (runs started before languages existed).
    */
   locale?: Locale
+  /**
+   * The starter's `AiConnection` (spec 45): the task loads it, checks it
+   * belongs to `userId` and decrypts the key in memory. Payloads are stored
+   * and shown in the Trigger.dev dashboard, so never the key itself.
+   */
+  connectionId: string
+  /** Clerk user ID of the user who started the run. */
+  userId: string
+  /**
+   * The model and effort chosen for this run (spec 45a), checked by the
+   * route and again by the task. Absent in runs started before 45a.
+   */
+  modelId?: string
+  effort?: AiEffort | null
+}
+
+/**
+ * Run metadata the starting client reads when the run fails (spec 45): the
+ * failure's status code, so the chat says why in the user's language.
+ * A `type` alias: Trigger.dev metadata must be JSON-compatible.
+ */
+export type DesignRunMetadata = {
+  failureCode?: AiStatusCode
 }
 
 /** What a finished run returns (visible to whoever follows the run). */
@@ -103,23 +128,17 @@ function startingCursor(allNodes: readonly CanvasNode[]): Point {
   }
 }
 
-/** A failure status safe to show every participant (no internals). */
-function failureStatus(error: unknown): StatusUpdate {
-  const cause = RetryError.isInstance(error) ? error.lastError : error
-  if (APICallError.isInstance(cause) && cause.statusCode === 429) {
-    return {
-      code: "rateLimited",
-      text: "Ghost AI hit the AI model's rate limit. Try again in a minute.",
-    }
-  }
-  if (
-    cause instanceof Error &&
-    /api key|LIVEBLOCKS_SECRET_KEY/i.test(cause.message)
-  ) {
-    return {
-      code: "designNotConfigured",
-      text: "Ghost AI is not configured correctly, so the design could not run.",
-    }
+const NOT_CONFIGURED: StatusUpdate = {
+  code: "designNotConfigured",
+  text: "Ghost AI is not configured correctly, so the design could not run.",
+}
+
+/** A failure status safe to show every participant (no internals, no provider text). */
+function failureStatus(error: unknown, failure: ReturnType<typeof runFailureOf>): StatusUpdate {
+  const status = runFailureStatus(failure, NOT_CONFIGURED)
+  if (status) return status
+  if (error instanceof Error && /LIVEBLOCKS_SECRET_KEY/.test(error.message)) {
+    return NOT_CONFIGURED
   }
   return {
     code: "designFailed",
@@ -128,7 +147,7 @@ function failureStatus(error: unknown): StatusUpdate {
 }
 
 /**
- * Design generation. Gemini reads the prompt and the current canvas and edits
+ * Design generation. The starter's own model (spec 45) reads the prompt and the current canvas and edits
  * the canvas through tools (components, edges, zones and notes; see
  * `design/canvas-tools.ts`) that write to the room with Liveblocks' `mutateFlow`, so
  * every participant sees each change as it happens. While it runs, the agent
@@ -146,12 +165,12 @@ export const designAgent = task({
     payload: DesignAgentPayload,
     { ctx, signal },
   ): Promise<DesignAgentOutput> => {
-    const { prompt, roomId, locale = "en" } = payload
+    const { prompt, roomId, locale = "en", connectionId, userId, modelId, effort } = payload
     const presence = new AgentPresence(roomId)
     const status = new StatusFeed(roomId, ctx.run.id)
     /** The counts so far, for the failure log. */
     let progress: DesignTally | undefined
-    logger.info("Design agent started", { roomId, prompt, locale })
+    logger.info("Design agent started", { roomId, prompt, locale, userId })
     await status.prepare()
     const quoted = quote(prompt)
     await status.publish("started", {
@@ -161,6 +180,8 @@ export const designAgent = task({
     })
 
     try {
+      const { model, info } = await loadRunModel({ connectionId, userId, modelId, effort })
+      logger.info("Design agent model", { ...info })
       const canvas = await readCanvas(roomId)
       await presence.start(startingCursor(canvas.nodes))
       await status.publish(
@@ -182,6 +203,7 @@ export const designAgent = task({
         canvas,
         presence,
         signal,
+        model,
         onStepEnd: async (tally) => {
           progress = tally
           const changes = describeTally(tally)
@@ -224,13 +246,21 @@ export const designAgent = task({
       })
       return { ...tally, summary, issues: review.issues }
     } catch (error) {
+      const failure = runFailureOf(error)
+      // Provider errors are logged by reason and HTTP status only: their
+      // messages can quote part of the key.
       logger.error("Design agent failed", {
         roomId,
-        error: error instanceof Error ? error.message : String(error),
+        reason: failure.reason,
+        httpStatus: failure.httpStatus,
+        ...(failure.reason === "other" ? { error: failure.error.message } : {}),
         ...progress,
       })
-      await status.publish("error", failureStatus(error))
-      throw error
+      const update = failureStatus(error, failure)
+      const runMetadata: DesignRunMetadata = { failureCode: update.code }
+      metadata.set("failureCode", runMetadata.failureCode ?? null)
+      await status.publish("error", update)
+      throw failure.error
     } finally {
       await presence.stop()
     }

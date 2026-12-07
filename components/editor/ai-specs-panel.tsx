@@ -1,12 +1,15 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 
 import { FileText, Loader2, Sparkles } from "lucide-react"
 import { useTranslations } from "next-intl"
 
+import { ConnectAiCard } from "@/components/editor/connect-ai-card"
 import { SpecDownloadButton } from "@/components/editor/spec-download-button"
 import { SpecPreviewDialog } from "@/components/editor/spec-preview-dialog"
+import { useAiConnection } from "@/components/shell/ai-connection-provider"
+import { AiModelMenu } from "@/components/shell/ai-model-menu"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { useLocalDateFormat } from "@/hooks/use-local-date-format"
@@ -19,6 +22,8 @@ interface AiSpecsPanelProps {
   projectId: string
   /** Owned by the sidebar, so a run is followed across tab switches. */
   specRun: SpecRun
+  /** A spec to open in the preview as soon as it is listed (spec 43). */
+  previewSpecId?: string | null
 }
 
 /**
@@ -27,7 +32,11 @@ interface AiSpecsPanelProps {
  * modal. The list reloads every time the tab is opened and when a spec run
  * ends.
  */
-export function AiSpecsPanel({ projectId, specRun }: AiSpecsPanelProps) {
+export function AiSpecsPanel({
+  projectId,
+  specRun,
+  previewSpecId = null,
+}: AiSpecsPanelProps) {
   const t = useTranslations("specs")
   const dateFormat = useLocalDateFormat()
   const { specs, isLoading, hasError, reload } = useProjectSpecs(
@@ -35,23 +44,48 @@ export function AiSpecsPanel({ projectId, specRun }: AiSpecsPanelProps) {
     specRun.endedRunId,
   )
   const [selected, setSelected] = useState<ProjectSpecSummary | null>(null)
+  // Without an AI connection, "Connect your AI" replaces Generate (spec 45).
+  const { isDisconnected } = useAiConnection()
   const [isPreviewOpen, setIsPreviewOpen] = useState(false)
+  const generateRef = useRef<HTMLButtonElement>(null)
 
   function openPreview(spec: ProjectSpecSummary) {
     setSelected(spec)
     setIsPreviewOpen(true)
   }
 
+  // "Spec ready — Open": open that spec once the list holds it (once).
+  const [openedPreviewId, setOpenedPreviewId] = useState<string | null>(null)
+  if (previewSpecId && previewSpecId !== openedPreviewId) {
+    const spec = specs.find((item) => item.id === previewSpecId)
+    if (spec) {
+      setOpenedPreviewId(previewSpecId)
+      setSelected(spec)
+      setIsPreviewOpen(true)
+    }
+  }
+
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
-      <Button
-        className="w-full bg-brand text-on-brand hover:bg-brand/90"
-        disabled={specRun.isRunning}
-        onClick={() => void specRun.start()}
-      >
-        {specRun.isRunning ? <Loader2 className="animate-spin" /> : <Sparkles />}
-        {specRun.isRunning ? t("generating") : t("generate")}
-      </Button>
+      {isDisconnected && !specRun.isRunning ? (
+        <div className="-m-3">
+          <ConnectAiCard />
+        </div>
+      ) : (
+        <div className="flex flex-col gap-1">
+          <Button
+            ref={generateRef}
+            className="w-full bg-brand text-on-brand hover:bg-brand/90"
+            disabled={specRun.isRunning}
+            onClick={() => void specRun.start()}
+          >
+            {specRun.isRunning ? <Loader2 className="animate-spin" /> : <Sparkles />}
+            {specRun.isRunning ? t("generating") : t("generate")}
+          </Button>
+          {/* Model and effort of the next spec (spec 45a). */}
+          <AiModelMenu returnFocusRef={generateRef} side="bottom" className="-ml-1" />
+        </div>
+      )}
       {specRun.isRunning && specRun.statusText && (
         <p role="status" className="px-1 text-xs text-ai-text">
           {specRun.statusText}

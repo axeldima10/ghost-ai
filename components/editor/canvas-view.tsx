@@ -22,6 +22,7 @@ import {
   ReactFlowProvider,
   useKeyPress,
   useReactFlow,
+  ViewportPortal,
   type Connection,
   type DefaultEdgeOptions,
   type EdgeTypes,
@@ -42,6 +43,10 @@ import {
   EDGE_STROKE_WIDTH,
 } from "@/components/editor/canvas-edge"
 import { EdgeMarkerDefs } from "@/components/editor/edge-markers"
+import { useAiActivity } from "@/components/editor/ai-activity"
+import { AlignmentGuides } from "@/components/editor/alignment-guides"
+import { EmptyCanvasHint } from "@/components/editor/empty-canvas-hint"
+import { useWorkspaceCommands } from "@/components/editor/workspace-commands"
 import { CanvasControls } from "@/components/editor/canvas-controls"
 import { CanvasDraftOverlay } from "@/components/editor/canvas-draft-overlay"
 import { CanvasNodeView } from "@/components/editor/canvas-node"
@@ -56,7 +61,10 @@ import {
 import { CanvasToolbar } from "@/components/editor/canvas-toolbar"
 import { ComponentLibraryPanel } from "@/components/editor/component-library-panel"
 import { PropertiesPanel } from "@/components/editor/properties-panel"
-import { ShortcutsHelp } from "@/components/editor/shortcuts-dialog"
+import { ShortcutsHelpButton } from "@/components/editor/shortcuts-dialog"
+import { useAlignmentGuides } from "@/hooks/use-alignment-guides"
+import { NewEdgesContext, useCanvasArrivals } from "@/hooks/use-canvas-arrivals"
+import { useCanvasClipboard } from "@/hooks/use-canvas-clipboard"
 import { useCanvasPointerTools } from "@/hooks/use-canvas-pointer-tools"
 import { useCanvasPreferences } from "@/hooks/use-canvas-preferences"
 import { useCanvasSelection } from "@/hooks/use-canvas-selection"
@@ -79,6 +87,7 @@ import {
 } from "@/lib/component-library"
 import { findFreePosition } from "@/lib/canvas-layout"
 import {
+  createNoteNode,
   createZoneNode,
   isComponentNode,
   isNoteNode,
@@ -98,7 +107,8 @@ import {
 import { noteColors } from "@/lib/note-tones"
 import { getConnectorStyle } from "@/lib/connector-defaults"
 import { edgeRoutingOf } from "@/lib/edge-style"
-import type { CanvasGrid } from "@/lib/canvas-preferences"
+import { setCanvasPreference, type CanvasGrid } from "@/lib/canvas-preferences"
+import { renderCanvasImage, type CanvasExportOptions } from "@/lib/canvas-export"
 import { isTextTool, shapeOfTool, type ActiveCanvasTool } from "@/lib/canvas-tools"
 import { isNodeLocked } from "@/lib/node-appearance"
 import { nodeColorOf, nodePalette } from "@/lib/node-colors"
@@ -157,6 +167,10 @@ const CONNECTION_LINE_STYLE = {
 }
 const DELETE_KEYS = ["Backspace", "Delete"]
 
+/** The background grid gap; snap to grid uses the same step. */
+const GRID_GAP = 24
+const SNAP_GRID: [number, number] = [GRID_GAP, GRID_GAP]
+
 // Open at no more than natural size, and allow zooming far out, so the canvas
 // reads as an open, infinite surface rather than a few oversized cards.
 const MIN_ZOOM = 0.1
@@ -182,7 +196,7 @@ function CanvasGridBackground({ grid }: { grid: CanvasGrid }) {
     return (
       <Background
         variant={BackgroundVariant.Lines}
-        gap={24}
+        gap={GRID_GAP}
         lineWidth={1}
         color="var(--canvas-grid-line)"
       />
@@ -191,7 +205,7 @@ function CanvasGridBackground({ grid }: { grid: CanvasGrid }) {
   return (
     <Background
       variant={BackgroundVariant.Dots}
-      gap={24}
+      gap={GRID_GAP}
       size={1.5}
       color="var(--canvas-grid)"
     />
@@ -271,12 +285,17 @@ const ZONE_Z_INDEX = -1000
  * a `style`: a negative z-index (below edges and nodes, nested zones above
  * their parent), and no pointer events on their empty inside, so a press
  * there reaches the canvas (their tag and border take them back). These
+ * Nodes the AI just added get the `ai-arrival` class (spec 43). These
  * flags are derived here, never stored: `withoutRenderFlags` takes them off
  * the nodes React Flow hands back.
  */
-function forRendering(nodes: readonly CanvasNode[]): CanvasNode[] {
+function forRendering(
+  nodes: readonly CanvasNode[],
+  aiArrivals: ReadonlySet<string>,
+): CanvasNode[] {
   const { depths } = readHierarchy(nodes)
-  return normalizeHierarchy(nodes).map((node) => {
+  return normalizeHierarchy(nodes).map((stored) => {
+    const node = aiArrivals.has(stored.id) ? { ...stored, className: "ai-arrival" } : stored
     if (isZoneNode(node)) {
       const zIndex = ZONE_Z_INDEX + (depths.get(node.id) ?? 0)
       return { ...node, style: { zIndex, pointerEvents: "none" as const } }
@@ -285,7 +304,7 @@ function forRendering(nodes: readonly CanvasNode[]): CanvasNode[] {
   })
 }
 
-const RENDER_FLAGS = ["draggable", "deletable", "style"] as const
+const RENDER_FLAGS = ["draggable", "deletable", "style", "className"] as const
 
 function withoutRenderFlags(change: NodeChange<CanvasNode>): NodeChange<CanvasNode> {
   if (change.type !== "add" && change.type !== "replace") return change
@@ -310,6 +329,14 @@ export interface CanvasHistory {
 export interface CanvasViewHandle {
   /** Fits the view to the nodes, once they have rendered. */
   fitView: () => void
+  /** Places a catalog component at the center of the view, selected. */
+  placeComponent: (placement: ComponentPlacement) => void
+  /** Places an empty zone at the center of the view, selected. */
+  placeZone: () => void
+  /** Places an empty note at the center of the view, ready to write in. */
+  placeNote: () => void
+  /** The whole canvas as an image (data URL); null when it is empty. */
+  exportImage: (options: CanvasExportOptions) => Promise<string | null>
 }
 
 export interface CanvasViewProps {
@@ -330,6 +357,8 @@ export interface CanvasViewProps {
    * leaves. Used to broadcast the cursor to other participants.
    */
   onCursorMove?: (position: XYPosition | null) => void
+  /** Shows the "how to start" hint (an empty canvas, once loaded). */
+  showEmptyHint?: boolean
   /** Overlays rendered over the canvas, inside the React Flow provider. */
   children?: ReactNode
 }
@@ -361,17 +390,29 @@ function CanvasSurface({
   batch = runNow,
   history,
   onCursorMove,
+  showEmptyHint = false,
   children,
 }: CanvasViewProps) {
-  const nodes = useMemo(() => forRendering(storedNodes), [storedNodes])
-  const onNodesChange = useCallback(
-    (changes: NodeChange<CanvasNode>[]) => onStoredNodesChange(changes.map(withoutRenderFlags)),
-    [onStoredNodesChange],
+  const { isGenerating } = useAiActivity()
+  const arrivals = useCanvasArrivals(storedNodes, edges, isGenerating)
+  const nodes = useMemo(
+    () => forRendering(storedNodes, arrivals.aiNodeIds),
+    [storedNodes, arrivals.aiNodeIds],
   )
   const reactFlow = useReactFlow<CanvasNode, CanvasEdge>()
+  const guides = useAlignmentGuides(reactFlow)
+  const { adjust: alignDrag } = guides
+  // Every node change goes through here: alignment guides snap a dragged
+  // node first, then render-only flags are taken off before storing.
+  const onNodesChange = useCallback(
+    (changes: NodeChange<CanvasNode>[]) =>
+      onStoredNodesChange(alignDrag(changes).map(withoutRenderFlags)),
+    [onStoredNodesChange, alignDrag],
+  )
   const surfaceRef = useRef<HTMLDivElement>(null)
   const { resolved: resolvedTheme } = useTheme()
-  const { grid } = useCanvasPreferences()
+  const { grid, snap } = useCanvasPreferences()
+  const commands = useWorkspaceCommands()
   const connectorStyle = useConnectorStyle()
   const { screenToFlowPosition } = reactFlow
   const tools = useCanvasTool()
@@ -410,11 +451,38 @@ function CanvasSurface({
     batch,
   })
 
+  useCanvasClipboard({ reactFlow, onNodesChange, onEdgesChange, batch })
+
   function fitView() {
     void reactFlow.fitView({ ...FIT_VIEW_OPTIONS, ...ZOOM_ANIMATION })
   }
 
-  useImperativeHandle(ref, () => ({ fitView }))
+  /**
+   * The canvas as an image. While it renders, the surface is marked
+   * `data-exporting`, which drops hover halos and transitions, so the image
+   * shows the diagram, not the pointer.
+   */
+  async function exportImage(options: CanvasExportOptions) {
+    const surface = surfaceRef.current
+    const viewport = surface?.querySelector<HTMLElement>(".react-flow__viewport")
+    const all = reactFlow.getNodes()
+    if (!surface || !viewport || all.length === 0) return null
+    surface.setAttribute("data-exporting", "")
+    try {
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+      return await renderCanvasImage(viewport, reactFlow.getNodesBounds(all), options)
+    } finally {
+      surface.removeAttribute("data-exporting")
+    }
+  }
+
+  useImperativeHandle(ref, () => ({
+    fitView,
+    placeComponent,
+    placeZone,
+    placeNote,
+    exportImage,
+  }))
 
   useKeyboardShortcuts({
     reactFlow,
@@ -425,6 +493,9 @@ function CanvasSurface({
     onDuplicate: selectionActions.duplicate,
     onGroup: selectionActions.group,
     onUngroup: selectionActions.ungroup,
+    onShowShortcuts: commands?.openShortcuts,
+    onToggleAi: commands?.toggleAi,
+    onToggleSnap: () => setCanvasPreference("snap", !snap),
     onEscape: () => {
       if (tools.isLibraryOpen) tools.closeLibrary()
       else tools.selectTool("select")
@@ -535,11 +606,21 @@ function CanvasSurface({
   }
 
   /**
+   * Places an empty note at the center of the view (command palette, spec
+   * 43); placed selected and empty, it opens for writing like the Note tool.
+   */
+  function placeNote() {
+    const center = viewCenter()
+    if (center) addSelected(placeInZone(createNoteNode(center)))
+  }
+
+  /**
    * Nodes dropped inside a zone become its children; nodes dragged out of
    * one leave it (spec 40). Only the dragged nodes whose zone is not dragged
    * along are checked, at the position they were dropped.
    */
   function handleNodeDragStop(_event: unknown, _node: CanvasNode, dragged: CanvasNode[]) {
+    guides.clear()
     const draggedById = new Map(dragged.map((node) => [node.id, node]))
     const current = reactFlow
       .getNodes()
@@ -622,6 +703,7 @@ function CanvasSurface({
       onDrop={handleDrop}
       onPointerDown={pointerTools.onPointerDown}
     >
+      <NewEdgesContext value={arrivals.edgeIds}>
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -644,6 +726,8 @@ function CanvasSurface({
         connectionLineStyle={CONNECTION_LINE_STYLE}
         connectionRadius={32}
         deleteKeyCode={DELETE_KEYS}
+        snapToGrid={snap}
+        snapGrid={SNAP_GRID}
         {...interactionFor(tools.tool)}
         fitView
         fitViewOptions={FIT_VIEW_OPTIONS}
@@ -653,6 +737,11 @@ function CanvasSurface({
         className={CANVAS_THEME}
       >
         <CanvasGridBackground grid={grid} />
+        {/* Inside the viewport, so an exported image keeps its arrowheads. */}
+        <ViewportPortal>
+          <EdgeMarkerDefs />
+        </ViewportPortal>
+        <AlignmentGuides guides={guides.guides} />
         <MiniMap<CanvasNode>
           nodeColor={miniMapFill}
           nodeStrokeColor={miniMapStroke}
@@ -661,10 +750,16 @@ function CanvasSurface({
           maskColor="color-mix(in srgb, var(--bg-base) 60%, transparent)"
           // Bottom-right, beside the help button; hidden on narrow screens.
           position="bottom-right"
-          className="glass m-0! right-[4.25rem]! bottom-3! overflow-hidden rounded-2xl max-lg:hidden"
+          className="glass island-enter m-0! right-[4.25rem]! bottom-3! overflow-hidden rounded-2xl max-lg:hidden"
         />
       </ReactFlow>
-      <EdgeMarkerDefs />
+      </NewEdgesContext>
+      <EmptyCanvasHint
+        visible={showEmptyHint}
+        onOpenLibrary={() => {
+          if (!tools.isLibraryOpen) tools.selectTool("library")
+        }}
+      />
       <CanvasDraftOverlay draft={pointerTools.draft} />
       {children}
       <CanvasToolbar tools={tools} history={history} />
@@ -680,7 +775,7 @@ function CanvasSurface({
         onPlaceZone={placeZone}
       />
       <ZoneDeleteDialog request={zoneDelete} />
-      <ShortcutsHelp />
+      {commands && <ShortcutsHelpButton onOpen={commands.openShortcuts} />}
       <CanvasControls
         onZoomIn={() => void reactFlow.zoomIn(ZOOM_ANIMATION)}
         onZoomOut={() => void reactFlow.zoomOut(ZOOM_ANIMATION)}

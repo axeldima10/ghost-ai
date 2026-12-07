@@ -879,9 +879,21 @@ export function createCanvasTools({
           const size = { width, height }
 
           if (isZoneNode(node)) {
+            const inside = descendantsOf(hierarchy, node.id)
+            // Moving a zone moves everything in it, so a locked item pins it.
+            const pinned = [...inside].find((id) => {
+              const item = hierarchy.byId.get(id)
+              return item !== undefined && isLocked(item)
+            })
+            if (pinned) {
+              return {
+                outcome: refused(
+                  `Zone "${node.id}" holds "${pinned}", which is locked by someone on the team, so the zone cannot move.`,
+                ),
+              }
+            }
             const position = topLeftFromCenter({ x: args.x, y: args.y }, size)
             flow.updateNode(node.id, { position: storedPosition(hierarchy, node, position) })
-            const inside = descendantsOf(hierarchy, node.id)
             for (const id of inside) {
               refreshEdgeHandles(flow, id)
               changes.nodes.add(id)
@@ -1011,7 +1023,8 @@ export function createCanvasTools({
             ...(args.shape && { shape: args.shape }),
           })
           tally.nodesUpdated += 1
-          changes.nodes.add(node.id)
+          // Not added to `changes.nodes`: the final review may move what the
+          // run placed, and a metadata edit leaves the node where it was.
           return {
             outcome: done(`Updated "${node.id}".`),
             focus: centerOfBox(absoluteBox(hierarchyOf(flow), node.id)),

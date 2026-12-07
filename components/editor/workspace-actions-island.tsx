@@ -37,7 +37,7 @@ export function WorkspaceActionsIsland({
   return (
     <div
       className={cn(
-        "glass flex h-12 items-center gap-1.5 rounded-2xl p-1.5",
+        "glass island-enter flex h-12 items-center gap-1.5 rounded-2xl p-1.5",
         className,
       )}
     >
@@ -58,6 +58,7 @@ export function WorkspaceActionsIsland({
         aria-label={isAiOpen ? t("closeAi") : t("openAi")}
         aria-expanded={isAiOpen}
         aria-controls="ai-sidebar"
+        data-coach="ai"
         className={cn(
           "rounded-xl text-copy-secondary",
           isAiOpen && "bg-accent-dim text-brand-ink",

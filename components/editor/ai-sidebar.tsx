@@ -10,12 +10,14 @@ import {
   type PointerEvent,
 } from "react"
 
-import { X } from "lucide-react"
+import { Settings, X } from "lucide-react"
 import { useTranslations } from "next-intl"
+import { toast } from "sonner"
 
 import { useAiActivity } from "@/components/editor/ai-activity"
 import { AiArchitectPanel } from "@/components/editor/ai-architect-panel"
 import { AiSpecsPanel } from "@/components/editor/ai-specs-panel"
+import { useAiConnection } from "@/components/shell/ai-connection-provider"
 import { GhostMark } from "@/components/shell/ghost-mark"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -29,8 +31,23 @@ import {
   setAiSidebarWidth,
   subscribeAiSidebarWidth,
 } from "@/lib/ai-sidebar-width"
+import type { AiRunChoice } from "@/lib/ai-providers"
 import { cn } from "@/lib/utils"
 import type { CanvasSnapshot } from "@/types/canvas"
+
+/**
+ * Something the workspace asks the sidebar to do (spec 43, command palette):
+ * send a prompt to Ghost AI, or generate a spec. A new `id` is a new request.
+ */
+export type AiSidebarRequest =
+  | { id: number; kind: "ask"; text: string }
+  | { id: number; kind: "spec" }
+
+type AiTab = "architect" | "specs"
+
+function isAiTab(value: unknown): value is AiTab {
+  return value === "architect" || value === "specs"
+}
 
 interface AiSidebarProps {
   /** The open project; the Specs tab lists its specs. */
@@ -38,9 +55,15 @@ interface AiSidebarProps {
   /** Current canvas contents for spec generation (null while loading). */
   getCanvasSnapshot: () => CanvasSnapshot | null
   isOpen: boolean
+  /** Opens the sidebar (the "Spec ready — Open" toast). */
+  onOpen: () => void
   onClose: () => void
+  /** The latest request from the workspace, handled once per `id`. */
+  request?: AiSidebarRequest | null
   /** A prompt from the projects home to send once the room is ready. */
   pendingPrompt?: string | null
+  /** The model and effort picked with the pending prompt on the home (spec 45a). */
+  pendingChoice?: AiRunChoice | null
   /** Called when the pending prompt is being sent (clears it, opens the sidebar). */
   onTakePendingPrompt?: () => void
 }
@@ -62,13 +85,18 @@ export function AiSidebar({
   projectId,
   getCanvasSnapshot,
   isOpen,
+  onOpen,
   onClose,
+  request = null,
   pendingPrompt = null,
+  pendingChoice = null,
   onTakePendingPrompt,
 }: AiSidebarProps) {
   const t = useTranslations("ai.sidebar")
+  const tToasts = useTranslations("ai.toasts")
   const tCommon = useTranslations("common")
   const { isGenerating } = useAiActivity()
+  const { isDisconnected, openSettings } = useAiConnection()
   // Here, not in the panel: the tab panel unmounts when Specs is open, and a
   // run must keep being followed until its final message is posted.
   const designRun = useDesignRun()
@@ -83,13 +111,69 @@ export function AiSidebar({
     getServerAiSidebarWidth,
   )
   const [isResizing, setIsResizing] = useState(false)
+  const [tab, setTab] = useState<AiTab>("architect")
+  // A spec to open in the Specs tab once listed ("Spec ready — Open").
+  const [previewSpecId, setPreviewSpecId] = useState<string | null>(null)
+  // A spec finished while the Specs tab was not in view: its badge pulses once.
+  const [hasNewSpec, setHasNewSpec] = useState(false)
+  const isSpecsInView = isOpen && tab === "specs"
+  if (hasNewSpec && isSpecsInView) setHasNewSpec(false)
+
+  // Requests from the command palette: ask Ghost AI, or generate a spec.
+  // The tab switches right away; sending happens in the effect below. A
+  // prompt that cannot be sent now (a run is active) waits in the input.
+  const [seenRequestId, setSeenRequestId] = useState<number | null>(null)
+  const [sendRequest, setSendRequest] = useState<AiSidebarRequest | null>(null)
+  if (request && request.id !== seenRequestId) {
+    setSeenRequestId(request.id)
+    setTab(request.kind === "spec" ? "specs" : "architect")
+    if (request.kind === "ask" && (!canStart || isGenerating)) setUnsentPrompt(request.text)
+    else setSendRequest(request)
+  }
+  const sentRequest = useRef<number | null>(null)
+  useEffect(() => {
+    if (!sendRequest || sentRequest.current === sendRequest.id) return
+    sentRequest.current = sendRequest.id
+    if (sendRequest.kind === "spec") {
+      if (!specRun.isRunning) void specRun.start()
+    } else {
+      start(sendRequest.text).catch(() => setUnsentPrompt(sendRequest.text))
+    }
+  }, [sendRequest, start, specRun])
+
+  // "Spec ready — Open" once per finished spec; the Specs tab badge pulses
+  // when the spec is not in view.
+  const { readySpecId } = specRun
+  const [seenReadySpecId, setSeenReadySpecId] = useState<string | null>(null)
+  if (readySpecId && readySpecId !== seenReadySpecId) {
+    setSeenReadySpecId(readySpecId)
+    if (!isSpecsInView) setHasNewSpec(true)
+  }
+  const announcedSpec = useRef<string | null>(null)
+  useEffect(() => {
+    if (!readySpecId || announcedSpec.current === readySpecId) return
+    announcedSpec.current = readySpecId
+    toast(tToasts("specReady"), {
+      action: {
+        label: tToasts("openSpec"),
+        onClick: () => {
+          onOpen()
+          setTab("specs")
+          setPreviewSpecId(readySpecId)
+        },
+      },
+    })
+  }, [readySpecId, onOpen, tToasts])
 
   useEffect(() => {
-    if (!pendingPrompt || !canStart || sentPendingPrompt.current) return
+    // Without an AI connection (removed since the home checked it), the
+    // prompt waits, the sidebar stays open on "Connect your AI", and it is
+    // sent once the user connects (spec 45).
+    if (!pendingPrompt || !canStart || isDisconnected || sentPendingPrompt.current) return
     sentPendingPrompt.current = true
     onTakePendingPrompt?.()
-    start(pendingPrompt).catch(() => setUnsentPrompt(pendingPrompt))
-  }, [pendingPrompt, canStart, start, onTakePendingPrompt])
+    start(pendingPrompt, pendingChoice).catch(() => setUnsentPrompt(pendingPrompt))
+  }, [pendingPrompt, pendingChoice, canStart, start, onTakePendingPrompt, isDisconnected])
 
   function handleResizeStart(event: PointerEvent<HTMLDivElement>) {
     if (event.button !== 0) return
@@ -193,6 +277,16 @@ export function AiSidebar({
         <Button
           variant="ghost"
           size="icon"
+          onClick={openSettings}
+          aria-label={t("aiSettings")}
+          title={t("aiSettings")}
+          className="rounded-xl"
+        >
+          <Settings className="size-4.5" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
           onClick={onClose}
           aria-label={t("close")}
           className="rounded-xl"
@@ -201,7 +295,13 @@ export function AiSidebar({
         </Button>
       </header>
 
-      <Tabs defaultValue="architect" className="min-h-0 flex-1 gap-0">
+      <Tabs
+        value={tab}
+        onValueChange={(value) => {
+          if (isAiTab(value)) setTab(value)
+        }}
+        className="min-h-0 flex-1 gap-0"
+      >
         <div className="px-3">
           <TabsList className="h-9 w-full rounded-xl border border-surface-border bg-subtle/60 p-0.5">
             <TabsTrigger value="architect" className={tabTriggerClass}>
@@ -209,6 +309,12 @@ export function AiSidebar({
             </TabsTrigger>
             <TabsTrigger value="specs" className={tabTriggerClass}>
               {t("specsTab")}
+              {hasNewSpec && (
+                <>
+                  <span aria-hidden className="badge-pulse size-1.5 rounded-full bg-brand" />
+                  <span className="sr-only">{t("newSpec")}</span>
+                </>
+              )}
             </TabsTrigger>
           </TabsList>
         </div>
@@ -216,7 +322,11 @@ export function AiSidebar({
           <AiArchitectPanel designRun={designRun} draftSeed={unsentPrompt} />
         </TabsContent>
         <TabsContent value="specs" className="flex min-h-0 flex-col">
-          <AiSpecsPanel projectId={projectId} specRun={specRun} />
+          <AiSpecsPanel
+            projectId={projectId}
+            specRun={specRun}
+            previewSpecId={previewSpecId}
+          />
         </TabsContent>
       </Tabs>
     </aside>

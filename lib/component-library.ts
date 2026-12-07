@@ -39,7 +39,8 @@ export function techItem(tech: TechnologyDefinition): LibraryItem {
   return { type: "tech", id: `tech:${tech.id}`, kind: componentKindOf(tech.kind), tech }
 }
 
-const ALL_ITEMS: readonly LibraryItem[] = [
+/** Every kind, then every technology, in catalog order. */
+export const ALL_ITEMS: readonly LibraryItem[] = [
   ...COMPONENT_CATALOG.map(kindItem),
   ...TECHNOLOGIES.map(techItem),
 ]
@@ -126,6 +127,11 @@ const ITEM_TERMS = new Map(
     ).map(normalizeSearchText),
   ]),
 )
+
+/** An item's search terms (English and French names, aliases), normalized. */
+export function libraryItemTerms(item: LibraryItem): readonly string[] {
+  return ITEM_TERMS.get(item.id) ?? []
+}
 
 /**
  * How well `terms` match `query`: 0 exact, 1 a term starts with it, 2 a word

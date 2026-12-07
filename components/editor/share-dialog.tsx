@@ -2,7 +2,7 @@
 
 import { useRef } from "react"
 
-import { Check, Link2, Loader2, UserPlus, Users, X } from "lucide-react"
+import { Link2, Loader2, UserPlus, Users, X } from "lucide-react"
 import { useTranslations } from "next-intl"
 
 import { dialogPrimaryAction, EditorDialog } from "@/components/editor/editor-dialog"
@@ -80,7 +80,6 @@ export function ShareDialog({ projectName, share }: ShareDialogProps) {
     email,
     isInviting,
     removingId,
-    copied,
     setEmail,
     close,
     invite,
@@ -104,8 +103,8 @@ export function ShareDialog({ projectName, share }: ShareDialogProps) {
       footer={
         isOwner ? (
           <Button variant="outline" onClick={() => void copyLink()}>
-            {copied ? <Check /> : <Link2 />}
-            <span aria-live="polite">{copied ? t("copied") : t("copyLink")}</span>
+            <Link2 />
+            {t("copyLink")}
           </Button>
         ) : (
           <Button variant="outline" onClick={close}>

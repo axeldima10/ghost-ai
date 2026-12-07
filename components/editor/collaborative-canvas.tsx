@@ -21,6 +21,8 @@ import { LiveCursors } from "@/components/editor/live-cursors"
 import { useAppendCanvas } from "@/hooks/use-append-canvas"
 import { useCanvasAutosave, type SaveStatus } from "@/hooks/use-canvas-autosave"
 import { useReplaceCanvas } from "@/hooks/use-replace-canvas"
+import type { CanvasExportOptions } from "@/lib/canvas-export"
+import type { ComponentPlacement } from "@/lib/component-library"
 import { useSavedCanvasLoader } from "@/hooks/use-saved-canvas-loader"
 import { toCanvasSnapshot } from "@/lib/canvas-snapshot"
 import {
@@ -52,6 +54,16 @@ export interface CollaborativeCanvasHandle {
    * saved canvas is still being checked.
    */
   getSnapshot: () => CanvasSnapshot | null
+  /** Undoes the last change in the room (the "Template added — Undo" toast). */
+  undo: () => void
+  /** Places a catalog component at the center of the view (command palette). */
+  placeComponent: (placement: ComponentPlacement) => void
+  /** Places an empty zone at the center of the view. */
+  placeZone: () => void
+  /** Places an empty note at the center of the view. */
+  placeNote: () => void
+  /** The whole canvas as an image (data URL); null when empty or not rendered. */
+  exportImage: (options: CanvasExportOptions) => Promise<string | null>
 }
 
 interface CollaborativeCanvasProps {
@@ -119,6 +131,26 @@ export function CollaborativeCanvas({
     onSaveStatusChange?.(isCheckingSavedCanvas ? null : saveStatus)
   }, [onSaveStatusChange, isCheckingSavedCanvas, saveStatus])
 
+  // IDs of an imported template's nodes still waiting to reach the rendered
+  // flow. Fitting before they arrive would frame the previous canvas.
+  const pendingFitIds = useRef<string[] | null>(null)
+  useEffect(() => {
+    const pending = pendingFitIds.current
+    if (!pending || !flow.nodes) return
+    const rendered = new Set(flow.nodes.map((node) => node.id))
+    if (!pending.every((id) => rendered.has(id))) return
+    pendingFitIds.current = null
+    viewRef.current?.fitView()
+  }, [flow.nodes])
+
+  function fitViewAfterImport(importedNodes: CanvasNode[]) {
+    if (importedNodes.length === 0) {
+      viewRef.current?.fitView()
+      return
+    }
+    pendingFitIds.current = importedNodes.map((node) => node.id)
+  }
+
   // UI adapter for the editor chrome; the writes are `replaceCanvas` and
   // `appendCanvas`.
   useImperativeHandle(ref, () => ({
@@ -126,11 +158,12 @@ export function CollaborativeCanvas({
       if (mode === "replace") {
         const copy = instantiateTemplate(template, diagram)
         replaceCanvas(copy.nodes, copy.edges)
+        fitViewAfterImport(copy.nodes)
       } else {
         const copy = instantiateTemplate(template, placeBeside(nodes, diagram))
         appendCanvas(copy.nodes, copy.edges)
+        fitViewAfterImport(copy.nodes)
       }
-      viewRef.current?.fitView()
     },
     saveNow() {
       if (!isCheckingSavedCanvas) autosave.saveNow()
@@ -138,6 +171,11 @@ export function CollaborativeCanvas({
     getSnapshot() {
       return isCheckingSavedCanvas ? null : toCanvasSnapshot(nodes, edges)
     },
+    undo,
+    placeComponent: (placement) => viewRef.current?.placeComponent(placement),
+    placeZone: () => viewRef.current?.placeZone(),
+    placeNote: () => viewRef.current?.placeNote(),
+    exportImage: async (options) => (await viewRef.current?.exportImage(options)) ?? null,
   }))
 
   return (
@@ -151,6 +189,7 @@ export function CollaborativeCanvas({
       batch={batch}
       history={{ undo, redo, canUndo, canRedo }}
       onCursorMove={(cursor) => updateMyPresence({ cursor })}
+      showEmptyHint={!isCheckingSavedCanvas && nodes.length === 0}
     >
       <LiveCursors />
       <AiStatusFeed />

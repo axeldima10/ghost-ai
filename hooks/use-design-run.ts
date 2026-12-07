@@ -6,17 +6,22 @@ import { useRoom } from "@liveblocks/react"
 import { useRealtimeRun } from "@trigger.dev/react-hooks"
 import { useLocale, useTranslations } from "next-intl"
 
+import { useAiConnection } from "@/components/shell/ai-connection-provider"
 import { useSendAiChatMessage } from "@/hooks/use-ai-chat"
 import {
+  useAiStatusText,
   useDescribeDesignIssues,
   useDescribeTally,
 } from "@/hooks/use-ai-status-text"
+import { INVALID_MODEL, type AiRunChoice } from "@/lib/ai-providers"
 import {
+  ApiError,
   requestApi,
   requestFailure,
   UnexpectedResponseError,
 } from "@/lib/api-client"
 import type { designAgent } from "@/trigger/design-agent"
+import { parseAiStatusMessage } from "@/types/tasks"
 
 // Starts design runs from the AI sidebar and follows the current user's run
 // with Trigger.dev Realtime. The canvas is not touched here: the agent edits
@@ -43,11 +48,12 @@ export type DesignRun = {
   canStart: boolean
   /**
    * Posts `prompt` to the room chat as the current user, then starts a run on
-   * this room. Rejects with `AiChatSendError` only when the chat message could
+   * this room with `choice` (spec 45a; the model menu's current choice when
+   * absent). Rejects with `AiChatSendError` only when the chat message could
    * not be posted (nothing is started then); failures to start the run are
    * posted to the chat as AI messages.
    */
-  start: (prompt: string) => Promise<void>
+  start: (prompt: string, choice?: AiRunChoice | null) => Promise<void>
 }
 
 function isStartResponse(
@@ -70,6 +76,8 @@ export function useDesignRun(): DesignRun {
   const locale = useLocale()
   const describeTally = useDescribeTally()
   const describeIssues = useDescribeDesignIssues()
+  const statusText = useAiStatusText()
+  const { markDisconnected, choice: currentChoice, applyRunDefaults } = useAiConnection()
   const roomId = useRoom().id
   const { canSend, send, sendAssistant } = useSendAiChatMessage()
   const [activeRun, setActiveRun] = useState<ActiveRun | null>(null)
@@ -101,9 +109,17 @@ export function useDesignRun(): DesignRun {
       if (run.status === "TIMED_OUT" || run.status === "EXPIRED") {
         return t("ai.run.timedOut")
       }
+      // Why the run failed (spec 45: key refused, no credits, model gone…),
+      // from the code the task put in its metadata.
+      const failureCode =
+        typeof run.metadata === "object" && run.metadata !== null
+          ? (run.metadata as Record<string, unknown>).failureCode
+          : undefined
+      const failure = parseAiStatusMessage({ kind: "error", code: failureCode })
+      if (failure?.code) return statusText(failure)
       return t("ai.run.failed")
     },
-    [t, describeTally, describeIssues],
+    [t, describeTally, describeIssues, statusText],
   )
 
   // Run finished (or could not be followed): post the AI's final message to
@@ -127,7 +143,8 @@ export function useDesignRun(): DesignRun {
   }, [activeRun, run, error, sendAssistant, finalMessage, t])
 
   const start = useCallback(
-    async (prompt: string) => {
+    async (prompt: string, requested?: AiRunChoice | null) => {
+      const choice = requested ?? currentChoice
       setIsStarting(true)
       try {
         // Rejects with `AiChatSendError`; then nothing is started.
@@ -135,25 +152,42 @@ export function useDesignRun(): DesignRun {
         try {
           const data = await requestApi("/api/ai/design", {
             method: "POST",
-            body: { prompt, roomId, locale },
+            body: {
+              prompt,
+              roomId,
+              locale,
+              // Spec 45a; the server falls back to the connection's defaults.
+              ...(choice
+                ? { modelId: choice.modelId, ...(choice.effort ? { effort: choice.effort } : {}) }
+                : {}),
+            },
           })
           if (!isStartResponse(data)) throw new UnexpectedResponseError()
           setActiveRun({ runId: data.runId, publicToken: data.publicToken })
+          // The route made this choice the connection's defaults.
+          if (choice) applyRunDefaults(choice)
         } catch (startError) {
           const failure = requestFailure(startError)
+          // 409: the user has no AI connection (spec 45); the sidebar then
+          // shows "Connect your AI".
+          if (failure === 409) markDisconnected()
           const message =
             failure === "network"
               ? t("common.errors.network")
               : failure === 404
                 ? t("projects.errors.notFound")
-                : t("ai.run.startFailed")
+                : failure === 409
+                  ? t("ai.run.notConnected")
+                  : startError instanceof ApiError && startError.message === INVALID_MODEL
+                    ? t("ai.run.invalidModel")
+                    : t("ai.run.startFailed")
           await sendAssistant(message).catch(() => {})
         }
       } finally {
         setIsStarting(false)
       }
     },
-    [roomId, locale, send, sendAssistant, t],
+    [roomId, locale, send, sendAssistant, t, markDisconnected, currentChoice, applyRunDefaults],
   )
 
   return {

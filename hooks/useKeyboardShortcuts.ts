@@ -10,6 +10,7 @@ import {
   toolForKey,
   type CanvasToolId,
 } from "@/lib/canvas-tools"
+import { matchesShortcut } from "@/lib/shortcuts"
 import type { CanvasEdge, CanvasNode } from "@/types/canvas"
 
 /** Zoom moves are short and eased, matching the control bar. */
@@ -31,10 +32,16 @@ export interface KeyboardShortcutsOptions {
   onGroup?: () => void
   /** Cmd/Ctrl+Shift+G: ungroup the selected zones (spec 40). */
   onUngroup?: () => void
+  /** `?`: the shortcuts sheet (spec 43). */
+  onShowShortcuts?: () => void
+  /** `I`: opens or closes the Ghost AI sidebar (spec 43). */
+  onToggleAi?: () => void
+  /** Shift+S: snap to grid on or off (spec 43). */
+  onToggleSnap?: () => void
 }
 
 /** True while the user is typing in an input, textarea or editable text field. */
-function isEditableTarget(target: EventTarget | null): boolean {
+export function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
   if (target.isContentEditable) return true
   return (
@@ -45,7 +52,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
 }
 
 /** A dialog or menu is open: its keys are its own. */
-function isOverlayOpen(): boolean {
+export function isOverlayOpen(): boolean {
   return (
     document.querySelector(
       "[role='dialog'], [role='alertdialog'], [role='menu']",
@@ -54,113 +61,90 @@ function isOverlayOpen(): boolean {
 }
 
 /**
- * Canvas shortcuts on `window`: `+`/`=` zoom in, `-` zoom out,
- * Cmd/Ctrl+Z undo, Cmd/Ctrl+Shift+Z and Cmd/Ctrl+Y redo, Cmd/Ctrl+D
- * duplicate (instead of the browser's bookmark), Cmd/Ctrl+G group into a
- * zone and Cmd/Ctrl+Shift+G ungroup (instead of the browser's find next /
- * previous), each tool's letter
- * and number, `Q` tool lock and `Escape`. Ignored while typing, so labels
- * keep their own text editing keys; tool keys are also ignored while a
- * dialog or menu is open.
+ * Canvas shortcuts on `window`, matched against the one shortcuts table
+ * (`lib/shortcuts.ts`, also behind the shortcuts sheet): zoom, undo / redo,
+ * duplicate (instead of the browser's bookmark), group / ungroup (instead of
+ * the browser's find next / previous), the sheet (`?`), the AI sidebar
+ * (`I`), snap to grid, each tool's letter and number, `Q` tool lock and
+ * `Escape`. Ignored while typing, so labels keep their own text editing
+ * keys; plain keys are also ignored while a dialog or menu is open.
  */
-export function useKeyboardShortcuts({
-  reactFlow,
-  onUndo,
-  onRedo,
-  onTool,
-  onToggleLock,
-  onEscape,
-  onDuplicate,
-  onGroup,
-  onUngroup,
-}: KeyboardShortcutsOptions) {
+export function useKeyboardShortcuts(options: KeyboardShortcutsOptions) {
+  const { reactFlow } = options
   // Latest callbacks, so the listener is attached once.
-  const handlers = useRef({
-    onUndo,
-    onRedo,
-    onTool,
-    onToggleLock,
-    onEscape,
-    onDuplicate,
-    onGroup,
-    onUngroup,
-  })
+  const handlers = useRef(options)
   useEffect(() => {
-    handlers.current = {
-      onUndo,
-      onRedo,
-      onTool,
-      onToggleLock,
-      onEscape,
-      onDuplicate,
-      onGroup,
-      onUngroup,
-    }
+    handlers.current = options
   })
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented || isEditableTarget(event.target)) return
-      const {
-        onUndo,
-        onRedo,
-        onTool,
-        onToggleLock,
-        onEscape,
-        onDuplicate,
-        onGroup,
-        onUngroup,
-      } = handlers.current
-
-      const key = event.key.toLowerCase()
+      const current = handlers.current
       const modifier = event.metaKey || event.ctrlKey
 
       if (modifier && !event.altKey) {
-        if (key === "z") {
+        if (matchesShortcut(event, "undo")) {
           event.preventDefault()
-          if (event.shiftKey) onRedo()
-          else onUndo()
-        } else if (key === "y" && !event.shiftKey) {
+          current.onUndo()
+        } else if (matchesShortcut(event, "redo")) {
           event.preventDefault()
-          onRedo()
-        } else if (key === "d" && !event.shiftKey && !event.repeat && !isOverlayOpen()) {
+          current.onRedo()
+        } else if (matchesShortcut(event, "duplicate") && !event.repeat && !isOverlayOpen()) {
           event.preventDefault()
-          onDuplicate?.()
-        } else if (key === "g" && !event.repeat && !isOverlayOpen()) {
+          current.onDuplicate?.()
+        } else if (matchesShortcut(event, "group") && !event.repeat && !isOverlayOpen()) {
           event.preventDefault()
-          if (event.shiftKey) onUngroup?.()
-          else onGroup?.()
+          current.onGroup?.()
+        } else if (matchesShortcut(event, "ungroup") && !event.repeat && !isOverlayOpen()) {
+          event.preventDefault()
+          current.onUngroup?.()
         }
         return
       }
 
       // Plain keys only: Ctrl/Cmd with +/- stays the browser's page zoom.
       if (event.altKey) return
-      if (key === "+" || key === "=") {
+      if (matchesShortcut(event, "zoomIn")) {
         event.preventDefault()
         void reactFlow.zoomIn(ZOOM_ANIMATION)
         return
       }
-      if (key === "-") {
+      if (matchesShortcut(event, "zoomOut")) {
         event.preventDefault()
         void reactFlow.zoomOut(ZOOM_ANIMATION)
         return
       }
 
       if (event.repeat || isOverlayOpen()) return
-      if (key === "escape") {
-        onEscape?.()
+      if (event.key === "Escape") {
+        current.onEscape?.()
         return
       }
-      if (key === TOOL_LOCK_KEY && !event.shiftKey) {
+      if (matchesShortcut(event, "shortcuts")) {
         event.preventDefault()
-        onToggleLock?.()
+        current.onShowShortcuts?.()
+        return
+      }
+      if (matchesShortcut(event, "snapToGrid")) {
+        event.preventDefault()
+        current.onToggleSnap?.()
+        return
+      }
+      if (matchesShortcut(event, "toggleAi")) {
+        event.preventDefault()
+        current.onToggleAi?.()
+        return
+      }
+      if (event.key.toLowerCase() === TOOL_LOCK_KEY && !event.shiftKey) {
+        event.preventDefault()
+        current.onToggleLock?.()
         return
       }
       const tool = toolForKey(event)
       if (tool && isToolAvailable(tool)) {
         event.preventDefault()
-        onTool?.(tool.id)
+        current.onTool?.(tool.id)
       }
     }
 

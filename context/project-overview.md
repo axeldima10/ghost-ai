@@ -16,15 +16,16 @@ Ghost AI is a real-time collaborative system design workspace. Users describe a 
 ## Core User Flow
 
 1. User signs in.
-2. User creates or selects a project.
-3. User enters the project workspace.
-4. User optionally imports a starter system design template into the canvas.
-5. User prompts the AI to generate or extend the system design.
-6. AI generates nodes and edges in the shared canvas.
-7. Collaborators edit and refine the design.
-8. User triggers spec generation.
-9. App persists the generated Markdown spec.
-10. User reviews or downloads the spec.
+2. User connects their own AI provider (Anthropic, OpenAI, Google or an OpenAI-compatible service) with their API key, once, in AI settings (spec 45). Without it the AI features ask them to connect first; the home's prompt box says so before they type anything (spec 45a).
+3. User creates or selects a project.
+4. User enters the project workspace.
+5. User optionally imports a starter system design template into the canvas.
+6. User prompts the AI to generate or extend the system design.
+7. AI generates nodes and edges in the shared canvas.
+8. Collaborators edit and refine the design.
+9. User triggers spec generation.
+10. App persists the generated Markdown spec.
+11. User reviews or downloads the spec.
 
 ## Features
 
@@ -46,6 +47,14 @@ Ghost AI is a real-time collaborative system design workspace. Users describe a 
 - Users can import a starter template into the canvas at any point during editing.
 - Templates are static canvas snapshots loaded directly into the active room.
 - Covers common patterns: monolith, microservices, event-driven, serverless, and more.
+
+### Bring Your Own AI (spec 45)
+
+- Ghost AI does not pay for AI: each user connects their own provider account (Anthropic, OpenAI, Google, or an OpenAI-compatible gateway such as OpenRouter, Groq or RodiumAI) with an API key and a model.
+- The connection is tested (the model must be able to call tools) before it is saved; the key is stored encrypted and never shown again (only its last 4 characters).
+- A run uses the key of the person who starts it, including a collaborator's run in someone else's project. A user without a connection cannot start a design or a spec.
+- Users pick the model and the reasoning effort (Low, Medium, High, and Max where the model has it) per prompt, from a model menu under the AI composer, next to Generate spec and in the home's prompt box (spec 45a). One key covers every model of its provider (every curated Claude, GPT or Gemini model; for an OpenAI-compatible gateway, the model IDs the user saves), so switching never asks for the key again. The last model and effort used become the defaults; Medium is the default effort.
+- One connection per user; no per-project or shared keys, no free allowance, metering, billing or spending limits, no local models (runs happen on Trigger.dev's servers).
 
 ### AI Architecture Generation
 
@@ -70,12 +79,13 @@ Ghost AI is a real-time collaborative system design workspace. Users describe a 
 - Real-time shared canvas with nodes, edges, and presence
 - AI-powered architecture generation from prompts
 - AI-powered Markdown spec generation from the canvas graph
+- Each user's own AI provider connection (bring your own key)
 - Persistent storage for project metadata and generated artifacts
 - Spec download
 
 ### Out Of Scope
 
-- Billing and subscription systems
+- Billing and subscription systems (including AI usage metering, free allowances and spending limits)
 - Enterprise permission tiers beyond owner and collaborator
 - Versioned spec history and review workflows
 - Production object storage migration
@@ -86,6 +96,6 @@ Ghost AI is a real-time collaborative system design workspace. Users describe a 
 1. A signed-in user can create and open a project.
 2. Multiple users can collaborate in the same canvas simultaneously.
 3. A user can import a prebuilt starter design into the canvas.
-4. AI can generate an architecture into the shared room from a prompt.
+4. AI can generate an architecture into the shared room from a prompt, on the starting user's own AI connection.
 5. The graph can be converted into a persisted Markdown spec.
 6. Project metadata and generated artifacts are stored in the correct layers.

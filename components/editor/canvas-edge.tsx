@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState, type KeyboardEvent } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react"
 
 import {
   BaseEdge,
@@ -16,7 +16,9 @@ import {
 import { useTranslations } from "next-intl"
 
 import { edgeMarkerUrl } from "@/components/editor/edge-markers"
+import { useIsNewEdge } from "@/hooks/use-canvas-arrivals"
 import { useCanvasPreferences } from "@/hooks/use-canvas-preferences"
+import { drawEdgeIn } from "@/lib/edge-draw-in"
 import { edgeProtocolName } from "@/lib/edge-protocols"
 import {
   edgeArrowheadsOf,
@@ -138,6 +140,15 @@ export function CanvasEdgeView({
   const [pathHovered, setPathHovered] = useState(false)
   const [labelHovered, setLabelHovered] = useState(false)
   const [editing, setEditing] = useState(false)
+  // A connection that just appeared draws itself once (spec 43).
+  const groupRef = useRef<SVGGElement>(null)
+  const isNew = useIsNewEdge(id)
+  const hasDrawnIn = useRef(false)
+  useLayoutEffect(() => {
+    if (!isNew || hasDrawnIn.current || !groupRef.current) return
+    hasDrawnIn.current = true
+    drawEdgeIn(groupRef.current)
+  }, [isNew])
 
   const [path, labelX, labelY] = edgePath(edgeRoutingOf(data), {
     sourceX,
@@ -181,6 +192,7 @@ export function CanvasEdgeView({
   return (
     <>
       <g
+        ref={groupRef}
         // `nopan` also keeps double-clicks on the edge from zooming the canvas.
         className="nopan cursor-pointer transition-opacity duration-150"
         style={{ opacity: active ? 1 : 0.55 }}
@@ -230,6 +242,7 @@ export function CanvasEdgeView({
         <circle
           key={index}
           aria-hidden
+          data-export-ignore
           cx={center.x}
           cy={center.y}
           r={END_HANDLE_DOT_RADIUS}
