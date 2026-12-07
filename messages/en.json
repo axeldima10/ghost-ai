@@ -1,0 +1,676 @@
+{
+  "common": {
+    "appName": "Ghost AI",
+    "cancel": "Cancel",
+    "close": "Close",
+    "loading": "Loading…",
+    "language": "Language",
+    "theme": {
+      "label": "Theme",
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    },
+    "errors": {
+      "generic": "Something went wrong. Please try again.",
+      "network": "We couldn't reach Ghost AI. Check your connection and try again.",
+      "unexpected": "We got an answer we didn't expect. Please try again."
+    }
+  },
+  "auth": {
+    "tagline": "Design systems together, with AI.",
+    "subtitle": "A live workspace where your team sketches architectures, with an AI architect at your side.",
+    "beats": {
+      "describe": {
+        "title": "Describe it",
+        "text": "Tell Ghost AI about the system you have in mind, in your own words."
+      },
+      "draw": {
+        "title": "See it drawn",
+        "text": "It places the components and connects them on a shared canvas."
+      },
+      "refine": {
+        "title": "Refine it together",
+        "text": "Polish it with your team in real time, then turn it into a spec."
+      }
+    },
+    "diagram": {
+      "label": "A diagram drawing itself: components appear and connect one after another.",
+      "client": "Client",
+      "api": "API",
+      "cache": "Cache",
+      "database": "Database"
+    }
+  },
+  "home": {
+    "pageTitle": "Projects",
+    "greeting": {
+      "morning": "Good morning, {name}",
+      "afternoon": "Good afternoon, {name}",
+      "evening": "Good evening, {name}",
+      "morningAnonymous": "Good morning",
+      "afternoonAnonymous": "Good afternoon",
+      "eveningAnonymous": "Good evening"
+    },
+    "guidance": "Describe the system you have in mind, and Ghost AI will draw it for you.",
+    "prompt": {
+      "label": "Describe a system",
+      "placeholder": "e.g. A URL shortener with analytics, a cache and rate limiting",
+      "hint": "Press Enter to create the project. Shift+Enter adds a line.",
+      "submit": "Create and design",
+      "creating": "Creating your project…",
+      "untitledName": "New design",
+      "failed": "We couldn't create the project. Please try again."
+    },
+    "quickStart": {
+      "title": "Quick starts",
+      "blank": {
+        "name": "Blank canvas",
+        "description": "Start from an empty canvas and draw it yourself."
+      },
+      "useTemplate": "Start a project from the {name} template"
+    },
+    "recent": {
+      "title": "Recent projects",
+      "loading": "Loading the preview…",
+      "edited": "Edited {time}",
+      "shared": "Shared with you",
+      "preview": "Preview of {name}",
+      "emptyCanvas": "Empty canvas",
+      "previewFailed": "No preview",
+      "collaborators": "{count, plural, one {# collaborator} other {# collaborators}}",
+      "moreCollaborators": "+{count}"
+    },
+    "empty": {
+      "illustration": "A few components connected on a canvas",
+      "description": "Your projects will show up here once you create your first one.",
+      "action": "Create a project"
+    }
+  },
+  "projects": {
+    "sidebar": {
+      "title": "Projects",
+      "mine": "My projects",
+      "shared": "Shared with me",
+      "emptyMine": "You don't have any projects yet.",
+      "emptyShared": "Nothing has been shared with you yet.",
+      "newProject": "New project",
+      "rename": "Rename",
+      "delete": "Delete",
+      "search": "Search projects",
+      "searchPlaceholder": "Search projects…",
+      "searchShortcut": "Press / to search",
+      "noResults": "No projects match “{query}”.",
+      "matchesElsewhere": "{count, plural, one {# match} other {# matches}} in {tab}",
+      "actions": "More actions for {name}",
+      "collapse": "Collapse the sidebar",
+      "expand": "Expand the sidebar"
+    },
+    "create": {
+      "title": "Create a project",
+      "description": "Give your new design a name. You can change it later.",
+      "nameLabel": "Project name",
+      "namePlaceholder": "e.g. Checkout system",
+      "idLabel": "Project ID:",
+      "idEmpty": "appears when you type a name",
+      "submit": "Create project"
+    },
+    "rename": {
+      "title": "Rename the project",
+      "description": "Choose a new name for <b>{name}</b>.",
+      "nameLabel": "Project name",
+      "submit": "Rename"
+    },
+    "delete": {
+      "title": "Delete this project?",
+      "description": "<b>{name}</b> and its canvas will be deleted for everyone. This can't be undone.",
+      "submit": "Delete project"
+    },
+    "errors": {
+      "invalidName": "Please give the project a name.",
+      "idTaken": "That project ID was just taken. We picked a new one — try again.",
+      "notOwner": "Only the owner of this project can change it.",
+      "notFound": "This project doesn't exist anymore."
+    },
+    "accessDenied": {
+      "title": "You can't open this project",
+      "description": "It doesn't exist, or it hasn't been shared with you. Ask its owner to invite you.",
+      "back": "Back to my projects"
+    }
+  },
+  "share": {
+    "title": "Share {name}",
+    "ownerDescription": "Invite people by email to design this project with you.",
+    "collaboratorDescription": "Only the owner of this project can choose who has access.",
+    "emailLabel": "Email address",
+    "emailPlaceholder": "name@company.com",
+    "invite": "Invite",
+    "copyLink": "Copy link",
+    "copied": "Link copied",
+    "peopleTitle": "People with access",
+    "empty": "No one else yet. Invite someone to design together.",
+    "remove": "Remove {name}",
+    "errors": {
+      "invalidEmail": "Enter a valid email address other than your own.",
+      "alreadyInvited": "This person already has access.",
+      "notOwner": "Only the owner of this project can manage access.",
+      "notFound": "This project doesn't exist anymore.",
+      "copyFailed": "We couldn't copy the link. You can copy it from the address bar."
+    }
+  },
+  "editor": {
+    "navbar": {
+      "openSidebar": "Open projects",
+      "closeSidebar": "Close projects",
+      "share": "Share",
+      "openAi": "Open Ghost AI",
+      "closeAi": "Close Ghost AI"
+    },
+    "save": {
+      "saved": "Saved",
+      "saving": "Saving…",
+      "offline": "Offline",
+      "error": "Not saved",
+      "saveNow": "Save now",
+      "errorHint": "Your latest changes aren't saved yet. Click to try again.",
+      "offlineHint": "You're offline. Your changes will be saved when you're back."
+    },
+    "templates": {
+      "title": "Start from a template",
+      "description": "Pick a ready-made diagram. Using one replaces everything on the current canvas.",
+      "notReady": "The canvas is still loading. Try again in a moment.",
+      "use": "Use template",
+      "useNamed": "Use the {name} template",
+      "preview": "Preview of the {name} template",
+      "items": {
+        "microservices": {
+          "name": "Microservices",
+          "description": "An API gateway routes clients to independent services, each with its own database, plus a shared message queue."
+        },
+        "ciCdPipeline": {
+          "name": "CI/CD pipeline",
+          "description": "From commit to production: build, tests, staging and an approval step, with alerts when something fails."
+        },
+        "eventDriven": {
+          "name": "Event-driven system",
+          "description": "Producers publish events to a central bus; independent consumers react and update their own data stores."
+        }
+      }
+    },
+    "presence": {
+      "others": "{count, plural, one {# other person} other {# other people}} in this project",
+      "more": "{count} more"
+    },
+    "workspace": {
+      "menu": {
+        "open": "Open the menu",
+        "backToProjects": "Back to projects",
+        "rename": "Rename",
+        "templates": "Templates",
+        "canvasStyle": {
+          "label": "Canvas style",
+          "sketch": "Sketch",
+          "clean": "Clean"
+        },
+        "grid": {
+          "label": "Grid",
+          "dots": "Dots",
+          "lines": "Lines",
+          "none": "None"
+        }
+      },
+      "title": {
+        "inputLabel": "Project name",
+        "renameHint": "Click to rename",
+        "errors": {
+          "invalid": "Please give the project a name.",
+          "notOwner": "Only the owner of this project can rename it.",
+          "notFound": "This project doesn't exist anymore.",
+          "network": "We couldn't reach Ghost AI. Check your connection and try again.",
+          "generic": "We couldn't rename the project. Please try again."
+        }
+      }
+    }
+  },
+  "canvas": {
+    "loading": "Loading the canvas…",
+    "error": {
+      "title": "We couldn't connect to the canvas.",
+      "description": "Check your connection, then reload the page."
+    },
+    "controls": {
+      "label": "Canvas controls",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "fitView": "Fit to screen",
+      "undo": "Undo",
+      "redo": "Redo",
+      "withShortcut": "{label} ({shortcut})",
+      "zoomReset": "Zoom {percent}% — reset to 100%"
+    },
+    "node": {
+      "placeholder": "Name this component",
+      "label": "Component name",
+      "locked": "Locked"
+    },
+    "edge": {
+      "hint": "Describe this connection",
+      "edit": "Edit the connection label: {label}",
+      "input": "Connection label"
+    },
+    "colors": {
+      "label": "Component color",
+      "names": {
+        "neutral": "Neutral",
+        "blue": "Blue",
+        "purple": "Purple",
+        "orange": "Orange",
+        "red": "Red",
+        "pink": "Pink",
+        "green": "Green",
+        "teal": "Teal"
+      }
+    },
+    "tools": {
+      "label": "Tools",
+      "names": {
+        "select": "Select",
+        "hand": "Hand",
+        "library": "Components",
+        "rectangle": "Rectangle",
+        "diamond": "Diamond",
+        "ellipse": "Ellipse",
+        "cylinder": "Cylinder",
+        "connector": "Connector",
+        "text": "Text",
+        "note": "Note"
+      },
+      "hint": "{name} — {key} or {digit}",
+      "soon": "{name} — coming soon",
+      "lock": "Keep the tool after drawing",
+      "lockHint": "Keep the tool after drawing — {key}"
+    },
+    "library": {
+      "title": "Components",
+      "close": "Close components",
+      "search": "Search components",
+      "searchPlaceholder": "Search: cache, Redis, lb…",
+      "results": "Matching components",
+      "noResults": "Nothing matches “{query}”. Try another name, like “queue” or “Postgres”.",
+      "recent": "Recently used",
+      "layout": "Layout",
+      "hint": "Click to add at the center of the view, or drag onto the canvas.",
+      "add": "Add {name}",
+      "addTech": "Add {name} ({kind})",
+      "techTitle": "{name} · {kind}",
+      "zone": "Zone",
+      "zoneHint": "A box for a region, VPC, subnet or tier. Drop components inside, or select some and press {shortcut}."
+    },
+    "help": {
+      "open": "Keyboard shortcuts",
+      "title": "Keyboard shortcuts",
+      "description": "Every tool is one key away. Shortcuts don't work while you type.",
+      "or": "or",
+      "groups": {
+        "tools": "Tools",
+        "edit": "Edit",
+        "view": "View"
+      },
+      "edit": {
+        "undo": "Undo",
+        "redo": "Redo",
+        "delete": "Delete the selection",
+        "duplicate": "Duplicate the selection",
+        "group": "Group into a zone",
+        "ungroup": "Ungroup a zone"
+      },
+      "view": {
+        "zoomIn": "Zoom in",
+        "zoomOut": "Zoom out",
+        "pan": "Move around the canvas"
+      },
+      "keys": {
+        "ctrl": "Ctrl",
+        "shift": "Shift",
+        "delete": "Delete",
+        "space": "Space",
+        "drag": "drag"
+      }
+    },
+    "components": {
+      "categories": {
+        "clients": "Clients",
+        "edge": "Edge and network",
+        "compute": "Compute",
+        "data": "Data",
+        "messaging": "Messaging",
+        "platform": "Platform",
+        "external": "External services"
+      },
+      "kinds": {
+        "web-app": "Web app",
+        "mobile-app": "Mobile app",
+        "desktop-app": "Desktop app",
+        "user": "User",
+        "admin": "Admin",
+        "dns": "DNS",
+        "cdn": "CDN",
+        "load-balancer": "Load balancer",
+        "api-gateway": "API gateway",
+        "reverse-proxy": "Reverse proxy",
+        "firewall": "Firewall / WAF",
+        "vpn": "VPN",
+        "service": "Service",
+        "function": "Serverless function",
+        "worker": "Worker",
+        "cron-job": "Cron job",
+        "container": "Container",
+        "sql-database": "SQL database",
+        "nosql-database": "NoSQL database",
+        "cache": "Cache",
+        "search-index": "Search index",
+        "object-storage": "Object storage",
+        "data-warehouse": "Data warehouse",
+        "file-system": "File system",
+        "message-queue": "Message queue",
+        "event-stream": "Event stream",
+        "pubsub-topic": "Pub/sub topic",
+        "webhook": "Webhook",
+        "auth-provider": "Auth provider",
+        "secrets-manager": "Secrets manager",
+        "monitoring": "Monitoring",
+        "logging": "Logging",
+        "feature-flags": "Feature flags",
+        "third-party-api": "Third-party API",
+        "payment-provider": "Payment provider",
+        "messaging-provider": "Email / SMS provider"
+      }
+    },
+    "properties": {
+      "title": "Properties",
+      "close": "Hide properties",
+      "summary": {
+        "node": "Component",
+        "edge": "Connection",
+        "many": "{count, plural, one {# item} other {# items}} selected",
+        "zone": "Zone",
+        "note": "Note",
+        "text": "Text"
+      },
+      "mixed": "Mixed",
+      "locked": "Locked. Unlock it to change it.",
+      "someLocked": "Locked components are left as they are.",
+      "sections": {
+        "component": "Type and technology",
+        "display": "Display",
+        "description": "Description",
+        "color": "Color",
+        "shape": "Shape",
+        "textSize": "Text size",
+        "layer": "Layer",
+        "actions": "Actions",
+        "flow": "Flow",
+        "protocol": "Protocol",
+        "action": "Action",
+        "note": "Note",
+        "routing": "Routing",
+        "stroke": "Stroke",
+        "arrowheads": "Arrowheads",
+        "zoneKind": "Kind",
+        "zoneTitle": "Title",
+        "tone": "Tone",
+        "text": "Text"
+      },
+      "kind": {
+        "label": "Component type",
+        "placeholder": "Search a type: cache, lb…",
+        "none": "Plain shape",
+        "noResults": "No type matches “{query}”."
+      },
+      "tech": {
+        "label": "Technology",
+        "placeholder": "Search or type: Redis…",
+        "none": "No technology",
+        "useText": "Use “{text}”",
+        "noResults": "No technology matches. Press Enter to use your text."
+      },
+      "description": {
+        "label": "Description",
+        "placeholder": "One line, like “TTL 10 s”"
+      },
+      "shapes": {
+        "rectangle": "Rectangle",
+        "diamond": "Diamond",
+        "circle": "Ellipse",
+        "pill": "Pill",
+        "cylinder": "Cylinder",
+        "hexagon": "Hexagon",
+        "queue": "Queue"
+      },
+      "display": {
+        "shape": "Shape",
+        "icon": "Icon",
+        "needsKind": "Pick a type to show this element as an icon."
+      },
+      "textSizes": {
+        "s": "Small",
+        "m": "Medium",
+        "l": "Large"
+      },
+      "layer": {
+        "front": "Bring to front",
+        "back": "Send to back"
+      },
+      "actions": {
+        "duplicate": "Duplicate",
+        "duplicateHint": "Duplicate — {shortcut}",
+        "lock": "Lock",
+        "unlock": "Unlock",
+        "delete": "Delete"
+      },
+      "flows": {
+        "sync": "Synchronous — waits for the answer",
+        "async": "Asynchronous — sends and moves on",
+        "stream": "Stream — a continuous flow of events",
+        "replication": "Replication — copies data both ways",
+        "dependency": "Dependency — relies on it, no direct call"
+      },
+      "flowNames": {
+        "sync": "Sync",
+        "async": "Async",
+        "stream": "Stream",
+        "replication": "Replication",
+        "dependency": "Dependency"
+      },
+      "protocol": {
+        "presets": "Common protocols",
+        "label": "Other protocol",
+        "placeholder": "Or type one: Thrift…"
+      },
+      "action": {
+        "label": "Action",
+        "placeholder": "A verb: writes orders"
+      },
+      "note": {
+        "label": "Note",
+        "placeholder": "≈ 12 ms, 5k req/s…"
+      },
+      "routings": {
+        "elbow": "Elbow",
+        "curved": "Curved",
+        "straight": "Straight"
+      },
+      "strokes": {
+        "solid": "Solid",
+        "dashed": "Dashed",
+        "dotted": "Dotted"
+      },
+      "arrowheads": {
+        "start": "Start",
+        "end": "End",
+        "swap": "Swap direction",
+        "heads": {
+          "none": "None",
+          "arrow": "Arrow",
+          "triangle": "Triangle",
+          "dot": "Dot",
+          "bar": "Bar"
+        }
+      },
+      "zone": {
+        "titlePlaceholder": "Like “eu-west-1” or “Private subnet”",
+        "ungroup": "Ungroup",
+        "ungroupHint": "Ungroup — {shortcut}",
+        "group": "Group into a zone",
+        "groupHint": "Group into a zone — {shortcut}"
+      },
+      "text": {
+        "hint": "Double-click the text to edit it."
+      }
+    },
+    "zone": {
+      "label": "Zone title",
+      "kinds": {
+        "region": "Region",
+        "availability-zone": "Availability zone",
+        "vpc": "VPC",
+        "subnet-public": "Public subnet",
+        "subnet-private": "Private subnet",
+        "cluster": "Cluster",
+        "tier": "Tier",
+        "trust-boundary": "Trust boundary",
+        "group": "Group"
+      },
+      "delete": {
+        "title": "Delete the zone only, or everything inside?",
+        "description": "{items, plural, one {# item is} other {# items are}} inside. Deleting only the zone keeps them where they are. You can undo either with Ctrl+Z.",
+        "cancel": "Cancel",
+        "zoneOnly": "Delete the zone only",
+        "everything": "Delete everything inside"
+      }
+    },
+    "note": {
+      "placeholder": "Write a decision, a trade-off or a risk",
+      "label": "Note text",
+      "tones": {
+        "info": "Note",
+        "tradeoff": "Trade-off",
+        "risk": "Risk",
+        "decision": "Decision"
+      }
+    },
+    "text": {
+      "placeholder": "Type a title",
+      "label": "Text"
+    }
+  },
+  "ai": {
+    "sidebar": {
+      "label": "AI workspace",
+      "idle": "Design and write specs with Ghost AI",
+      "working": "Ghost AI is working…",
+      "close": "Close Ghost AI",
+      "architectTab": "Architect",
+      "specsTab": "Specs",
+      "resize": "Resize the Ghost AI panel"
+    },
+    "chat": {
+      "emptyTitle": "Design with the AI Architect",
+      "emptyDescription": "Describe a system and Ghost AI sketches its architecture on the canvas.",
+      "starters": {
+        "urlShortener": "A URL shortener for 100M links a day",
+        "chatApp": "A real-time chat app for 1M daily users",
+        "ecommerce": "An online store backend with Stripe payments and order emails"
+      },
+      "placeholder": "Describe the system you want to build…",
+      "placeholderBusy": "Ghost AI is working…",
+      "inputLabel": "Message to Ghost AI and your team",
+      "send": "Send",
+      "sending": "Sending…",
+      "busy": "Ghost AI is working",
+      "hint": "Enter to send · Shift+Enter for a new line",
+      "conversation": "Conversation",
+      "you": "You",
+      "loading": "Loading messages…",
+      "loadFailed": "We couldn't load the chat.",
+      "loadEarlier": "Show earlier messages",
+      "errors": {
+        "invalid": "This message can't be sent.",
+        "notSent": "Message not sent. Try again.",
+        "notConnected": "You're not connected to the project yet. Try again in a moment.",
+        "tooLong": "Messages can be up to {max, number} characters."
+      },
+      "suggestions": "Ideas to start with"
+    },
+    "run": {
+      "updated": "Design updated: {changes}.",
+      "noChanges": "Done. The canvas needed no changes.",
+      "canceled": "The design was canceled.",
+      "timedOut": "The design took too long and was stopped. Changes made so far stay on the canvas.",
+      "failed": "The design failed. Changes made before the error stay on the canvas. Try again.",
+      "lostTrack": "We lost track of the design. Its changes keep appearing on the canvas as they're made.",
+      "startFailed": "We couldn't start the design. Try again."
+    },
+    "tally": {
+      "componentsAdded": "{count, plural, one {# component added} other {# components added}}",
+      "componentsUpdated": "{count, plural, one {# component updated} other {# components updated}}",
+      "componentsRemoved": "{count, plural, one {# component removed} other {# components removed}}",
+      "connectionsAdded": "{count, plural, one {# connection added} other {# connections added}}",
+      "connectionsRemoved": "{count, plural, one {# connection removed} other {# connections removed}}"
+    },
+    "status": {
+      "fallback": {
+        "started": "Ghost AI started working",
+        "processing": "Ghost AI is working…",
+        "complete": "Ghost AI is done",
+        "error": "Ghost AI ran into a problem"
+      },
+      "codes": {
+        "designStarted": "Ghost AI is working on “{prompt}”",
+        "designPlanning": "Planning a new design…",
+        "designReading": "Reading the canvas ({nodes, plural, one {# component} other {# components}}, {edges, plural, one {# connection} other {# connections}})…",
+        "designUpdating": "Updating the canvas: {changes}",
+        "designDone": "Done: {changes}.",
+        "designNotConfigured": "Ghost AI isn't set up correctly, so the design couldn't run.",
+        "designFailed": "Ghost AI couldn't finish this design. Changes made so far stay on the canvas.",
+        "specStarted": "Ghost AI is reading the canvas and chat…",
+        "specWriting": "Writing the technical spec…",
+        "specSaving": "Saving the technical spec…",
+        "specReady": "The technical spec is ready.",
+        "specNotConfigured": "Ghost AI isn't set up correctly, so the spec couldn't be written.",
+        "specFailed": "Ghost AI couldn't write the spec.",
+        "specSaveFailed": "Ghost AI wrote the spec but couldn't save it. Try again.",
+        "rateLimited": "Ghost AI hit the AI model's rate limit. Try again in a minute."
+      },
+      "designDoneNoChanges": "Done: no changes were needed."
+    }
+  },
+  "specs": {
+    "generate": "Generate a spec",
+    "generating": "Writing the spec…",
+    "listLabel": "Generated specs",
+    "loading": "Loading specs…",
+    "empty": "No specs yet. Generate one from your canvas and chat.",
+    "loadFailed": "We couldn't load the specs.",
+    "retry": "Try again",
+    "download": "Download",
+    "downloadNamed": "Download {fileName}",
+    "preview": {
+      "fallbackTitle": "Spec",
+      "generatedAt": "Generated {date}",
+      "loading": "Loading the spec…",
+      "empty": "This spec is empty.",
+      "loadFailed": "We couldn't load this spec. Try again.",
+      "notFound": "This spec doesn't exist anymore."
+    },
+    "run": {
+      "canvasLoading": "The canvas is still loading. Try again in a moment.",
+      "emptyCanvas": "Add components to the canvas before generating a spec.",
+      "chatUnreadable": "We couldn't read the AI chat. Try again.",
+      "startFailed": "We couldn't start the spec. Try again.",
+      "untracked": "The spec is being written, but its progress can't be shown here. Reopen the Specs tab in a minute to see it.",
+      "lostTrack": "We lost track of the spec. If it finishes, it appears in the list.",
+      "failed": "The spec couldn't be written. Try again."
+    }
+  }
+}

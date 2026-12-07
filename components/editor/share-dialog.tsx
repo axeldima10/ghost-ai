@@ -3,8 +3,9 @@
 import { useRef } from "react"
 
 import { Check, Link2, Loader2, UserPlus, Users, X } from "lucide-react"
+import { useTranslations } from "next-intl"
 
-import { EditorDialog } from "@/components/editor/editor-dialog"
+import { dialogPrimaryAction, EditorDialog } from "@/components/editor/editor-dialog"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -25,6 +26,7 @@ function CollaboratorRow({
   onRemove,
   isRemoving,
 }: CollaboratorRowProps) {
+  const t = useTranslations("share")
   const { name, email, imageUrl } = collaborator
   const label = name ?? email
 
@@ -47,7 +49,7 @@ function CollaboratorRow({
           className="hover:text-destructive"
           onClick={onRemove}
           disabled={isRemoving}
-          aria-label={`Remove ${label}`}
+          aria-label={t("remove", { name: label })}
         >
           {isRemoving ? <Loader2 className="animate-spin" /> : <X />}
         </Button>
@@ -66,6 +68,8 @@ interface ShareDialogProps {
  * the project link; collaborators get a read-only list.
  */
 export function ShareDialog({ projectName, share }: ShareDialogProps) {
+  const t = useTranslations("share")
+  const tCommon = useTranslations("common")
   const emailInputRef = useRef<HTMLInputElement>(null)
   const {
     isOpen,
@@ -91,21 +95,21 @@ export function ShareDialog({ projectName, share }: ShareDialogProps) {
         if (!open) close()
       }}
       initialFocus={isOwner ? emailInputRef : undefined}
-      title={`Share ${projectName}`}
+      title={t("title", { name: projectName })}
       description={
         isOwner
-          ? "Invite people by email to collaborate on this project."
-          : "Only the project owner can manage who has access."
+          ? t("ownerDescription")
+          : t("collaboratorDescription")
       }
       footer={
         isOwner ? (
           <Button variant="outline" onClick={() => void copyLink()}>
             {copied ? <Check /> : <Link2 />}
-            <span aria-live="polite">{copied ? "Copied!" : "Copy link"}</span>
+            <span aria-live="polite">{copied ? t("copied") : t("copyLink")}</span>
           </Button>
         ) : (
           <Button variant="outline" onClick={close}>
-            Close
+            {tCommon("close")}
           </Button>
         )
       }
@@ -113,7 +117,7 @@ export function ShareDialog({ projectName, share }: ShareDialogProps) {
       {isOwner && (
         <form id={INVITE_FORM_ID} onSubmit={invite} className="flex gap-2">
           <label htmlFor="invite-email" className="sr-only">
-            Email address
+            {t("emailLabel")}
           </label>
           <Input
             ref={emailInputRef}
@@ -121,13 +125,17 @@ export function ShareDialog({ projectName, share }: ShareDialogProps) {
             type="email"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
-            placeholder="name@example.com"
+            placeholder={t("emailPlaceholder")}
             autoComplete="off"
             disabled={isInviting}
           />
-          <Button type="submit" disabled={isInviting || email.trim() === ""}>
+          <Button
+            type="submit"
+            disabled={isInviting || email.trim() === ""}
+            className={dialogPrimaryAction}
+          >
             {isInviting ? <Loader2 className="animate-spin" /> : <UserPlus />}
-            Invite
+            {t("invite")}
           </Button>
         </form>
       )}
@@ -138,13 +146,16 @@ export function ShareDialog({ projectName, share }: ShareDialogProps) {
         </p>
       )}
 
-      <section aria-label="Collaborators" className="grid gap-2">
-        <h3 className="text-sm font-medium text-copy-secondary">
-          Collaborators
+      <section aria-labelledby="share-people-title" className="grid gap-2">
+        <h3
+          id="share-people-title"
+          className="text-sm font-medium text-copy-secondary"
+        >
+          {t("peopleTitle")}
         </h3>
         {isLoading ? (
           <div className="flex justify-center py-6 text-copy-muted">
-            <Loader2 className="size-5 animate-spin" aria-label="Loading" />
+            <Loader2 className="size-5 animate-spin" aria-label={tCommon("loading")} />
           </div>
         ) : collaborators.length > 0 ? (
           <ul className="flex max-h-64 flex-col gap-1 overflow-y-auto">
@@ -162,7 +173,7 @@ export function ShareDialog({ projectName, share }: ShareDialogProps) {
         ) : (
           <div className="flex flex-col items-center gap-2 py-6 text-sm text-copy-muted">
             <Users className="size-8" />
-            <p>No collaborators yet</p>
+            <p>{t("empty")}</p>
           </div>
         )}
       </section>

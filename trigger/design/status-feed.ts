@@ -4,8 +4,10 @@ import { logger } from "@trigger.dev/sdk"
 import { AI_STATUS_FEED_ID } from "@/lib/ai-agent"
 import {
   MAX_STATUS_TEXT_LENGTH,
+  type AiStatusCode,
   type AiStatusKind,
   type AiStatusMessage,
+  type AiStatusValues,
 } from "@/types/tasks"
 
 import { getTaskLiveblocks } from "./liveblocks-client"
@@ -20,10 +22,19 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
+/** What a status says: a message key with its values, plus English text. */
+export type StatusUpdate = {
+  code: AiStatusCode
+  values?: AiStatusValues
+  /** English fallback, for clients that do not know `code` (and the logs). */
+  text: string
+}
+
 /**
  * Writes a run's progress to the room's AI status feed, which every
- * participant's canvas shows. Like presence, status is best effort: a failed
- * write is logged and the run carries on.
+ * participant's canvas shows. Each message carries a code and values, so
+ * every participant reads it in their own language. Like presence, status is
+ * best effort: a failed write is logged and the run carries on.
  */
 export class StatusFeed {
   constructor(
@@ -77,11 +88,16 @@ export class StatusFeed {
   }
 
   /** Adds a status message for this run. */
-  async publish(kind: AiStatusKind, text: string): Promise<void> {
+  async publish(
+    kind: AiStatusKind,
+    { code, values, text }: StatusUpdate,
+  ): Promise<void> {
     const data: AiStatusMessage = {
       kind,
       task: "design",
       runId: this.runId,
+      code,
+      ...(values ? { values } : {}),
       text: text.length > MAX_STATUS_TEXT_LENGTH
         ? `${text.slice(0, MAX_STATUS_TEXT_LENGTH - 1)}…`
         : text,

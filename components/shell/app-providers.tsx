@@ -1,0 +1,33 @@
+import type { ReactNode } from "react"
+
+import { ClerkProvider } from "@clerk/nextjs"
+import { enUS, frFR } from "@clerk/localizations"
+import { NextIntlClientProvider } from "next-intl"
+import { getLocale } from "next-intl/server"
+
+import { DocumentLang } from "@/components/shell/document-lang"
+import { clerkAppearance } from "@/lib/clerk-appearance"
+import type { Locale } from "@/lib/i18n/config"
+
+const CLERK_LOCALIZATIONS = { en: enUS, fr: frFR } satisfies Record<Locale, unknown>
+
+/**
+ * Providers that depend on the request's locale: Clerk (localized) and
+ * next-intl (messages for client components). Reading the locale is dynamic,
+ * so the root layout renders this inside Suspense.
+ */
+export async function AppProviders({ children }: { children: ReactNode }) {
+  const locale = await getLocale()
+
+  return (
+    <ClerkProvider
+      appearance={clerkAppearance}
+      localization={CLERK_LOCALIZATIONS[locale]}
+    >
+      <NextIntlClientProvider>
+        <DocumentLang locale={locale} />
+        {children}
+      </NextIntlClientProvider>
+    </ClerkProvider>
+  )
+}

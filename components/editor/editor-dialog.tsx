@@ -12,6 +12,14 @@ import {
 } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
 
+/** The dialog's main action: the accent (the 10% role in ui-context.md). */
+export const dialogPrimaryAction =
+  "bg-brand text-on-brand hover:bg-brand/90 focus-visible:ring-ring/50"
+
+/** A destructive main action, in the error color. */
+export const dialogDestructiveAction =
+  "bg-error text-on-error hover:bg-error/90 focus-visible:border-error focus-visible:ring-error/30 dark:bg-error dark:hover:bg-error/90"
+
 interface EditorDialogProps extends ComponentProps<typeof Dialog> {
   title: string
   description?: ReactNode
@@ -24,7 +32,11 @@ interface EditorDialogProps extends ComponentProps<typeof Dialog> {
   children?: ReactNode
 }
 
-/** Shared dialog layout for the editor. Open state is controlled by the caller. */
+/**
+ * Shared dialog layout for the editor, on strong glass. Open state is
+ * controlled by the caller. Give the main action `dialogPrimaryAction` (or
+ * `dialogDestructiveAction`) and the others `variant="outline"`.
+ */
 export function EditorDialog({
   title,
   description,
@@ -39,12 +51,16 @@ export function EditorDialog({
       <DialogContent
         initialFocus={initialFocus ?? true}
         className={cn(
-          "gap-4 rounded-3xl border border-surface-border bg-elevated p-6 text-copy-primary ring-0",
+          // `bg-glass-strong` replaces the popover background; the shadow
+          // utility keeps the glass shadow next to the removed ring.
+          "glass-strong bg-glass-strong gap-5 rounded-3xl p-6 text-copy-primary shadow-glass ring-0",
           contentClassName,
         )}
       >
         <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
+          <DialogTitle className="text-lg font-semibold tracking-tight">
+            {title}
+          </DialogTitle>
           {description && (
             <DialogDescription className="text-copy-muted">
               {description}
@@ -53,7 +69,7 @@ export function EditorDialog({
         </DialogHeader>
         {children}
         {footer && (
-          <DialogFooter className="-mx-6 -mb-6 rounded-b-3xl border-surface-border bg-subtle/50 px-6 py-4">
+          <DialogFooter className="mx-0 mb-0 rounded-none border-t-0 bg-transparent p-0 pt-1">
             {footer}
           </DialogFooter>
         )}

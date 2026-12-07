@@ -2,38 +2,30 @@
 
 import { useEffect, useState } from "react"
 
+/** Why the content could not be read; the UI words it (`specs.preview`). */
+export type SpecContentError = "notFound" | "failed"
+
 export interface SpecContent {
   markdown: string | null
   isLoading: boolean
-  error: string | null
+  error: SpecContentError | null
 }
 
 interface ContentResult {
   url: string
   markdown: string | null
-  error: string | null
+  error: SpecContentError | null
 }
 
-/** Reads the API's `{ error }` message from a failed response, if any. */
-async function errorMessage(response: Response): Promise<string> {
-  const data: unknown = await response.json().catch(() => null)
-  if (
-    typeof data === "object" &&
-    data !== null &&
-    "error" in data &&
-    typeof data.error === "string"
-  ) {
-    return data.error
-  }
-  return `Request failed (${response.status})`
-}
+class SpecNotFoundError extends Error {}
 
 async function readSpecMarkdown(
   url: string,
   signal: AbortSignal,
 ): Promise<string> {
   const response = await fetch(url, { signal, cache: "no-store" })
-  if (!response.ok) throw new Error(await errorMessage(response))
+  if (response.status === 404) throw new SpecNotFoundError()
+  if (!response.ok) throw new Error(`Spec download failed (${response.status})`)
   return response.text()
 }
 
@@ -54,7 +46,7 @@ export function useSpecContent(url: string): SpecContent {
         setResult({
           url,
           markdown: null,
-          error: error instanceof Error ? error.message : "Could not load the spec",
+          error: error instanceof SpecNotFoundError ? "notFound" : "failed",
         })
       },
     )

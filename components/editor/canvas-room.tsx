@@ -44,7 +44,13 @@ export function CanvasRoom({
   children,
 }: CanvasRoomProps) {
   return (
-    <LiveblocksProvider authEndpoint="/api/liveblocks-auth">
+    // The Liveblocks badge (111×38px, 12px from the corner) goes bottom-left;
+    // the bottom-left chrome sits above it (`bottom-16`), clear of the
+    // help button in the bottom-right.
+    <LiveblocksProvider
+      authEndpoint="/api/liveblocks-auth"
+      badgeLocation="bottom-left"
+    >
       <RoomProvider
         id={roomId}
         initialPresence={{ cursor: null, thinking: false }}

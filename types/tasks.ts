@@ -21,12 +21,52 @@ export const AI_STATUS_KINDS = [
 export type AiStatusKind = (typeof AI_STATUS_KINDS)[number]
 
 /**
+ * What a status says, as a message key (`ai.status.codes.*` in
+ * `messages/*.json`), so each client shows it in its own language. The values
+ * each code takes are listed in `AiStatusValues`.
+ */
+export const AI_STATUS_CODES = [
+  "designStarted",
+  "designPlanning",
+  "designReading",
+  "designUpdating",
+  "designDone",
+  "designNotConfigured",
+  "designFailed",
+  "specStarted",
+  "specWriting",
+  "specSaving",
+  "specReady",
+  "specNotConfigured",
+  "specFailed",
+  "specSaveFailed",
+  "rateLimited",
+] as const
+
+export type AiStatusCode = (typeof AI_STATUS_CODES)[number]
+
+/**
+ * Values that fill a status code's message. Plain strings and numbers, so
+ * they are JSON-compatible: `prompt` (designStarted), `nodes`/`edges`
+ * (designReading), the design tally (designUpdating, designDone) and
+ * `summary` (designDone, the model's own words).
+ */
+export type AiStatusValues = Record<string, string | number>
+
+/**
  * One message in the status feed. A `type` alias: Liveblocks feed data must
  * be JSON-compatible.
  */
 export type AiStatusMessage = {
   kind: AiStatusKind
-  /** Short, user-facing description of what the AI is doing. */
+  /** What the AI is doing, as a message key; shown in each client's language. */
+  code?: AiStatusCode
+  /** Values for `code`'s message. */
+  values?: AiStatusValues
+  /**
+   * English description, written alongside `code`; the fallback for
+   * messages without a (known) code, such as those written before codes.
+   */
   text?: string
   /** Which task wrote the message. */
   task?: AiTaskKind
@@ -36,6 +76,38 @@ export type AiStatusMessage = {
 
 /** Longest status text shown; longer text is cut, not rejected. */
 export const MAX_STATUS_TEXT_LENGTH = 280
+
+/** Most values one status may carry. */
+const MAX_STATUS_VALUES = 12
+
+const STATUS_VALUE_KEY = /^[a-zA-Z]{1,32}$/
+
+function cutStatusText(text: string): string {
+  return text.length > MAX_STATUS_TEXT_LENGTH
+    ? `${text.slice(0, MAX_STATUS_TEXT_LENGTH - 1)}…`
+    : text
+}
+
+/**
+ * Checks status values: a plain object of at most `MAX_STATUS_VALUES`
+ * short keys, each a string (trimmed, cut) or a finite number. Null when
+ * anything does not fit.
+ */
+function parseStatusValues(data: unknown): AiStatusValues | null {
+  if (typeof data !== "object" || data === null || Array.isArray(data)) {
+    return null
+  }
+  const entries = Object.entries(data)
+  if (entries.length > MAX_STATUS_VALUES) return null
+  const values: AiStatusValues = {}
+  for (const [key, value] of entries) {
+    if (!STATUS_VALUE_KEY.test(key)) return null
+    if (typeof value === "string") values[key] = cutStatusText(value.trim())
+    else if (typeof value === "number" && Number.isFinite(value)) values[key] = value
+    else return null
+  }
+  return values
+}
 
 function isOneOf<T extends string>(
   values: readonly T[],
@@ -48,7 +120,8 @@ function isOneOf<T extends string>(
  * Validates a feed message's data before it is displayed. Feed data arrives
  * from the network, so its declared type is not trusted: anything that is not
  * a status message returns null. Returns a clean copy (unknown fields dropped,
- * blank text removed, long text cut).
+ * blank text removed, long text cut, an unknown code or invalid values
+ * dropped).
  */
 export function parseAiStatusMessage(data: unknown): AiStatusMessage | null {
   if (typeof data !== "object" || data === null || Array.isArray(data)) {
@@ -63,10 +136,16 @@ export function parseAiStatusMessage(data: unknown): AiStatusMessage | null {
     if (typeof record.text !== "string") return null
     const text = record.text.trim()
     if (text) {
-      message.text =
-        text.length > MAX_STATUS_TEXT_LENGTH
-          ? `${text.slice(0, MAX_STATUS_TEXT_LENGTH - 1)}…`
-          : text
+      message.text = cutStatusText(text)
+    }
+  }
+  // An unknown code or bad values only lose the code: the text still shows.
+  if (isOneOf(AI_STATUS_CODES, record.code)) {
+    const values =
+      record.values === undefined ? {} : parseStatusValues(record.values)
+    if (values) {
+      message.code = record.code
+      if (Object.keys(values).length > 0) message.values = values
     }
   }
   if (record.task !== undefined) {
@@ -85,17 +164,6 @@ export function isFinishedStatus(message: AiStatusMessage): boolean {
   return message.kind === "complete" || message.kind === "error"
 }
 
-const DEFAULT_STATUS_TEXT: Record<AiStatusKind, string> = {
-  started: "Ghost AI started working",
-  processing: "Ghost AI is working…",
-  complete: "Ghost AI finished",
-  error: "Ghost AI ran into a problem",
-}
-
-/** The text to show for a status, with a default when it has none. */
-export function statusText(message: AiStatusMessage): string {
-  return message.text ?? DEFAULT_STATUS_TEXT[message.kind]
-}
 
 // ---------------------------------------------------------------------------
 // Room chat (`AI_CHAT_FEED_ID`): messages people in the room write in the AI

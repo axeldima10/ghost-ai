@@ -27,6 +27,11 @@
 - Reference tokens through their Tailwind utility names: `bg-page`, `text-copy-primary`, `border-surface-border`, `text-brand`, etc.
 - Maintain the border radius scale: `rounded-xl` for small elements, `rounded-2xl` for cards, `rounded-3xl` for modals.
 
+## User-Facing Text
+
+- No hardcoded user-facing strings in components or hooks: every visible text, `aria-label` and `title` comes from `messages/*.json` through next-intl, in both languages. Run `npm run i18n:check` after editing messages. Hooks return reasons or codes (for example `AiChatSendError.reason`), not sentences, and components word them. Text written by background tasks for other people (status feed, run metadata) is a message code plus values (`AiStatusMessage.code`/`values`), never a sentence in one language.
+- Follow the voice guide in `ui-context.md`. Never display an API's `{ error }` text; map the failure to a translated message.
+
 ## API Routes
 
 - Validate and parse request input before any logic runs.

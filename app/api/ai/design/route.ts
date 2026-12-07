@@ -14,7 +14,8 @@ import type { designAgent } from "@/trigger/design-agent"
 
 /**
  * Starts a design generation run. Body: `{ prompt, roomId }` (`projectId`
- * optional, must equal `roomId`). Owner or collaborator only (else 404).
+ * optional, must equal `roomId`; `locale` optional, the language the AI
+ * writes labels and its summary in). Owner or collaborator only (else 404).
  * Records the run for the user and answers `202 { runId, publicToken }`; the
  * token reads this one run only, for `useRealtimeRun` in the AI sidebar.
  */
@@ -25,7 +26,7 @@ export async function POST(request: Request) {
   const input = await parseDesignRequestInput(request)
   if (!input.ok) return badRequest(input.error)
 
-  const { prompt, roomId, projectId } = input.value
+  const { prompt, roomId, projectId, locale } = input.value
   if (!(await getProjectAccess(projectId, identity))) return notFound()
 
   let runId: string
@@ -33,6 +34,7 @@ export async function POST(request: Request) {
     const handle = await tasks.trigger<typeof designAgent>("design-agent", {
       prompt,
       roomId,
+      locale,
     })
     runId = handle.id
   } catch (error) {

@@ -4,17 +4,30 @@ import { useCallback, useState } from "react"
 
 import { useRoom } from "@liveblocks/react"
 import { useRealtimeRun } from "@trigger.dev/react-hooks"
+import { useLocale, useTranslations } from "next-intl"
 
 import { useHasAiChatFeed } from "@/hooks/use-ai-chat"
+import { useAiStatusText } from "@/hooks/use-ai-status-text"
 import { AI_CHAT_FEED_ID } from "@/lib/ai-agent"
-import { ApiError, requestApi } from "@/lib/api-client"
+import {
+  requestApi,
+  requestFailure,
+  UnexpectedResponseError,
+} from "@/lib/api-client"
 import { MAX_SPEC_CHAT_MESSAGES } from "@/lib/spec-input"
 import type { generateSpec } from "@/trigger/generate-spec"
 import type { CanvasSnapshot } from "@/types/canvas"
-import { type AiChatMessage, parseAiChatMessage } from "@/types/tasks"
+import {
+  type AiChatMessage,
+  type AiStatusMessage,
+  parseAiChatMessage,
+  parseAiStatusMessage,
+} from "@/types/tasks"
 
 // Starts spec generation from the Specs tab and follows the current user's
-// run with Trigger.dev Realtime. The task stores the spec itself; when the run
+// run with Trigger.dev Realtime. The spec is written in the user's language,
+// and the run's progress (metadata codes) is shown in it. The task stores the
+// spec itself; when the run
 // ends `endedRunId` is set, so the spec list reloads. Must be used
 // inside a `RoomProvider`, above the sidebar's tab panels (they unmount when
 // the user switches tabs, and the run must keep being followed).
@@ -32,7 +45,7 @@ type ActiveRun = {
 export type SpecRun = {
   /** True from the click until the run has finished. */
   isRunning: boolean
-  /** Current phase of the run, as reported by the task. */
+  /** Current phase of the run, as reported by the task, in the user's language. */
   statusText: string | null
   /** Why the last start or run failed. */
   error: string | null
@@ -51,7 +64,7 @@ function readRunId(data: unknown): string {
   ) {
     return data.runId
   }
-  throw new ApiError("unexpected response", 502)
+  throw new UnexpectedResponseError()
 }
 
 function readToken(data: unknown): string {
@@ -64,37 +77,35 @@ function readToken(data: unknown): string {
   ) {
     return data.token
   }
-  throw new ApiError("unexpected response", 502)
+  throw new UnexpectedResponseError()
 }
 
-function readStatusText(metadata: unknown): string | null {
+/**
+ * The run's metadata (`SpecRunMetadata`: `status`, `code`, `text`) as a
+ * status message, validated like the room's status feed; null when it has
+ * none yet.
+ */
+function readStatus(metadata: unknown): AiStatusMessage | null {
   if (typeof metadata !== "object" || metadata === null) return null
-  const { text } = metadata as Record<string, unknown>
-  return typeof text === "string" && text.trim() ? text : null
+  const { status, code, text } = metadata as Record<string, unknown>
+  return parseAiStatusMessage({ kind: status, code, text })
 }
 
-/** The task's own failure message (metadata status `error`), else a generic one. */
-function failureText(metadata: unknown): string {
-  const isError =
-    typeof metadata === "object" &&
-    metadata !== null &&
-    (metadata as Record<string, unknown>).status === "error"
-  return (isError && readStatusText(metadata)) || "Spec generation failed. Try again."
-}
+/** Why a spec could not be started before any request (`specs.run.*`). */
+type SpecStartFailure = "canvasLoading" | "emptyCanvas" | "chatUnreadable"
 
-function startErrorMessage(error: unknown): string {
-  if (error instanceof SpecStartError) return error.message
-  if (error instanceof ApiError) {
-    return `Could not start the spec: ${error.message}.`
+class SpecStartError extends Error {
+  constructor(readonly reason: SpecStartFailure) {
+    super(`Spec not started: ${reason}`)
   }
-  return "Could not start the spec: the server could not be reached."
 }
-
-class SpecStartError extends Error {}
 
 export function useSpecRun(
   getCanvasSnapshot: () => CanvasSnapshot | null,
 ): SpecRun {
+  const t = useTranslations()
+  const locale = useLocale()
+  const statusText = useAiStatusText()
   const room = useRoom()
   const hasChatFeed = useHasAiChatFeed()
   /** The last run started from this client; kept after it ends. */
@@ -121,10 +132,15 @@ export function useSpecRun(
 
   let runError: string | null = null
   if (hasEnded && !finishedRun) {
-    runError = "Lost track of the spec run. If it finishes, the spec appears in the list."
+    runError = t("specs.run.lostTrack")
   } else if (finishedRun && !finishedRun.isSuccess) {
-    runError = failureText(finishedRun.metadata)
+    // The task's own failure status when it wrote one, else a generic line.
+    const status = readStatus(finishedRun.metadata)
+    runError =
+      status?.kind === "error" ? statusText(status) : t("specs.run.failed")
   }
+  const currentStatus =
+    isFollowing && !hasEnded ? readStatus(run?.metadata) : null
 
   /** The room's AI chat, oldest first, at most `MAX_SPEC_CHAT_MESSAGES`. */
   const readChatHistory = useCallback(async (): Promise<AiChatMessage[]> => {
@@ -157,13 +173,13 @@ export function useSpecRun(
     try {
       const canvas = getCanvasSnapshot()
       if (!canvas) {
-        throw new SpecStartError("The canvas is still loading. Try again in a moment.")
+        throw new SpecStartError("canvasLoading")
       }
       if (canvas.nodes.length === 0) {
-        throw new SpecStartError("Add components to the canvas before generating a spec.")
+        throw new SpecStartError("emptyCanvas")
       }
       const chatHistory = await readChatHistory().catch(() => {
-        throw new SpecStartError("Could not read the AI chat. Try again.")
+        throw new SpecStartError("chatUnreadable")
       })
 
       const runId = readRunId(
@@ -174,6 +190,7 @@ export function useSpecRun(
             chatHistory,
             nodes: canvas.nodes,
             edges: canvas.edges,
+            locale,
           },
         }),
       )
@@ -185,21 +202,30 @@ export function useSpecRun(
         )
       } catch {
         // The run is going; it just cannot be followed from here.
-        setStartError(
-          "The spec is being generated, but its progress cannot be shown. Reopen the Specs tab in a minute to see it.",
-        )
+        setStartError(t("specs.run.untracked"))
       }
       setActiveRun({ runId, token })
     } catch (failure) {
-      setStartError(startErrorMessage(failure))
+      if (failure instanceof SpecStartError) {
+        setStartError(t(`specs.run.${failure.reason}`))
+      } else {
+        const reason = requestFailure(failure)
+        setStartError(
+          reason === "network"
+            ? t("common.errors.network")
+            : reason === 404
+              ? t("projects.errors.notFound")
+              : t("specs.run.startFailed"),
+        )
+      }
     } finally {
       setIsStarting(false)
     }
-  }, [getCanvasSnapshot, readChatHistory, room.id])
+  }, [getCanvasSnapshot, readChatHistory, room.id, locale, t])
 
   return {
     isRunning: isStarting || (isFollowing && !hasEnded),
-    statusText: isFollowing && !hasEnded ? readStatusText(run?.metadata) : null,
+    statusText: currentStatus ? statusText(currentStatus) : null,
     error: startError ?? runError,
     endedRunId: hasEnded ? activeRun.runId : null,
     start,

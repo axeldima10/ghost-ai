@@ -1,6 +1,12 @@
 import type { Connection, Node } from "@xyflow/react"
 
-import { CANVAS_EDGE_TYPE, type CanvasEdge } from "@/types/canvas"
+import type { ConnectorStyle } from "@/lib/connector-defaults"
+import {
+  CANVAS_EDGE_TYPE,
+  type CanvasEdge,
+  type CanvasEdgeData,
+  type ComponentKind,
+} from "@/types/canvas"
 
 let edgeCounter = 0
 
@@ -10,8 +16,39 @@ export function createEdgeId(): string {
   return `edge-${Date.now().toString(36)}-${edgeCounter}`
 }
 
+/** Kinds whose outgoing connections are asynchronous by default. */
+const ASYNC_SOURCE_KINDS: readonly ComponentKind[] = [
+  "message-queue",
+  "event-stream",
+  "pubsub-topic",
+]
+
+export interface NewEdgeOptions {
+  /** The user's last used connector style, copied onto the edge. */
+  style?: ConnectorStyle
+  /** Kind of the node the connection starts from. */
+  sourceKind?: ComponentKind
+}
+
+/**
+ * The data of a new edge: an empty action label, the last used routing,
+ * stroke and arrowheads, and `async` when it starts from a queue or stream.
+ */
+export function newEdgeData({ style, sourceKind }: NewEdgeOptions = {}): CanvasEdgeData {
+  return {
+    label: "",
+    ...(sourceKind && ASYNC_SOURCE_KINDS.includes(sourceKind) && { flow: "async" as const }),
+    ...(style?.routing && { routing: style.routing }),
+    ...(style?.stroke && { stroke: style.stroke }),
+    ...(style?.arrowheads && { arrowheads: { ...style.arrowheads } }),
+  }
+}
+
 /** Builds a canvas edge (type `canvasEdge`) from a completed connection. */
-export function createCanvasEdge(connection: Connection): CanvasEdge {
+export function createCanvasEdge(
+  connection: Connection,
+  options?: NewEdgeOptions,
+): CanvasEdge {
   return {
     id: createEdgeId(),
     type: CANVAS_EDGE_TYPE,
@@ -19,7 +56,7 @@ export function createCanvasEdge(connection: Connection): CanvasEdge {
     target: connection.target,
     sourceHandle: connection.sourceHandle ?? null,
     targetHandle: connection.targetHandle ?? null,
-    data: { label: "" },
+    data: newEdgeData(options),
   }
 }
 
@@ -28,6 +65,31 @@ export function isValidCanvasConnection(
   connection: Pick<Connection, "source" | "target">,
 ): boolean {
   return connection.source !== connection.target
+}
+
+/**
+ * The edge with one end moved to where the user dropped it (spec 39a): its
+ * ends and handles come from the new connection; its ID, type and data (label,
+ * flow, protocol, style, arrowheads, note) stay. Null when nothing changes or
+ * the drop is refused (both ends on the same node).
+ */
+export function reconnectedEdge(edge: CanvasEdge, connection: Connection): CanvasEdge | null {
+  if (!isValidCanvasConnection(connection)) return null
+  const sourceHandle = connection.sourceHandle ?? null
+  const targetHandle = connection.targetHandle ?? null
+  const unchanged =
+    connection.source === edge.source &&
+    connection.target === edge.target &&
+    sourceHandle === (edge.sourceHandle ?? null) &&
+    targetHandle === (edge.targetHandle ?? null)
+  if (unchanged) return null
+  return {
+    ...edge,
+    source: connection.source,
+    target: connection.target,
+    sourceHandle,
+    targetHandle,
+  }
 }
 
 /** A node side, which is also the ID of the connection handle on it. */

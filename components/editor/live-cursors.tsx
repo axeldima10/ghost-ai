@@ -56,7 +56,8 @@ function LiveCursor({ connectionId }: { connectionId: number }) {
 
   return (
     <div
-      className="absolute top-0 left-0 transition-transform duration-75 ease-out"
+      // 150 ms smoothing between position updates.
+      className="absolute top-0 left-0 transition-transform duration-150 ease-out will-change-transform"
       style={{ transform: `translate(${left}px, ${top}px)` }}
     >
       <svg
@@ -75,7 +76,7 @@ function LiveCursor({ connectionId }: { connectionId: number }) {
         />
       </svg>
       <span
-        className="absolute top-4 left-4 flex max-w-40 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap text-page shadow"
+        className="absolute top-4 left-4 flex max-w-40 items-center gap-1 rounded-full border border-white/25 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-page shadow-glass"
         style={{ backgroundColor: other.color }}
       >
         <span className="truncate">{other.name}</span>

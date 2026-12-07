@@ -1,5 +1,9 @@
-import { Download } from "lucide-react"
+"use client"
+
 import type { ComponentProps } from "react"
+
+import { Download } from "lucide-react"
+import { useTranslations } from "next-intl"
 
 import { Button } from "@/components/ui/button"
 
@@ -24,6 +28,7 @@ export function SpecDownloadButton({
   size,
   className,
 }: SpecDownloadButtonProps) {
+  const t = useTranslations("specs")
   return (
     <Button
       variant={variant}
@@ -31,7 +36,7 @@ export function SpecDownloadButton({
       className={className}
       nativeButton={false}
       render={<a href={href} download={fileName} />}
-      aria-label={label ? undefined : `Download ${fileName}`}
+      aria-label={label ? undefined : t("downloadNamed", { fileName })}
     >
       <Download />
       {label}

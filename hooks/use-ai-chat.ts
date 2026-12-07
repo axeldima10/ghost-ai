@@ -90,8 +90,15 @@ export function useAiChatFeed(): AiChatFeed {
 
 function noop() {}
 
-/** Why a message could not be sent, worded for the sidebar's error line. */
-export class AiChatSendError extends Error {}
+/** Why a chat message was not sent; the UI words it (`ai.chat.errors`). */
+export type AiChatSendFailure = "invalid" | "notSent" | "notConnected" | "tooLong"
+
+/** A chat message that was not sent, with why. */
+export class AiChatSendError extends Error {
+  constructor(readonly reason: AiChatSendFailure) {
+    super(`Chat message not sent: ${reason}`)
+  }
+}
 
 export type SendAiChatMessage = {
   /** The current user's Liveblocks (Clerk) user ID; null until connected. */
@@ -132,7 +139,7 @@ export function useSendAiChatMessage(): SendAiChatMessage {
     async (draft: unknown) => {
       const message = parseAiChatMessage(draft)
       if (!message) {
-        throw new AiChatSendError("This message cannot be sent.")
+        throw new AiChatSendError("invalid")
       }
 
       if (!hasFeed) {
@@ -146,7 +153,7 @@ export function useSendAiChatMessage(): SendAiChatMessage {
       try {
         await createFeedMessage(AI_CHAT_FEED_ID, message)
       } catch {
-        throw new AiChatSendError("Message not sent. Try again.")
+        throw new AiChatSendError("notSent")
       }
     },
     [hasFeed, createFeed, createFeedMessage],
@@ -155,12 +162,10 @@ export function useSendAiChatMessage(): SendAiChatMessage {
   const send = useCallback(
     async (content: string) => {
       if (!userId || !info) {
-        throw new AiChatSendError("Not connected to the room yet.")
+        throw new AiChatSendError("notConnected")
       }
       if (content.trim().length > MAX_CHAT_MESSAGE_LENGTH) {
-        throw new AiChatSendError(
-          `Messages can be up to ${MAX_CHAT_MESSAGE_LENGTH} characters.`,
-        )
+        throw new AiChatSendError("tooLong")
       }
       await post({
         sender: {

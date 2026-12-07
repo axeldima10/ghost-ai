@@ -2,8 +2,12 @@ import {
   SVG_SHAPE_DETAILS,
   SVG_SHAPE_PATHS,
 } from "@/components/editor/node-shape"
-import type { CanvasTemplate } from "@/components/editor/starter-templates"
-import { NODE_COLORS, type CanvasNode } from "@/types/canvas"
+import { isNetworkZone, isNoteNode, isTextNode, isZoneNode } from "@/lib/canvas-nodes"
+import { readHierarchy, sizeOf } from "@/lib/canvas-zones"
+import { nodeColorOf, nodePalette } from "@/lib/node-colors"
+import { noteColors } from "@/lib/note-tones"
+import { cn } from "@/lib/utils"
+import type { CanvasSnapshot, ComponentNode } from "@/types/canvas"
 
 /** Fixed preview viewport, in SVG units. */
 const PREVIEW_WIDTH = 320
@@ -17,13 +21,18 @@ interface Box {
   height: number
 }
 
-function boxOf(node: CanvasNode): Box {
-  return {
-    x: node.position.x,
-    y: node.position.y,
-    width: node.width ?? 0,
-    height: node.height ?? 0,
-  }
+/**
+ * Absolute boxes of every node: a node inside a zone (spec 40) stores a
+ * position relative to it.
+ */
+function boxesOf(diagram: CanvasSnapshot): Map<string, Box> {
+  const { absolute } = readHierarchy(diagram.nodes)
+  return new Map(
+    diagram.nodes.map((node) => {
+      const position = absolute.get(node.id) ?? node.position
+      return [node.id, { x: position.x, y: position.y, ...sizeOf(node) }]
+    }),
+  )
 }
 
 function centerOf(box: Box) {
@@ -45,17 +54,14 @@ function boundsOf(boxes: Box[]): Box {
   }
 }
 
-function textColorOf(fill: string): string {
-  return NODE_COLORS.find((color) => color.fill === fill)?.text ?? fill
-}
-
-function PreviewNode({ node }: { node: CanvasNode }) {
-  const { x, y, width, height } = boxOf(node)
-  const { shape, color } = node.data
-  const stroke = textColorOf(color)
+function PreviewNode({ node, box }: { node: ComponentNode; box: Box }) {
+  const { x, y, width, height } = box
+  const { shape } = node.data
+  // Palette colors are CSS variables: they go in `style`, which follows the
+  // theme, not in presentation attributes.
+  const palette = nodePalette(nodeColorOf(node.data.color))
   const common = {
-    fill: color,
-    stroke,
+    style: { fill: palette.fill, stroke: palette.stroke },
     strokeWidth: 1,
     vectorEffect: "non-scaling-stroke" as const,
   }
@@ -85,7 +91,7 @@ function PreviewNode({ node }: { node: CanvasNode }) {
         />
       )
     default: {
-      // Diamond, hexagon, cylinder: the node shape's own 100×100 outline,
+      // Diamond, hexagon, cylinder, queue: the node shape's own 100×100 outline,
       // stretched to the node's box.
       const path = SVG_SHAPE_PATHS[shape]
       const detail = SVG_SHAPE_DETAILS[shape]
@@ -100,7 +106,9 @@ function PreviewNode({ node }: { node: CanvasNode }) {
           overflow="visible"
         >
           {path ? <path d={path} strokeLinejoin="round" {...common} /> : null}
-          {detail ? <path d={detail} {...common} fill="none" /> : null}
+          {detail ? (
+            <path d={detail} {...common} style={{ ...common.style, fill: "none" }} />
+          ) : null}
         </svg>
       )
     }
@@ -108,13 +116,25 @@ function PreviewNode({ node }: { node: CanvasNode }) {
 }
 
 /**
- * A static picture of a template: nodes drawn with their shape and color,
- * edges as straight lines between node centers, scaled to fit a fixed
- * viewport. No React Flow instance involved.
+ * A static picture of a diagram (a starter template or a saved canvas):
+ * zones as faint rounded frames (dashed for network boundaries), nodes drawn
+ * with their shape and color, notes as small tone-colored cards, free text
+ * as a faint bar, edges as straight lines between node centers, scaled to
+ * fit a fixed viewport. No React Flow instance involved.
  */
-export function TemplatePreview({ template }: { template: CanvasTemplate }) {
-  const boxes = new Map(template.nodes.map((node) => [node.id, boxOf(node)]))
+export function TemplatePreview({
+  diagram,
+  label,
+  className,
+}: {
+  diagram: CanvasSnapshot
+  /** Accessible name of the picture; without one it is decorative. */
+  label?: string
+  className?: string
+}) {
+  const boxes = boxesOf(diagram)
   const bounds = boundsOf([...boxes.values()])
+  const boxOf = (id: string): Box => boxes.get(id) ?? { x: 0, y: 0, width: 0, height: 0 }
   const scale = Math.min(
     (PREVIEW_WIDTH - PREVIEW_PADDING * 2) / bounds.width,
     (PREVIEW_HEIGHT - PREVIEW_PADDING * 2) / bounds.height,
@@ -126,12 +146,37 @@ export function TemplatePreview({ template }: { template: CanvasTemplate }) {
   return (
     <svg
       viewBox={`0 0 ${PREVIEW_WIDTH} ${PREVIEW_HEIGHT}`}
-      className="aspect-[16/9] w-full rounded-xl border border-surface-border bg-page"
-      role="img"
-      aria-label={`Preview of the ${template.name} template`}
+      className={cn(
+        "aspect-[16/9] w-full rounded-xl border border-surface-border bg-page",
+        className,
+      )}
+      role={label ? "img" : undefined}
+      aria-label={label || undefined}
+      aria-hidden={label ? undefined : true}
     >
       <g transform={`translate(${offsetX} ${offsetY}) scale(${scale})`}>
-        {template.edges.map((edge) => {
+        {diagram.nodes.filter(isZoneNode).map((zone) => {
+          const { x, y, width, height } = boxOf(zone.id)
+          const palette = nodePalette(nodeColorOf(zone.data.color))
+          return (
+            <rect
+              key={zone.id}
+              x={x}
+              y={y}
+              width={width}
+              height={height}
+              rx={16}
+              strokeWidth={1}
+              strokeDasharray={isNetworkZone(zone.data.zoneKind) ? "4 3" : undefined}
+              vectorEffect="non-scaling-stroke"
+              style={{
+                fill: `color-mix(in srgb, ${palette.stroke} 6%, transparent)`,
+                stroke: palette.stroke,
+              }}
+            />
+          )
+        })}
+        {diagram.edges.map((edge) => {
           const source = boxes.get(edge.source)
           const target = boxes.get(edge.target)
           if (!source || !target) return null
@@ -150,9 +195,37 @@ export function TemplatePreview({ template }: { template: CanvasTemplate }) {
             />
           )
         })}
-        {template.nodes.map((node) => (
-          <PreviewNode key={node.id} node={node} />
-        ))}
+        {diagram.nodes.map((node) => {
+          const box = boxOf(node.id)
+          if (isZoneNode(node)) return null
+          if (isNoteNode(node)) {
+            const colors = noteColors(node.data.tone)
+            return (
+              <rect
+                key={node.id}
+                {...box}
+                rx={4}
+                strokeWidth={1}
+                vectorEffect="non-scaling-stroke"
+                style={{ fill: colors.fill, stroke: colors.stroke }}
+              />
+            )
+          }
+          if (isTextNode(node)) {
+            return (
+              <rect
+                key={node.id}
+                x={box.x}
+                y={box.y + box.height / 3}
+                width={box.width * 0.8}
+                height={box.height / 3}
+                rx={4}
+                className="fill-copy-faint"
+              />
+            )
+          }
+          return <PreviewNode key={node.id} node={node} box={box} />
+        })}
       </g>
     </svg>
   )

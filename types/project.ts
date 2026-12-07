@@ -2,6 +2,8 @@
 export interface ProjectSummary {
   id: string
   name: string
+  /** Last change to the project or its saved canvas, as an ISO date. */
+  updatedAt: string
 }
 
 /** The sidebar's two lists: projects the user owns and projects shared with them. */

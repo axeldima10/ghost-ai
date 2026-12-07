@@ -3,11 +3,13 @@
 import { useState } from "react"
 
 import { FileText, Loader2, Sparkles } from "lucide-react"
+import { useTranslations } from "next-intl"
 
 import { SpecDownloadButton } from "@/components/editor/spec-download-button"
 import { SpecPreviewDialog } from "@/components/editor/spec-preview-dialog"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { useLocalDateFormat } from "@/hooks/use-local-date-format"
 import { useProjectSpecs } from "@/hooks/use-project-specs"
 import type { SpecRun } from "@/hooks/use-spec-run"
 import { specDownloadUrl } from "@/lib/spec-routes"
@@ -19,15 +21,6 @@ interface AiSpecsPanelProps {
   specRun: SpecRun
 }
 
-const createdAtFormat = new Intl.DateTimeFormat(undefined, {
-  dateStyle: "medium",
-  timeStyle: "short",
-})
-
-function formatCreatedAt(spec: ProjectSpecSummary): string {
-  return createdAtFormat.format(new Date(spec.createdAt))
-}
-
 /**
  * Specs tab: the generate action and the project's generated specs. A spec
  * opens in a preview modal; each one can be downloaded from the list or the
@@ -35,7 +28,9 @@ function formatCreatedAt(spec: ProjectSpecSummary): string {
  * ends.
  */
 export function AiSpecsPanel({ projectId, specRun }: AiSpecsPanelProps) {
-  const { specs, isLoading, error, reload } = useProjectSpecs(
+  const t = useTranslations("specs")
+  const dateFormat = useLocalDateFormat()
+  const { specs, isLoading, hasError, reload } = useProjectSpecs(
     projectId,
     specRun.endedRunId,
   )
@@ -50,12 +45,12 @@ export function AiSpecsPanel({ projectId, specRun }: AiSpecsPanelProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
       <Button
-        className="w-full bg-ai text-white hover:bg-ai/80"
+        className="w-full bg-brand text-on-brand hover:bg-brand/90"
         disabled={specRun.isRunning}
         onClick={() => void specRun.start()}
       >
         {specRun.isRunning ? <Loader2 className="animate-spin" /> : <Sparkles />}
-        {specRun.isRunning ? "Generating Spec…" : "Generate Spec"}
+        {specRun.isRunning ? t("generating") : t("generate")}
       </Button>
       {specRun.isRunning && specRun.statusText && (
         <p role="status" className="px-1 text-xs text-ai-text">
@@ -69,11 +64,11 @@ export function AiSpecsPanel({ projectId, specRun }: AiSpecsPanelProps) {
       )}
 
       <ScrollArea className="min-h-0 flex-1">
-        {error ? (
+        {hasError ? (
           <div role="alert" className="flex flex-col items-start gap-2 px-1 py-2">
-            <p className="text-xs text-error">{error}</p>
+            <p className="text-xs text-error">{t("loadFailed")}</p>
             <Button variant="outline" size="sm" onClick={reload}>
-              Try again
+              {t("retry")}
             </Button>
           </div>
         ) : isLoading && specs.length === 0 ? (
@@ -82,14 +77,12 @@ export function AiSpecsPanel({ projectId, specRun }: AiSpecsPanelProps) {
             className="flex items-center gap-2 px-1 py-2 text-xs text-copy-muted"
           >
             <Loader2 className="size-3.5 animate-spin" />
-            Loading specs…
+            {t("loading")}
           </p>
         ) : specs.length === 0 ? (
-          <p className="px-1 py-2 text-xs text-copy-muted">
-            No specs yet. Generated specs appear here.
-          </p>
+          <p className="px-1 py-2 text-xs text-copy-muted">{t("empty")}</p>
         ) : (
-          <ul className="flex flex-col gap-1.5" aria-label="Generated specs">
+          <ul className="flex flex-col gap-1.5" aria-label={t("listLabel")}>
             {specs.map((spec) => (
               <li
                 key={spec.id}
@@ -109,9 +102,10 @@ export function AiSpecsPanel({ projectId, specRun }: AiSpecsPanelProps) {
                     </span>
                     <time
                       dateTime={spec.createdAt}
+                      title={dateFormat.fullDateTime(new Date(spec.createdAt))}
                       className="block truncate text-[11px] text-copy-faint"
                     >
-                      {formatCreatedAt(spec)}
+                      {dateFormat.relative(new Date(spec.createdAt))}
                     </time>
                   </span>
                 </button>
@@ -129,7 +123,9 @@ export function AiSpecsPanel({ projectId, specRun }: AiSpecsPanelProps) {
         open={isPreviewOpen}
         spec={selected}
         downloadUrl={selected ? specDownloadUrl(projectId, selected.id) : null}
-        createdLabel={selected ? formatCreatedAt(selected) : null}
+        createdLabel={
+          selected ? dateFormat.fullDateTime(new Date(selected.createdAt)) : null
+        }
         onClose={() => setIsPreviewOpen(false)}
       />
     </div>

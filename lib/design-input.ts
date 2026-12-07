@@ -1,3 +1,5 @@
+import type { Locale } from "@/lib/i18n/config"
+import { localeSchema } from "@/lib/i18n/locale-schema"
 import { type ParseResult, readJsonObject } from "@/lib/project-input"
 
 /** Longest design prompt accepted. */
@@ -7,6 +9,8 @@ export interface DesignRequestInput {
   prompt: string
   roomId: string
   projectId: string
+  /** Language of the AI's labels and summary. */
+  locale: Locale
 }
 
 function nonEmptyString(value: unknown): value is string {
@@ -14,8 +18,9 @@ function nonEmptyString(value: unknown): value is string {
 }
 
 /**
- * Design trigger: `{ prompt, roomId }` required, `projectId` optional. The
- * room ID is the project ID, so a given `projectId` must match it.
+ * Design trigger: `{ prompt, roomId }` required, `projectId` and `locale`
+ * optional (`locale` defaults to English). The room ID is the project ID, so
+ * a given `projectId` must match it.
  */
 export async function parseDesignRequestInput(
   request: Request,
@@ -24,6 +29,10 @@ export async function parseDesignRequestInput(
   if (!body.ok) return body
 
   const { prompt, roomId, projectId } = body.value
+  const locale = localeSchema.safeParse(body.value.locale)
+  if (!locale.success) {
+    return { ok: false, error: "`locale` must be \"en\" or \"fr\"" }
+  }
   if (!nonEmptyString(prompt)) {
     return { ok: false, error: "`prompt` must be a non-empty string" }
   }
@@ -42,7 +51,15 @@ export async function parseDesignRequestInput(
   if (projectId !== undefined && roomId !== projectId) {
     return { ok: false, error: "`roomId` must be the project's room" }
   }
-  return { ok: true, value: { prompt: prompt.trim(), roomId, projectId: roomId } }
+  return {
+    ok: true,
+    value: {
+      prompt: prompt.trim(),
+      roomId,
+      projectId: roomId,
+      locale: locale.data,
+    },
+  }
 }
 
 /** Design token: `{ runId }`, required. */

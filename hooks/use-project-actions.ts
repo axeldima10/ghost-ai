@@ -3,13 +3,27 @@
 import { useState, type FormEvent } from "react"
 
 import { usePathname, useRouter } from "next/navigation"
+import { useTranslations } from "next-intl"
 
-import { ApiError, requestApi } from "@/lib/api-client"
+import { requestApi, requestFailure } from "@/lib/api-client"
 import { EDITOR_HOME_PATH, workspacePath } from "@/lib/editor-routes"
+import { savePendingStart } from "@/lib/pending-start"
+import {
+  isIdCollision,
+  isUnconfirmedFailure,
+  ownsProject,
+  postProject,
+} from "@/lib/project-create"
 import { createRoomSuffix, toProjectRoomId } from "@/lib/project-slug"
 import type { ProjectSummary } from "@/types/project"
 
 export type ProjectDialogType = "create" | "rename" | "delete"
+
+export interface CreateOptions {
+  name?: string
+  /** Starter template (`CanvasTemplate.id`) to import into the new canvas. */
+  templateId?: string
+}
 
 export interface ProjectActions {
   /** The open dialog, or null when none is open. */
@@ -25,57 +39,18 @@ export interface ProjectActions {
   roomId: string
   canSubmit: boolean
   isSubmitting: boolean
-  /** Message from the last failed request, shown in the open dialog. */
+  /** Translated message for the last failed request, shown in the open dialog. */
   error: string | null
   setName: (name: string) => void
-  openCreate: () => void
+  /**
+   * Opens the Create dialog, empty or prefilled with `name`. With
+   * `templateId`, the new workspace imports that starter template.
+   */
+  openCreate: (options?: CreateOptions) => void
   openRename: (project: ProjectSummary) => void
   openDelete: (project: ProjectSummary) => void
   close: () => void
   submit: (event?: FormEvent) => Promise<void>
-}
-
-/**
- * Whether a failed create may still have created the project on the server:
- * the request never got an answer, or the server failed while handling it.
- */
-function isUnconfirmedFailure(error: unknown): boolean {
-  return !(error instanceof ApiError) || error.status >= 500
-}
-
-function readCreatedProjectId(data: unknown): string {
-  if (
-    typeof data === "object" &&
-    data !== null &&
-    "project" in data &&
-    typeof data.project === "object" &&
-    data.project !== null &&
-    "id" in data.project &&
-    typeof data.project.id === "string"
-  ) {
-    return data.project.id
-  }
-  throw new Error("Unexpected response from the server")
-}
-
-/** Whether the signed-in user owns a project with this ID. */
-async function ownsProject(projectId: string): Promise<boolean> {
-  const data = await requestApi("/api/projects", { method: "GET" })
-  if (
-    typeof data !== "object" ||
-    data === null ||
-    !("projects" in data) ||
-    !Array.isArray(data.projects)
-  ) {
-    throw new Error("Unexpected response from the server")
-  }
-  return data.projects.some(
-    (project: unknown) =>
-      typeof project === "object" &&
-      project !== null &&
-      "id" in project &&
-      project.id === projectId
-  )
 }
 
 /**
@@ -84,6 +59,7 @@ async function ownsProject(projectId: string): Promise<boolean> {
  * data, and deleting the open workspace returns to /editor.
  */
 export function useProjectActions(): ProjectActions {
+  const t = useTranslations()
   const router = useRouter()
   const pathname = usePathname()
   const [openDialog, setOpenDialog] = useState<ProjectDialogType | null>(null)
@@ -96,6 +72,8 @@ export function useProjectActions(): ProjectActions {
   const [unconfirmedRoomId, setUnconfirmedRoomId] = useState<string | null>(
     null
   )
+  /** Starter template the Create dialog will import, if any. */
+  const [templateId, setTemplateId] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -112,8 +90,9 @@ export function useProjectActions(): ProjectActions {
     setOpenDialog(dialog)
   }
 
-  function openCreate() {
-    setName("")
+  function openCreate(options?: CreateOptions) {
+    setName(options?.name ?? "")
+    setTemplateId(options?.templateId ?? null)
     setRoomSuffix(createRoomSuffix())
     setUnconfirmedRoomId(null)
     open("create")
@@ -142,6 +121,7 @@ export function useProjectActions(): ProjectActions {
   }
 
   function openWorkspace(projectId: string) {
+    if (templateId) savePendingStart(projectId, { kind: "template", templateId })
     setUnconfirmedRoomId(null)
     setOpenDialog(null)
     router.push(workspacePath(projectId))
@@ -155,14 +135,11 @@ export function useProjectActions(): ProjectActions {
       return
     }
 
-    let data: unknown
+    let projectId: string
     try {
-      data = await requestApi("/api/projects", {
-        method: "POST",
-        body: { name: trimmedName, id: roomId },
-      })
+      projectId = await postProject(trimmedName, roomId)
     } catch (error) {
-      if (error instanceof ApiError && error.status === 409) {
+      if (isIdCollision(error)) {
         // Confirmed ID collision: a fresh suffix lets a retry succeed.
         setRoomSuffix(createRoomSuffix())
         setUnconfirmedRoomId(null)
@@ -172,7 +149,7 @@ export function useProjectActions(): ProjectActions {
       }
       throw error
     }
-    openWorkspace(readCreatedProjectId(data))
+    openWorkspace(projectId)
   }
 
   async function renameProject(project: ProjectSummary) {
@@ -196,6 +173,26 @@ export function useProjectActions(): ProjectActions {
     }
   }
 
+  /** Human wording for a failed request, in the current language. */
+  function describeFailure(caught: unknown): string {
+    switch (requestFailure(caught)) {
+      case 400:
+        return t("projects.errors.invalidName")
+      case 403:
+        return t("projects.errors.notOwner")
+      case 404:
+        return t("projects.errors.notFound")
+      case 409:
+        return t("projects.errors.idTaken")
+      case "network":
+        return t("common.errors.network")
+      case "unexpected":
+        return t("common.errors.unexpected")
+      default:
+        return t("common.errors.generic")
+    }
+  }
+
   async function submit(event?: FormEvent) {
     event?.preventDefault()
     if (!openDialog || !canSubmit) return
@@ -211,7 +208,7 @@ export function useProjectActions(): ProjectActions {
         await deleteProject(targetProject)
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Something went wrong")
+      setError(describeFailure(caught))
     } finally {
       setIsSubmitting(false)
     }

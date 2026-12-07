@@ -1,8 +1,14 @@
 "use client"
 
-import { useRef } from "react"
+import { useRef, type ReactNode } from "react"
 
-import { EditorDialog } from "@/components/editor/editor-dialog"
+import { useTranslations } from "next-intl"
+
+import {
+  dialogDestructiveAction,
+  dialogPrimaryAction,
+  EditorDialog,
+} from "@/components/editor/editor-dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import type { ProjectActions } from "@/hooks/use-project-actions"
@@ -17,14 +23,21 @@ interface ProjectDialogsProps {
 function DialogError({ message }: { message: string | null }) {
   if (!message) return null
   return (
-    <p role="alert" className="text-sm text-destructive">
+    <p role="alert" className="rounded-xl bg-error-soft px-3 py-2 text-sm text-error">
       {message}
     </p>
   )
 }
 
+/** Bold project name inside translated sentences (`<b>` in the messages). */
+const emphasis = (chunks: ReactNode) => (
+  <span className="font-medium text-copy-primary">{chunks}</span>
+)
+
 /** The Create, Rename and Delete project dialogs, driven by useProjectActions. */
 export function ProjectDialogs({ actions }: ProjectDialogsProps) {
+  const t = useTranslations("projects")
+  const tCommon = useTranslations("common")
   const createInputRef = useRef<HTMLInputElement>(null)
   const renameInputRef = useRef<HTMLInputElement>(null)
   const {
@@ -46,7 +59,7 @@ export function ProjectDialogs({ actions }: ProjectDialogsProps) {
 
   const cancelButton = (
     <Button variant="outline" onClick={close} disabled={isSubmitting}>
-      Cancel
+      {tCommon("cancel")}
     </Button>
   )
 
@@ -56,13 +69,18 @@ export function ProjectDialogs({ actions }: ProjectDialogsProps) {
         open={openDialog === "create"}
         onOpenChange={handleOpenChange}
         initialFocus={createInputRef}
-        title="Create project"
-        description="Give your new architecture workspace a name."
+        title={t("create.title")}
+        description={t("create.description")}
         footer={
           <>
             {cancelButton}
-            <Button type="submit" form={CREATE_FORM_ID} disabled={!canSubmit}>
-              Create
+            <Button
+              type="submit"
+              form={CREATE_FORM_ID}
+              disabled={!canSubmit}
+              className={dialogPrimaryAction}
+            >
+              {t("create.submit")}
             </Button>
           </>
         }
@@ -72,23 +90,23 @@ export function ProjectDialogs({ actions }: ProjectDialogsProps) {
             htmlFor="create-project-name"
             className="text-sm font-medium text-copy-secondary"
           >
-            Project name
+            {t("create.nameLabel")}
           </label>
           <Input
             ref={createInputRef}
             id="create-project-name"
             value={name}
             onChange={(event) => setName(event.target.value)}
-            placeholder="My architecture"
+            placeholder={t("create.namePlaceholder")}
             autoComplete="off"
             disabled={isSubmitting}
           />
           <p className="text-xs text-copy-muted" aria-live="polite">
-            Room ID:{" "}
+            {t("create.idLabel")}{" "}
             {roomId ? (
               <span className="font-mono text-copy-secondary">{roomId}</span>
             ) : (
-              <span className="text-copy-faint">enter a name</span>
+              <span className="text-copy-faint">{t("create.idEmpty")}</span>
             )}
           </p>
           <DialogError message={error} />
@@ -99,21 +117,21 @@ export function ProjectDialogs({ actions }: ProjectDialogsProps) {
         open={openDialog === "rename"}
         onOpenChange={handleOpenChange}
         initialFocus={renameInputRef}
-        title="Rename project"
-        description={
-          <>
-            Choose a new name for{" "}
-            <span className="font-medium text-copy-primary">
-              {targetProject?.name}
-            </span>
-            .
-          </>
-        }
+        title={t("rename.title")}
+        description={t.rich("rename.description", {
+          name: targetProject?.name ?? "",
+          b: emphasis,
+        })}
         footer={
           <>
             {cancelButton}
-            <Button type="submit" form={RENAME_FORM_ID} disabled={!canSubmit}>
-              Rename
+            <Button
+              type="submit"
+              form={RENAME_FORM_ID}
+              disabled={!canSubmit}
+              className={dialogPrimaryAction}
+            >
+              {t("rename.submit")}
             </Button>
           </>
         }
@@ -123,7 +141,7 @@ export function ProjectDialogs({ actions }: ProjectDialogsProps) {
             htmlFor="rename-project-name"
             className="text-sm font-medium text-copy-secondary"
           >
-            Project name
+            {t("rename.nameLabel")}
           </label>
           <Input
             ref={renameInputRef}
@@ -140,24 +158,20 @@ export function ProjectDialogs({ actions }: ProjectDialogsProps) {
       <EditorDialog
         open={openDialog === "delete"}
         onOpenChange={handleOpenChange}
-        title="Delete project"
-        description={
-          <>
-            <span className="font-medium text-copy-primary">
-              {targetProject?.name}
-            </span>{" "}
-            will be permanently deleted. This cannot be undone.
-          </>
-        }
+        title={t("delete.title")}
+        description={t.rich("delete.description", {
+          name: targetProject?.name ?? "",
+          b: emphasis,
+        })}
         footer={
           <>
             {cancelButton}
             <Button
-              variant="destructive"
               onClick={() => submit()}
+              className={dialogDestructiveAction}
               disabled={!canSubmit}
             >
-              Delete
+              {t("delete.submit")}
             </Button>
           </>
         }
