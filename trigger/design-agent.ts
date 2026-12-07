@@ -1,23 +1,17 @@
 import { logger, task } from "@trigger.dev/sdk"
-import { APICallError, generateText, isStepCount, RetryError } from "ai"
+import { APICallError, RetryError } from "ai"
 
-import { aiModel } from "@/lib/ai-model"
 import { centerOfBox, type Point } from "@/lib/canvas-layout"
 import type { Locale } from "@/lib/i18n/config"
 import { isComponentNode } from "@/lib/canvas-nodes"
 import { readHierarchy } from "@/lib/canvas-zones"
+import { hasDesignIssues, type DesignIssues } from "@/lib/design-review"
 import type { CanvasNode } from "@/types/canvas"
 import { MAX_STATUS_TEXT_LENGTH } from "@/types/tasks"
 
 import { AgentPresence } from "./design/agent-presence"
-import {
-  createCanvasTools,
-  createTally,
-  describeCanvas,
-  readCanvas,
-  type DesignTally,
-} from "./design/canvas-tools"
-import { designInstructions, designPrompt } from "./design/instructions"
+import { readCanvas, type DesignTally } from "./design/canvas-tools"
+import { runDesign } from "./design/run-design"
 import { StatusFeed, type StatusUpdate } from "./design/status-feed"
 
 export const DESIGN_AGENT_TASK_ID = "design-agent"
@@ -38,14 +32,12 @@ export interface DesignAgentPayload {
 export interface DesignAgentOutput extends DesignTally {
   /** The model's own summary of what it changed. */
   summary: string
+  /**
+   * What the final review could not fix (spec 41); clients list it after
+   * the summary, in their own language.
+   */
+  issues: DesignIssues
 }
-
-/**
- * Most model calls per run. Each step is one call that may make several tool
- * calls, so this bounds both cost and runtime (Gemini's free tier allows only
- * a few requests per minute).
- */
-const MAX_STEPS = 8
 
 /** Longest part of the prompt quoted in the status feed. */
 const MAX_QUOTED_PROMPT = 120
@@ -68,11 +60,30 @@ function describeTally(tally: DesignTally): string {
     [tally.nodesUpdated, "node", "updated"],
     [tally.nodesDeleted, "node", "deleted"],
     [tally.edgesAdded, "edge", "added"],
+    [tally.edgesUpdated, "edge", "updated"],
     [tally.edgesDeleted, "edge", "deleted"],
+    [tally.zonesAdded, "zone", "added"],
+    [tally.notesAdded, "note", "added"],
   ]
   return parts
     .filter(([count]) => count > 0)
     .map(([count, noun, verb]) => `${count} ${noun}${count === 1 ? "" : "s"} ${verb}`)
+    .join(", ")
+}
+
+/**
+ * "1 connection without an action, 2 overlaps", or "" when the review left
+ * nothing. English, for the logs and the status text fallback.
+ */
+function describeIssues(issues: DesignIssues): string {
+  const parts: [number, string][] = [
+    [issues.unlabeledEdges, "connection(s) without an action"],
+    [issues.overlaps, "overlap(s)"],
+    [issues.zoneConflicts, "zone conflict(s)"],
+  ]
+  return parts
+    .filter(([count]) => count > 0)
+    .map(([count, what]) => `${count} ${what}`)
     .join(", ")
 }
 
@@ -118,8 +129,8 @@ function failureStatus(error: unknown): StatusUpdate {
 
 /**
  * Design generation. Gemini reads the prompt and the current canvas and edits
- * the canvas through tools (add, move, resize, update and delete nodes; add
- * and delete edges) that write to the room with Liveblocks' `mutateFlow`, so
+ * the canvas through tools (components, edges, zones and notes; see
+ * `design/canvas-tools.ts`) that write to the room with Liveblocks' `mutateFlow`, so
  * every participant sees each change as it happens. While it runs, the agent
  * appears in the room as "Ghost AI" (thinking, with a cursor on what it is
  * editing) and posts progress to the room's AI status feed as message codes,
@@ -138,8 +149,8 @@ export const designAgent = task({
     const { prompt, roomId, locale = "en" } = payload
     const presence = new AgentPresence(roomId)
     const status = new StatusFeed(roomId, ctx.run.id)
-    const tally = createTally()
-
+    /** The counts so far, for the failure log. */
+    let progress: DesignTally | undefined
     logger.info("Design agent started", { roomId, prompt, locale })
     await status.prepare()
     const quoted = quote(prompt)
@@ -164,31 +175,32 @@ export const designAgent = task({
       )
 
       let lastReported = ""
-      const result = await generateText({
-        model: aiModel,
-        instructions: designInstructions(locale),
-        prompt: designPrompt(prompt, describeCanvas(canvas.nodes, canvas.edges)),
-        tools: createCanvasTools({ roomId, presence, tally }),
-        // One tool call at a time: each edit sees the previous one's result,
-        // so layout never places two new nodes in the same free cell.
-        toolCallConcurrency: 1,
-        stopWhen: isStepCount(MAX_STEPS),
-        abortSignal: signal,
-        onStepEnd: async () => {
-          const progress = describeTally(tally)
-          if (progress && progress !== lastReported) {
-            lastReported = progress
+      const { tally, summary, steps, review } = await runDesign({
+        prompt,
+        roomId,
+        locale,
+        canvas,
+        presence,
+        signal,
+        onStepEnd: async (tally) => {
+          progress = tally
+          const changes = describeTally(tally)
+          if (changes && changes !== lastReported) {
+            lastReported = changes
             await status.publish("processing", {
               code: "designUpdating",
               values: { ...tally },
-              text: `Updating the canvas: ${progress}`,
+              text: `Updating the canvas: ${changes}`,
             })
           }
         },
       })
 
       const changes = describeTally(tally)
-      const summary = result.text.trim()
+      const issues = describeIssues(review.issues)
+      const text = changes
+        ? `Done: ${changes}.${summary ? ` ${summary}` : ""}`
+        : summary || "Done: no changes were needed."
       await status.publish("complete", {
         code: "designDone",
         values: {
@@ -196,18 +208,26 @@ export const designAgent = task({
           ...(summary
             ? { summary: summary.slice(0, MAX_STATUS_TEXT_LENGTH) }
             : {}),
+          // Only the counts that are not zero (status values are capped).
+          ...Object.fromEntries(
+            Object.entries(review.issues).filter(([, count]) => count > 0),
+          ),
         },
-        text: changes
-          ? `Done: ${changes}.${summary ? ` ${summary}` : ""}`
-          : summary || "Done: no changes were needed.",
+        text: hasDesignIssues(review.issues) ? `${text} To check: ${issues}.` : text,
       })
-      logger.info("Design agent finished", { roomId, ...tally })
-      return { ...tally, summary }
+      logger.info("Design agent finished", {
+        roomId,
+        steps,
+        ...tally,
+        fixed: review.fixed,
+        issues: review.details,
+      })
+      return { ...tally, summary, issues: review.issues }
     } catch (error) {
       logger.error("Design agent failed", {
         roomId,
         error: error instanceof Error ? error.message : String(error),
-        ...tally,
+        ...progress,
       })
       await status.publish("error", failureStatus(error))
       throw error

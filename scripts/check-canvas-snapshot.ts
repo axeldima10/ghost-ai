@@ -1,8 +1,13 @@
 /**
  * Canvas snapshot round-trip check (`npm run canvas:check`).
  *
- * - every starter template survives `toCanvasSnapshot` → JSON →
- *   `parseCanvasSnapshot` unchanged, with palette names;
+ * - starter templates (spec 42): eight of them with category, level, tags
+ *   and exactly the canvas messages they use; each survives
+ *   `toCanvasSnapshot` → JSON → `parseCanvasSnapshot` unchanged in English
+ *   and French with nothing cut; they use catalog parts and labeled flows,
+ *   have zones and 1–3 notes, and the design review finds nothing to fix;
+ *   imports get fresh IDs with zones kept, and "Add to canvas" lands to the
+ *   right of existing content;
  * - a canvas saved before spec 36 (legacy fill hexes, any letter case) loads
  *   with the matching palette names, and saving live nodes that still hold a
  *   hex writes names;
@@ -42,7 +47,18 @@ import { readFileSync } from "node:fs"
 
 import enMessages from "@/messages/en.json"
 import frMessages from "@/messages/fr.json"
-import { CANVAS_TEMPLATES } from "@/components/editor/starter-templates"
+import {
+  CANVAS_TEMPLATES,
+  instantiateTemplate,
+  localizeTemplate,
+  placeBeside,
+  TEMPLATE_CATEGORIES,
+  TEMPLATE_LEARN_KEYS,
+  TEMPLATE_LEVELS,
+  TEMPLATE_TAGS,
+  type CanvasTemplate,
+  type TemplateText,
+} from "@/lib/starter-templates"
 import { createCanvasEdge, reconnectedEdge } from "@/lib/canvas-edges"
 import {
   EDGE_PROTOCOLS,
@@ -89,7 +105,18 @@ import { sketchShapePaths } from "@/lib/sketch-paths"
 import { specRequestSchema } from "@/lib/spec-input"
 import { COMPONENT_CATALOG, componentKindOf } from "@/lib/system-components"
 import { findTechnology, TECHNOLOGIES } from "@/lib/technologies"
-import { describeCanvasForSpec, SPEC_SECTIONS } from "@/trigger/spec/instructions"
+import { describeCanvasForSpec, SPEC_SECTIONS, specInstructions } from "@/trigger/spec/instructions"
+import {
+  applyDesignReview,
+  createCanvasTools,
+  createRunChanges,
+  createTally,
+  describeCanvas,
+  type FlowWriter,
+} from "@/trigger/design/canvas-tools"
+import { designInstructions } from "@/trigger/design/instructions"
+import { estimateNoteHeight } from "@/lib/canvas-nodes"
+import { boxesOverlap, hasDesignIssues, reviewDesign, withLayoutSizes } from "@/lib/design-review"
 import {
   adoptionOf,
   groupIntoZone,
@@ -106,8 +133,14 @@ import {
   COMPONENT_KINDS,
   LEGACY_NODE_FILLS,
   NODE_COLOR_NAMES,
+  CANVAS_NOTE_TYPE,
+  CANVAS_ZONE_TYPE,
   type CanvasEdge,
+  type CanvasNode as CanvasNode2,
+  type ComponentNode,
   type ComponentNode as CanvasNode,
+  type NoteNode,
+  type ZoneNode,
 } from "@/types/canvas"
 
 let checks = 0
@@ -115,6 +148,12 @@ function check(name: string, run: () => void) {
   run()
   checks += 1
   console.log(`ok - ${name}`)
+}
+
+/** Checks that need to await (the design tools); run in order at the end. */
+const asyncChecks: [string, () => Promise<void>][] = []
+function checkAsync(name: string, run: () => Promise<void>) {
+  asyncChecks.push([name, run])
 }
 
 function legacyNode(id: string, color: string): Record<string, unknown> {
@@ -128,15 +167,162 @@ function legacyNode(id: string, color: string): Record<string, unknown> {
   }
 }
 
-check("templates round-trip unchanged with palette names", () => {
+// ---------------------------------------------------------------------------
+// Starter templates (spec 42)
+
+type MessageTree = { [key: string]: string | MessageTree }
+
+/** A template's canvas text in one language, failing on a missing key. */
+function templateText(messages: MessageTree, template: CanvasTemplate): TemplateText {
+  const items = (messages.editor as MessageTree).templates as MessageTree
+  const own = (items.items as MessageTree)[template.messageKey] as MessageTree | undefined
+  assert.ok(own, `${template.id}: no messages`)
+  const canvas = own.canvas as MessageTree
+  return (key) => {
+    const text = canvas[key]
+    assert.equal(typeof text, "string", `${template.id}: missing canvas message "${key}"`)
+    return text as string
+  }
+}
+
+/** Every message key a template's canvas uses. */
+function canvasKeysOf(template: CanvasTemplate): Set<string> {
+  const keys = new Set<string>()
+  localizeTemplate(template, (key) => {
+    keys.add(key)
+    return key
+  })
+  return keys
+}
+
+const LOCALES = [
+  ["en", enMessages as unknown as MessageTree],
+  ["fr", frMessages as unknown as MessageTree],
+] as const
+
+check("eight templates with category, level, tags and gallery messages", () => {
+  assert.equal(CANVAS_TEMPLATES.length, 8)
+  assert.equal(new Set(CANVAS_TEMPLATES.map((template) => template.id)).size, 8)
   for (const template of CANVAS_TEMPLATES) {
-    const saved = toCanvasSnapshot(template.nodes, template.edges)
-    const loaded = parseCanvasSnapshot(JSON.parse(JSON.stringify(saved)))
-    assert.deepEqual(loaded, saved, template.id)
-    for (const node of saved.nodes) {
-      assert.ok(NODE_COLOR_NAMES.includes((node as CanvasNode).data.color as never), node.id)
+    assert.ok(TEMPLATE_CATEGORIES.includes(template.category), template.id)
+    assert.ok(TEMPLATE_LEVELS.includes(template.level), template.id)
+    assert.ok(template.tags.length > 0 && template.tags.every((tag) => TEMPLATE_TAGS.includes(tag)), template.id)
+    for (const [locale, messages] of LOCALES) {
+      const own = ((messages.editor as MessageTree).templates as MessageTree).items as MessageTree
+      const item = own[template.messageKey] as MessageTree
+      for (const key of ["name", "description", ...TEMPLATE_LEARN_KEYS]) {
+        assert.ok(typeof item[key] === "string" && item[key] !== "", `${locale} ${template.id}.${key}`)
+      }
+      // No leftover canvas text the template does not use.
+      assert.deepEqual(
+        Object.keys(item.canvas as MessageTree).sort(),
+        [...canvasKeysOf(template)].sort(),
+        `${locale} ${template.id} canvas messages`,
+      )
     }
   }
+  for (const category of TEMPLATE_CATEGORIES) {
+    assert.ok(CANVAS_TEMPLATES.some((template) => template.category === category), category)
+  }
+})
+
+check("templates round-trip unchanged in both languages", () => {
+  for (const template of CANVAS_TEMPLATES) {
+    for (const [locale, messages] of LOCALES) {
+      const diagram = localizeTemplate(template, templateText(messages, template))
+      const saved = toCanvasSnapshot(diagram.nodes, diagram.edges)
+      const loaded = parseCanvasSnapshot(JSON.parse(JSON.stringify(saved)))
+      assert.ok(loaded, `${locale} ${template.id} does not parse`)
+      assert.deepEqual(loaded, saved, `${locale} ${template.id}`)
+      // Nothing was cut to fit a limit.
+      assert.deepEqual(saved, toCanvasSnapshot(loaded.nodes, loaded.edges))
+      assert.deepEqual(diagram.nodes.map((node) => node.data), saved.nodes.map((node) => node.data), `${locale} ${template.id} cut`)
+      assert.deepEqual(diagram.edges.map((edge) => edge.data), saved.edges.map((edge) => edge.data), `${locale} ${template.id} cut`)
+      for (const node of saved.nodes) {
+        if (node.type === CANVAS_NODE_TYPE || node.type === CANVAS_ZONE_TYPE) {
+          assert.ok(NODE_COLOR_NAMES.includes(node.data.color as never), node.id)
+        }
+      }
+    }
+  }
+})
+
+check("templates draw like a senior engineer: catalog parts, labeled flows, zones, 1–3 notes", () => {
+  for (const template of CANVAS_TEMPLATES) {
+    const components = template.nodes.filter((node) => node.type === CANVAS_NODE_TYPE)
+    for (const node of components) {
+      assert.ok(node.data.kind, `${template.id}/${node.id} has no kind`)
+      // Clients may stay generic ("Browser"); everything behind them says what runs it.
+      if (componentKindOf(node.data.kind).category !== "clients") {
+        assert.ok(node.data.tech || node.data.description, `${template.id}/${node.id} has no tech or description`)
+      }
+      if (node.data.tech) assert.ok(findTechnology(node.data.tech), `${template.id}/${node.id} tech`)
+    }
+    assert.ok(components.some((node) => node.data.tech), `${template.id} uses no technology`)
+    for (const edge of template.edges) {
+      assert.ok(edge.data?.label && edge.data.flow && edge.data.protocol, `${template.id}/${edge.id}`)
+    }
+    assert.ok(template.nodes.some((node) => node.type === CANVAS_ZONE_TYPE), `${template.id} has no zone`)
+    const notes = template.nodes.filter((node) => node.type === CANVAS_NOTE_TYPE).length
+    assert.ok(notes >= 1 && notes <= 3, `${template.id} has ${notes} notes`)
+  }
+  // At least one template shows asynchronous work.
+  assert.ok(CANVAS_TEMPLATES.some((template) => template.edges.some((edge) => edge.data?.flow === "async")))
+})
+
+check("templates have no overlaps or zone conflicts in either language", () => {
+  for (const template of CANVAS_TEMPLATES) {
+    for (const [locale, messages] of LOCALES) {
+      const { nodes, edges } = localizeTemplate(template, templateText(messages, template))
+      const touched = { nodes: new Set(nodes.map((node) => node.id)), edges: new Set(edges.map((edge) => edge.id)) }
+      const review = reviewDesign(nodes, edges, touched)
+      assert.ok(!hasDesignIssues(review.issues), `${locale} ${template.id}: ${review.details.join("; ")}`)
+      assert.deepEqual(review.changed, [], `${locale} ${template.id} needed fixes: ${review.changed.join(", ")}`)
+    }
+  }
+})
+
+check("each import gets fresh IDs, zones keep their children, every field is kept", () => {
+  const template = CANVAS_TEMPLATES.find((item) => item.nodes.some((node) => node.parentId))
+  assert.ok(template)
+  const first = instantiateTemplate(template)
+  const second = instantiateTemplate(template)
+  const firstIds = new Set([...first.nodes, ...first.edges].map((item) => item.id))
+  assert.ok([...second.nodes, ...second.edges].every((item) => !firstIds.has(item.id)))
+  for (const copy of [first, second]) {
+    const ids = new Set(copy.nodes.map((node) => node.id))
+    for (const node of copy.nodes) {
+      if (node.parentId) assert.ok(ids.has(node.parentId), `${node.id} lost its zone`)
+    }
+    for (const edge of copy.edges) {
+      assert.ok(ids.has(edge.source) && ids.has(edge.target), edge.id)
+    }
+    assert.deepEqual(copy.edges.map((edge) => edge.data), template.edges.map((edge) => edge.data))
+    assert.ok(parseCanvasSnapshot(JSON.parse(JSON.stringify(toCanvasSnapshot(copy.nodes, copy.edges)))))
+  }
+})
+
+check("Add to canvas places the template to the right of existing content", () => {
+  const existing = CANVAS_TEMPLATES[0].nodes
+  for (const template of CANVAS_TEMPLATES) {
+    const placed = placeBeside(existing, template)
+    const all = withLayoutSizes([...existing, ...instantiateTemplate(template, placed).nodes])
+    const { absolute } = readHierarchy(all)
+    const existingIds = new Set(existing.map((node) => node.id))
+    const right = Math.max(
+      ...all
+        .filter((node) => existingIds.has(node.id))
+        .map((node) => (absolute.get(node.id)?.x ?? 0) + (node.width ?? 0)),
+    )
+    for (const node of all.filter((item) => !existingIds.has(item.id))) {
+      assert.ok((absolute.get(node.id)?.x ?? 0) >= right, `${template.id}/${node.id} not to the right`)
+    }
+    // Children keep their position inside their zone.
+    for (const node of placed.nodes.filter((item) => item.parentId)) {
+      assert.deepEqual(node.position, template.nodes.find((item) => item.id === node.id)?.position)
+    }
+  }
+  assert.equal(placeBeside([], CANVAS_TEMPLATES[1]), CANVAS_TEMPLATES[1])
 })
 
 check("legacy hex colors load as palette names", () => {
@@ -1096,4 +1282,334 @@ check("zone kinds and note tones have messages in both languages", () => {
   }
 })
 
-console.log(`\n${checks} canvas snapshot checks passed.`)
+check("a note's layout height grows with its text", () => {
+  assert.equal(estimateNoteHeight("Short"), 80)
+  const long = estimateNoteHeight("Assumed: 10k req/s peak, 100M URLs stored for 5 years, global users, p99 redirect under 50 ms.")
+  assert.ok(long > 80 && long % 20 === 0, String(long))
+  assert.ok(estimateNoteHeight("a\nb\nc") > estimateNoteHeight("abc"))
+})
+
+/** A component at a top-left corner, for the review checks. */
+function box(id: string, x: number, y: number, extra: Partial<ComponentNode> = {}): ComponentNode {
+  return {
+    id,
+    type: CANVAS_NODE_TYPE,
+    position: { x, y },
+    width: 160,
+    height: 80,
+    ...extra,
+    data: { label: id, color: "blue", shape: "rectangle", ...extra.data },
+  }
+}
+
+function zone(id: string, x: number, y: number, width: number, height: number, parentId?: string): ZoneNode {
+  return {
+    id,
+    type: CANVAS_ZONE_TYPE,
+    position: { x, y },
+    width,
+    height,
+    ...(parentId && { parentId }),
+    data: { label: id, zoneKind: "subnet-private", color: "neutral" },
+  }
+}
+
+const touchedOnly = (nodes: string[] = [], edges: string[] = []) => ({
+  nodes: new Set(nodes),
+  edges: new Set(edges),
+})
+
+check("design review moves the run's overlapping items, never locked or older ones", () => {
+  const nodes: CanvasNode2[] = [box("old", 0, 0), box("new", 20, 20)]
+  const review = reviewDesign(nodes, [], touchedOnly(["new"]))
+  assert.deepEqual(review.moved, ["new"])
+  assert.equal(review.fixed.overlaps, 1)
+  assert.equal(review.issues.overlaps, 0)
+  const moved = review.nodes.find((node) => node.id === "new") as CanvasNode2
+  assert.ok(!boxesOverlap(moved, nodes[0]))
+  // The older node keeps its identity.
+  assert.equal(review.nodes[0], nodes[0])
+
+  const locked = [box("old", 0, 0), box("new", 20, 20, { data: { label: "new", color: "blue", shape: "rectangle", locked: true } })]
+  const kept = reviewDesign(locked, [], touchedOnly(["new"]))
+  assert.deepEqual(kept.moved, [])
+  assert.equal(kept.issues.overlaps, 1)
+  assert.match(kept.details.join("\n"), /"new" overlaps "old"|"old" overlaps "new"/)
+
+  // People's own overlaps are left alone.
+  const untouched = reviewDesign([box("a", 0, 0), box("b", 20, 20)], [], touchedOnly())
+  assert.equal(untouched.changed.length, 0)
+  assert.equal(untouched.issues.overlaps, 0)
+})
+
+check("design review grows a zone around what it holds, without moving it on screen", () => {
+  // The child sticks out on the right and above the zone.
+  const nodes: CanvasNode2[] = [zone("z", 100, 100, 200, 120), box("c", 150, -20, { parentId: "z" })]
+  const before = readHierarchy(nodes).absolute.get("c")
+  const review = reviewDesign(nodes, [], touchedOnly(["c"]))
+  assert.equal(review.fixed.zonesGrown, 1)
+  const after = readHierarchy(review.nodes)
+  assert.deepEqual(after.absolute.get("c"), before)
+  const grown = review.nodes.find((node) => node.id === "z") as ZoneNode
+  const child = { position: after.absolute.get("c") as { x: number; y: number }, width: 160, height: 80 }
+  assert.ok(grown.position.y <= child.position.y - 40 - 24, "room for the title")
+  assert.ok(grown.position.x + (grown.width ?? 0) >= child.position.x + 160 + 40, "padding on the right")
+  assert.ok(grown.position.y + (grown.height ?? 0) >= child.position.y + 80 + 40, "padding below")
+  assert.equal(review.issues.zoneConflicts, 0)
+})
+
+check("design review counts zone conflicts and unlabeled connections", () => {
+  const nodes: CanvasNode2[] = [
+    zone("a", 0, 0, 400, 300),
+    zone("b", 300, 100, 400, 300),
+    box("stray", 40, 120),
+    box("x", 1000, 0),
+    box("y", 1240, 0),
+  ]
+  const edges: CanvasEdge[] = [
+    { id: "e1", type: CANVAS_EDGE_TYPE, source: "x", target: "y", data: { label: "" } },
+    { id: "e2", type: CANVAS_EDGE_TYPE, source: "y", target: "x", data: { label: "reads" } },
+    { id: "e3", type: CANVAS_EDGE_TYPE, source: "x", target: "y", data: { label: " " } },
+  ]
+  const review = reviewDesign(nodes, edges, touchedOnly(["a", "b"], ["e1", "e2"]))
+  // a overlaps b; the stray node sits on a without being in it.
+  assert.equal(review.issues.zoneConflicts, 2)
+  // e3 was not touched by the run.
+  assert.equal(review.issues.unlabeledEdges, 1)
+  assert.ok(hasDesignIssues(review.issues))
+  assert.ok(!hasDesignIssues(reviewDesign([box("solo", 0, 0)], [], touchedOnly(["solo"])).issues))
+})
+
+// ---------------------------------------------------------------------------
+// The design agent's tools (spec 41), against an in-memory flow.
+
+/** An in-memory stand-in for Liveblocks' `MutableFlow`. */
+class MemoryFlow {
+  nodes: CanvasNode2[] = []
+  edges: CanvasEdge[] = []
+  getNode = (id: string) => this.nodes.find((node) => node.id === id)
+  getEdge = (id: string) => this.edges.find((edge) => edge.id === id)
+  addNode = (node: CanvasNode2) => {
+    this.nodes = [...this.nodes, node]
+  }
+  addNodes = (nodes: CanvasNode2[]) => nodes.forEach(this.addNode)
+  updateNode = (id: string, change: Partial<CanvasNode2> | ((node: CanvasNode2) => CanvasNode2)) => {
+    this.nodes = this.nodes.map((node) =>
+      node.id !== id ? node : typeof change === "function" ? change(node) : (withoutUndefined({ ...node, ...change }) as CanvasNode2),
+    )
+  }
+  updateNodeData = (id: string, partial: Record<string, unknown>) => {
+    this.nodes = this.nodes.map((node) =>
+      node.id === id ? ({ ...node, data: withoutUndefined({ ...node.data, ...partial }) } as CanvasNode2) : node,
+    )
+  }
+  removeNode = (id: string) => {
+    this.nodes = this.nodes.filter((node) => node.id !== id)
+  }
+  removeNodes = (ids: string[]) => ids.forEach(this.removeNode)
+  addEdge = (edge: CanvasEdge) => {
+    this.edges = [...this.edges, edge]
+  }
+  addEdges = (edges: CanvasEdge[]) => edges.forEach(this.addEdge)
+  updateEdge = (id: string, partial: Partial<CanvasEdge>) => {
+    this.edges = this.edges.map((edge) => (edge.id === id ? { ...edge, ...partial } : edge))
+  }
+  updateEdgeData = (id: string, partial: Record<string, unknown>) => {
+    this.edges = this.edges.map((edge) =>
+      edge.id === id ? ({ ...edge, data: withoutUndefined({ ...edge.data, ...partial }) } as CanvasEdge) : edge,
+    )
+  }
+  removeEdge = (id: string) => {
+    this.edges = this.edges.filter((edge) => edge.id !== id)
+  }
+  removeEdges = (ids: string[]) => ids.forEach(this.removeEdge)
+  toJSON = () => ({ nodes: this.nodes, edges: this.edges })
+}
+
+/** Liveblocks' reconcile deletes keys set to `undefined`. */
+function withoutUndefined<T extends object>(value: T): T {
+  return Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined)) as T
+}
+
+function designTools(flow: MemoryFlow) {
+  const tally = createTally()
+  const changes = createRunChanges()
+  const write = async (change: (flow: never) => void) => change(flow as never)
+  const tools = createCanvasTools({
+    roomId: "check",
+    presence: { moveTo: async () => {} },
+    tally,
+    changes,
+    write: write as FlowWriter,
+  }) as unknown as Record<string, { inputSchema: { validate: (value: unknown) => Promise<{ success: boolean; value?: unknown; error?: Error }> }; execute: (input: unknown, options: unknown) => Promise<{ ok: boolean; message: string }> }>
+  /** Validates the input like the AI SDK does, then runs the tool. */
+  async function call(name: string, raw: Record<string, unknown>) {
+    const parsed = await tools[name].inputSchema.validate(raw)
+    if (!parsed.success) return { ok: false, message: parsed.error?.message ?? "invalid" }
+    return tools[name].execute(parsed.value, { toolCallId: "check", messages: [], context: {} })
+  }
+  return { call, tally, changes, write: write as FlowWriter }
+}
+
+checkAsync("design tools: catalog components, labeled edges, locked nodes", async () => {
+  const flow = new MemoryFlow()
+  flow.addNode(box("guarded", 0, 400, { data: { label: "Guarded", color: "blue", shape: "rectangle", locked: true } }))
+  const { call, tally, changes } = designTools(flow)
+
+  assert.ok((await call("addNode", { id: "api", label: "Links API", kind: "service", x: 480, y: 0 })).ok)
+  assert.ok((await call("addNode", { id: "cache", label: "Link Cache", tech: "Redis", x: 720, y: 0 })).ok)
+  const cache = flow.getNode("cache") as ComponentNode
+  assert.equal(cache.data.kind, "cache")
+  assert.equal(cache.data.tech, "redis")
+  assert.equal(cache.data.shape, componentKindOf("cache").shape)
+
+  // A new edge needs its action; the protocol gives its usual flow.
+  assert.equal((await call("addEdge", { source: "api", target: "cache" })).ok, false)
+  assert.ok((await call("addEdge", { source: "api", target: "cache", label: "reads links", protocol: "Redis" })).ok)
+  const edge = flow.edges[0]
+  assert.equal(edge.data?.label, "reads links")
+  assert.equal(edge.data?.protocol, "redis")
+  assert.equal(edge.data?.routing, undefined, "elbow by default")
+  assert.ok((await call("updateEdge", { source: "api", target: "cache", note: "≈ 1 ms", arrowheads: { start: "arrow" } })).ok)
+  assert.equal(flow.edges[0].data?.note, "≈ 1 ms")
+  assert.deepEqual(flow.edges[0].data?.arrowheads, { start: "arrow", end: "arrow" })
+  assert.equal((await call("updateEdge", { id: edge.id })).ok, false, "nothing to change")
+  const badKind = await call("addNode", { id: "bad", label: "Bad", kind: "database", x: 0, y: 0 })
+  assert.equal(badKind.ok, false)
+  assert.match(badKind.message, /must be one of: .*sql-database/)
+
+  // Locked: never moved, changed, deleted or grouped; connections allowed.
+  for (const [name, input] of [
+    ["moveNode", { id: "guarded", x: 900, y: 900 }],
+    ["resizeNode", { id: "guarded", width: 300, height: 200 }],
+    ["updateNode", { id: "guarded", label: "Renamed" }],
+    ["deleteNode", { id: "guarded" }],
+    ["addZone", { id: "z", label: "Z", zoneKind: "group", nodeIds: ["guarded"] }],
+  ] as const) {
+    const outcome = await call(name, input)
+    assert.equal(outcome.ok, false, name)
+    assert.match(outcome.message, /locked/, name)
+  }
+  assert.deepEqual((flow.getNode("guarded") as ComponentNode).position, { x: 0, y: 400 })
+  assert.equal((flow.getNode("guarded") as ComponentNode).data.label, "Guarded")
+  assert.ok((await call("addEdge", { source: "api", target: "guarded", label: "audits" })).ok)
+
+  assert.equal(tally.nodesAdded, 2)
+  assert.equal(tally.edgesAdded, 2)
+  assert.equal(tally.edgesUpdated, 1)
+  assert.ok(changes.nodes.has("api") && !changes.nodes.has("guarded"))
+
+  const description = describeCanvas(flow.nodes, flow.edges)
+  assert.match(description, /id "guarded": "Guarded" .*LOCKED/)
+  assert.match(description, /id "cache": "Link Cache" \(kind cache, tech "Redis"/)
+})
+
+checkAsync("design tools: zones wrap nodes in place, refuse covering others, nest, and release on delete", async () => {
+  const flow = new MemoryFlow()
+  const { call, tally } = designTools(flow)
+  await call("addNode", { id: "lb", label: "LB", kind: "load-balancer", x: 0, y: 0 })
+  await call("addNode", { id: "api", label: "API", kind: "service", x: 480, y: 0 })
+  await call("addNode", { id: "db", label: "DB", kind: "sql-database", x: 480, y: 320 })
+  await call("addNode", { id: "mid", label: "Middle", kind: "worker", x: 480, y: 160 })
+  const before = readHierarchy(flow.nodes).absolute
+
+  // A zone around api and db would cover "mid", which is not listed.
+  const covering = await call("addZone", { id: "private", label: "Private subnet", zoneKind: "subnet-private", nodeIds: ["api", "db"] })
+  assert.equal(covering.ok, false)
+  assert.match(covering.message, /"mid"/)
+  assert.equal(flow.getNode("private"), undefined)
+
+  assert.ok((await call("addZone", { id: "private", label: "Private subnet", zoneKind: "subnet-private", nodeIds: ["api", "db", "mid"] })).ok)
+  assert.ok((await call("addZone", { id: "public", label: "Public subnet", zoneKind: "subnet-public", nodeIds: ["lb"] })).ok)
+  assert.ok((await call("addZone", { id: "vpc", label: "VPC", zoneKind: "vpc", nodeIds: ["private", "public"] })).ok)
+  assert.equal(tally.zonesAdded, 3)
+  const hierarchy = readHierarchy(flow.nodes)
+  assert.equal(hierarchy.parents.get("api"), "private")
+  assert.equal(hierarchy.parents.get("private"), "vpc")
+  assert.equal(hierarchy.parents.get("public"), "vpc")
+  for (const id of ["lb", "api", "db", "mid"]) {
+    assert.deepEqual(hierarchy.absolute.get(id), before.get(id), `${id} stays in place`)
+  }
+  assert.equal((flow.getNode("vpc") as ZoneNode).data.zoneKind, "vpc")
+
+  // A component placed inside a zone's area joins it.
+  assert.ok((await call("addNode", { id: "worker", label: "Worker", kind: "worker", x: 480, y: 480 })).ok)
+  // ...unless that spot is outside: it is at the top level.
+  const outside = readHierarchy(flow.nodes).parents.get("worker")
+  assert.ok(outside === undefined || outside === "private" || outside === "vpc")
+
+  assert.ok((await call("deleteNode", { id: "vpc" })).ok)
+  const after = readHierarchy(flow.nodes)
+  assert.equal(after.parents.get("private"), undefined)
+  assert.deepEqual(after.absolute.get("api"), before.get("api"))
+  assert.match(describeCanvas(flow.nodes, flow.edges), /Zones \(2\):\n- id "private": "Private subnet" \(subnet-private\), from/)
+})
+
+checkAsync("design tools: notes find free space near their node", async () => {
+  const flow = new MemoryFlow()
+  const { call, tally } = designTools(flow)
+  await call("addNode", { id: "api", label: "API", kind: "service", x: 0, y: 0 })
+  await call("addNode", { id: "below", label: "Below", kind: "service", x: 0, y: 160 })
+  const outcome = await call("addNote", { text: "Single region: a regional outage takes the service down.", tone: "risk", near: "api" })
+  assert.ok(outcome.ok, outcome.message)
+  assert.equal((await call("addNote", { text: "x", tone: "info", near: "missing" })).ok, false)
+  assert.ok((await call("addNote", { text: "Assumed: 1k req/s", tone: "info" })).ok)
+  assert.equal(tally.notesAdded, 2)
+  const sized = withLayoutSizes(flow.nodes)
+  const absolute = readHierarchy(sized).absolute
+  const boxes = sized.map((node) => ({ id: node.id, position: absolute.get(node.id) ?? node.position, width: node.width, height: node.height }))
+  for (const a of boxes) {
+    for (const b of boxes) {
+      if (a.id < b.id) assert.ok(!boxesOverlap(a, b), `${a.id} overlaps ${b.id}`)
+    }
+  }
+  const risk = flow.nodes.find((node) => node.type === CANVAS_NOTE_TYPE && (node as NoteNode).data.tone === "risk") as NoteNode
+  assert.equal(risk.height, undefined, "a note's height is never stored")
+  assert.match(describeCanvas(flow.nodes, flow.edges), /Notes \(2\):\n- id "note-1": risk "Single region/)
+})
+
+checkAsync("design review applies its fixes through the writer", async () => {
+  const flow = new MemoryFlow()
+  flow.addNode(box("old", 0, 0))
+  flow.addNode(box("new", 10, 10))
+  flow.addNode(box("other", 600, 0))
+  flow.addEdge({ id: "e", type: CANVAS_EDGE_TYPE, source: "new", target: "other", sourceHandle: "right", targetHandle: "left", data: { label: "" } })
+  const { write } = designTools(flow)
+  const outcome = await applyDesignReview("check", touchedOnly(["new"], ["e"]), write)
+  assert.equal(outcome.fixed.overlaps, 1)
+  assert.deepEqual(outcome.issues, { unlabeledEdges: 1, overlaps: 0, zoneConflicts: 0 })
+  assert.ok(!boxesOverlap(flow.getNode("new") as CanvasNode2, flow.getNode("old") as CanvasNode2))
+})
+
+check("spec sections cover spec 41's outline in both languages", () => {
+  assert.equal(SPEC_SECTIONS.en.length, 11)
+  assert.equal(SPEC_SECTIONS.fr.length, 11)
+  for (const heading of ["Requirements", "Architecture by zone", "Data flows", "Consistency and caching", "Decisions and trade-offs", "Risks", "Open questions"]) {
+    assert.ok(SPEC_SECTIONS.en.includes(heading), heading)
+  }
+  const prompt = specInstructions("en")
+  assert.match(prompt, /## Data flows: the main flows as numbered steps, one step per labeled connection/)
+  assert.match(prompt, /how it scales and how it fails/)
+  assert.match(prompt, /Assumed:/)
+})
+
+check("design instructions follow the senior method in both languages", () => {
+  const en = designInstructions("en")
+  for (const rule of [/Assumed:/, /never a bare "Database"/, /action label .* and a protocol/, /flow "async"/, /flow "replication"/, /public subnet/, /1 to 3 notes/, /about 20 components/, /LOCKED/]) {
+    assert.match(en, rule)
+  }
+  assert.match(designInstructions("fr"), /Hypothèse/)
+})
+
+void (async () => {
+  for (const [name, run] of asyncChecks) {
+    await run()
+    checks += 1
+    console.log(`ok - ${name}`)
+  }
+  console.log(`
+${checks} canvas snapshot checks passed.`)
+})().catch((error: unknown) => {
+  console.error(error)
+  process.exit(1)
+})

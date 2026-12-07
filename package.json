@@ -10,7 +10,8 @@
     "trigger:dev": "trigger dev --env-file .env.local",
     "trigger:deploy": "trigger deploy",
     "i18n:check": "node scripts/check-i18n.mjs",
-    "canvas:check": "tsx scripts/check-canvas-snapshot.ts"
+    "canvas:check": "tsx scripts/check-canvas-snapshot.ts",
+    "eval:design": "tsx --env-file=.env.local scripts/eval-design-agent.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.115",

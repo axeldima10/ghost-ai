@@ -7,7 +7,10 @@ import { useRealtimeRun } from "@trigger.dev/react-hooks"
 import { useLocale, useTranslations } from "next-intl"
 
 import { useSendAiChatMessage } from "@/hooks/use-ai-chat"
-import { useDescribeTally } from "@/hooks/use-ai-status-text"
+import {
+  useDescribeDesignIssues,
+  useDescribeTally,
+} from "@/hooks/use-ai-status-text"
 import {
   requestApi,
   requestFailure,
@@ -66,6 +69,7 @@ export function useDesignRun(): DesignRun {
   const t = useTranslations()
   const locale = useLocale()
   const describeTally = useDescribeTally()
+  const describeIssues = useDescribeDesignIssues()
   const roomId = useRoom().id
   const { canSend, send, sendAssistant } = useSendAiChatMessage()
   const [activeRun, setActiveRun] = useState<ActiveRun | null>(null)
@@ -84,12 +88,14 @@ export function useDesignRun(): DesignRun {
   const finalMessage = useCallback(
     (run: FinishedRun): string => {
       if (run.isSuccess && run.output) {
+        // Runs from before spec 41 have no issues.
+        const issues = describeIssues(run.output.issues ? { ...run.output.issues } : undefined)
         const summary = run.output.summary.trim()
-        if (summary) return summary
         const changes = describeTally({ ...run.output })
-        return changes
-          ? t("ai.run.updated", { changes })
-          : t("ai.run.noChanges")
+        const result =
+          summary ||
+          (changes ? t("ai.run.updated", { changes }) : t("ai.run.noChanges"))
+        return issues ? `${result} ${issues}` : result
       }
       if (run.status === "CANCELED") return t("ai.run.canceled")
       if (run.status === "TIMED_OUT" || run.status === "EXPIRED") {
@@ -97,7 +103,7 @@ export function useDesignRun(): DesignRun {
       }
       return t("ai.run.failed")
     },
-    [t, describeTally],
+    [t, describeTally, describeIssues],
   )
 
   // Run finished (or could not be followed): post the AI's final message to

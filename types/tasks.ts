@@ -48,8 +48,10 @@ export type AiStatusCode = (typeof AI_STATUS_CODES)[number]
 /**
  * Values that fill a status code's message. Plain strings and numbers, so
  * they are JSON-compatible: `prompt` (designStarted), `nodes`/`edges`
- * (designReading), the design tally (designUpdating, designDone) and
- * `summary` (designDone, the model's own words).
+ * (designReading), the design tally (designUpdating, designDone),
+ * `summary` (designDone, the model's own words) and the review's unfixed
+ * issues (designDone: `unlabeledEdges`, `overlaps`, `zoneConflicts`, only
+ * when not zero; since 41).
  */
 export type AiStatusValues = Record<string, string | number>
 

@@ -18,20 +18,33 @@ import {
 } from "@/components/editor/canvas-view"
 import { AiStatusFeed } from "@/components/editor/ai-status-feed"
 import { LiveCursors } from "@/components/editor/live-cursors"
-import {
-  instantiateTemplate,
-  type CanvasTemplate,
-} from "@/components/editor/starter-templates"
+import { useAppendCanvas } from "@/hooks/use-append-canvas"
 import { useCanvasAutosave, type SaveStatus } from "@/hooks/use-canvas-autosave"
 import { useReplaceCanvas } from "@/hooks/use-replace-canvas"
 import { useSavedCanvasLoader } from "@/hooks/use-saved-canvas-loader"
 import { toCanvasSnapshot } from "@/lib/canvas-snapshot"
+import {
+  instantiateTemplate,
+  placeBeside,
+  type CanvasTemplate,
+} from "@/lib/starter-templates"
 import type { CanvasEdge, CanvasNode, CanvasSnapshot } from "@/types/canvas"
+
+/** How a starter template is imported: over the canvas or next to it. */
+export type TemplateImportMode = "replace" | "append"
 
 /** Imperative controls for the shared canvas, used by the editor chrome. */
 export interface CollaborativeCanvasHandle {
-  /** Replaces every node and edge on the canvas with the template's. */
-  loadTemplate: (template: CanvasTemplate) => void
+  /**
+   * Imports a starter template as one undo step, with fresh IDs: `replace`
+   * clears the canvas first, `append` places it to the right of what is
+   * there. `diagram` is the template in the user's language.
+   */
+  importTemplate: (
+    template: CanvasTemplate,
+    diagram: CanvasSnapshot,
+    mode: TemplateImportMode,
+  ) => void
   /** Saves the canvas now instead of waiting for autosave. */
   saveNow: () => void
   /**
@@ -75,6 +88,7 @@ export function CollaborativeCanvas({
   const batch = useCallback((write: () => void) => room.batch(write), [room])
 
   const replaceCanvas = useReplaceCanvas(flow)
+  const appendCanvas = useAppendCanvas(flow)
   const nodes = flow.nodes ?? []
   const edges = flow.edges ?? []
 
@@ -105,11 +119,17 @@ export function CollaborativeCanvas({
     onSaveStatusChange?.(isCheckingSavedCanvas ? null : saveStatus)
   }, [onSaveStatusChange, isCheckingSavedCanvas, saveStatus])
 
-  // UI adapter for the editor chrome; the write itself is `replaceCanvas`.
+  // UI adapter for the editor chrome; the writes are `replaceCanvas` and
+  // `appendCanvas`.
   useImperativeHandle(ref, () => ({
-    loadTemplate(template) {
-      const { nodes, edges } = instantiateTemplate(template)
-      replaceCanvas(nodes, edges)
+    importTemplate(template, diagram, mode) {
+      if (mode === "replace") {
+        const copy = instantiateTemplate(template, diagram)
+        replaceCanvas(copy.nodes, copy.edges)
+      } else {
+        const copy = instantiateTemplate(template, placeBeside(nodes, diagram))
+        appendCanvas(copy.nodes, copy.edges)
+      }
       viewRef.current?.fitView()
     },
     saveNow() {
