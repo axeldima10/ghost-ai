@@ -16,7 +16,9 @@ import {
   Monitor,
   Moon,
   PenLine,
+  Clapperboard,
   Pencil,
+  Play,
   Shapes,
   Sun,
 } from "lucide-react"
@@ -89,6 +91,12 @@ interface WorkspaceTitleIslandProps {
   onOpenPalette: () => void
   /** Opens the image export (spec 43). */
   onExport: () => void
+  /** Plays the flows (spec 47). */
+  onPlay: () => void
+  /** Whether there is a flow to play now. */
+  canPlay: boolean
+  /** Opens the animated export (spec 47). */
+  onExportAnimation: () => void
   className?: string
 }
 
@@ -107,6 +115,9 @@ export function WorkspaceTitleIsland({
   onOpenTemplates,
   onOpenPalette,
   onExport,
+  onPlay,
+  canPlay,
+  onExportAnimation,
   className,
 }: WorkspaceTitleIslandProps) {
   const t = useTranslations("editor.workspace")
@@ -219,9 +230,18 @@ export function WorkspaceTitleIsland({
               {t("menu.commandPalette")}
               <ShortcutKeys keys={shortcutKeys("commandPalette")} className="ml-auto pl-4" />
             </DropdownMenuItem>
+            <DropdownMenuItem onClick={onPlay} disabled={!canPlay} className={menuItemClass}>
+              <Play />
+              {t("menu.play")}
+              <ShortcutKeys keys={shortcutKeys("play")} className="ml-auto pl-4" />
+            </DropdownMenuItem>
             <DropdownMenuItem onClick={onExport} className={menuItemClass}>
               <Download />
               {t("menu.exportImage")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={onExportAnimation} className={menuItemClass}>
+              <Clapperboard />
+              {t("menu.exportAnimation")}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>

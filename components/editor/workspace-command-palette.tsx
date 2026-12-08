@@ -1,13 +1,16 @@
 "use client"
 
 import {
+  Clapperboard,
   Download,
   FileText,
   Group,
   Keyboard,
   LayoutTemplate,
   Magnet,
+  PackagePlus,
   PenLine,
+  Play,
   Share2,
   Shapes,
   Sparkles,
@@ -41,10 +44,18 @@ export interface WorkspacePaletteActions {
   onNewProject: () => void
   onShare: () => void
   onGenerateSpec: () => void
+  /** Opens the build pack questionnaire (spec 46). */
+  onGenerateBuildPack: () => void
   onOpenAi: () => void
   onOpenTemplates: () => void
   onOpenShortcuts: () => void
   onExport: () => void
+  /** Plays the flows (spec 47). */
+  onPlay: () => void
+  /** Whether there is a flow to play now; the action is left out otherwise. */
+  canPlay: boolean
+  /** Opens the animated export (spec 47). */
+  onExportAnimation: () => void
   onPlaceComponent: (placement: ComponentPlacement) => void
   onPlaceZone: () => void
   onPlaceNote: () => void
@@ -125,6 +136,13 @@ export function WorkspaceCommandPalette({
           onSelect: actions.onGenerateSpec,
         },
         {
+          id: "action:build-pack",
+          label: t("actions.generateBuildPack"),
+          keywords: keywords("generateBuildPack"),
+          icon: <PackagePlus className="size-4" />,
+          onSelect: actions.onGenerateBuildPack,
+        },
+        {
           id: "action:templates",
           label: t("actions.templates"),
           keywords: keywords("templates"),
@@ -152,6 +170,25 @@ export function WorkspaceCommandPalette({
           keywords: keywords("exportImage"),
           icon: <Download className="size-4" />,
           onSelect: actions.onExport,
+        },
+        ...(actions.canPlay
+          ? [
+              {
+                id: "action:play",
+                label: t("actions.play"),
+                keywords: keywords("play"),
+                icon: <Play className="size-4" />,
+                shortcut: shortcutKeys("play"),
+                onSelect: actions.onPlay,
+              },
+            ]
+          : []),
+        {
+          id: "action:export-animation",
+          label: t("actions.exportAnimation"),
+          keywords: keywords("exportAnimation"),
+          icon: <Clapperboard className="size-4" />,
+          onSelect: actions.onExportAnimation,
         },
         {
           id: "action:shortcuts",

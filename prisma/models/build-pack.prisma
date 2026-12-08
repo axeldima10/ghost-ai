@@ -1,0 +1,25 @@
+/// How a build pack lays out its files (spec 46).
+enum BuildPackLayout {
+  /// `AGENTS.md` + `context/*.md` + `context/feature-specs/*.md`.
+  split
+  /// `AGENTS.md` holding every context section + `feature-specs/*.md`.
+  single
+}
+
+/// A generated build pack (spec 46). Metadata only: the files live in one
+/// private zip in Vercel Blob at `build-packs/{projectId}/{id}.zip`, and
+/// `filePath` holds its blob URL. No file content in the database.
+model BuildPack {
+  id        String          @id @default(cuid())
+  projectId String
+  project   Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  layout    BuildPackLayout
+  /// The questionnaire's answers (`BuildPackAnswers`, at most 6 000 characters as JSON).
+  answers   Json
+  fileCount Int
+  /// Blob URL of the zip (private store, read through the API).
+  filePath  String
+  createdAt DateTime        @default(now())
+
+  @@index([projectId, createdAt])
+}

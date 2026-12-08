@@ -14,6 +14,8 @@ interface CanvasClipboardOptions {
   onNodesChange: OnNodesChange<CanvasNode>
   onEdgesChange: OnEdgesChange<CanvasEdge>
   batch: CanvasBatch
+  /** Off while the canvas is read-only (play mode, spec 47). */
+  enabled?: boolean
 }
 
 /** Whether the page has selected text, which the browser should copy instead. */
@@ -34,17 +36,18 @@ export function useCanvasClipboard({
   onNodesChange,
   onEdgesChange,
   batch,
+  enabled = true,
 }: CanvasClipboardOptions) {
-  const latest = useRef({ onNodesChange, onEdgesChange, batch })
+  const latest = useRef({ onNodesChange, onEdgesChange, batch, enabled })
   useEffect(() => {
-    latest.current = { onNodesChange, onEdgesChange, batch }
+    latest.current = { onNodesChange, onEdgesChange, batch, enabled }
   })
   // How many times the current clipboard text was pasted here.
   const pastes = useRef({ text: "", count: 0 })
 
   useEffect(() => {
     function isCanvasEvent(event: ClipboardEvent): boolean {
-      return !event.defaultPrevented && !isEditableTarget(event.target) && !isOverlayOpen()
+      return latest.current.enabled && !event.defaultPrevented && !isEditableTarget(event.target) && !isOverlayOpen()
     }
 
     function handleCopy(event: ClipboardEvent) {

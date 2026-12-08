@@ -12,7 +12,8 @@
     "i18n:check": "node scripts/check-i18n.mjs",
     "canvas:check": "tsx scripts/check-canvas-snapshot.ts",
     "eval:design": "tsx --env-file=.env.local scripts/eval-design-agent.ts",
-    "ai:check": "tsx scripts/check-ai-keys.ts"
+    "ai:check": "tsx scripts/check-ai-keys.ts",
+    "pack:check": "tsx scripts/check-build-pack.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.115",
@@ -41,8 +42,11 @@
     "cmdk": "1.1.1",
     "cn": "^0.5.2",
     "dotenv": "^18.0.10",
+    "fflate": "0.8.4",
+    "gifenc": "1.0.3",
     "html-to-image": "1.11.11",
     "lucide-react": "^1.87.0",
+    "mp4-muxer": "5.2.2",
     "next": "16.5.0",
     "next-intl": "^4.16.3",
     "pg": "^8.23.1",

@@ -525,7 +525,9 @@
         },
         "commandPalette": "Command palette",
         "exportImage": "Export image…",
-        "snapToGrid": "Snap to grid"
+        "snapToGrid": "Snap to grid",
+        "play": "Play the flows",
+        "exportAnimation": "Export animation…"
       },
       "title": {
         "inputLabel": "Project name",
@@ -691,7 +693,8 @@
         "pan": "Move around the canvas",
         "toggleAi": "Open or close Ghost AI",
         "sendMessage": "Send your message",
-        "newLine": "New line in your message"
+        "newLine": "New line in your message",
+        "play": "Play the flows"
       }
     },
     "components": {
@@ -934,10 +937,11 @@
       "working": "Ghost AI is working…",
       "close": "Close Ghost AI",
       "architectTab": "Architect",
-      "specsTab": "Specs",
+      "specsTab": "Docs",
       "resize": "Resize the Ghost AI panel",
       "newSpec": "New spec",
-      "aiSettings": "AI settings"
+      "aiSettings": "AI settings",
+      "newBuildPack": "New build pack"
     },
     "chat": {
       "emptyTitle": "Design with the AI Architect",
@@ -1023,13 +1027,20 @@
         "aiModelNotFound": "Your AI provider doesn't offer this model to your account. Pick another model in the model menu.",
         "aiNoToolCalls": "This model can't call tools, which Ghost AI needs. Pick another model in the model menu.",
         "aiUnreachable": "Ghost AI couldn't reach your AI provider. Try again in a moment.",
-        "aiProviderError": "Your AI provider returned an error. Try again in a moment."
+        "aiProviderError": "Your AI provider returned an error. Try again in a moment.",
+        "buildPackPlanning": "Planning the features…",
+        "buildPackWriting": "Writing {current} of {total}…",
+        "buildPackSaving": "Saving the build pack…",
+        "buildPackReady": "The build pack is ready.",
+        "buildPackFailed": "Ghost AI couldn't write the build pack."
       },
       "designDoneNoChanges": "Done: no changes were needed."
     },
     "toasts": {
       "specReady": "Spec ready",
-      "openSpec": "Open"
+      "openSpec": "Open",
+      "buildPackReady": "Build pack ready",
+      "openBuildPack": "Open"
     }
   },
   "specs": {
@@ -1055,12 +1066,13 @@
       "emptyCanvas": "Add components to the canvas before generating a spec.",
       "chatUnreadable": "We couldn't read the AI chat. Try again.",
       "startFailed": "We couldn't start the spec. Try again.",
-      "untracked": "The spec is being written, but its progress can't be shown here. Reopen the Specs tab in a minute to see it.",
+      "untracked": "The spec is being written, but its progress can't be shown here. Reopen the Docs tab in a minute to see it.",
       "lostTrack": "We lost track of the spec. If it finishes, it appears in the list.",
       "failed": "The spec couldn't be written. Try again.",
       "notConnected": "Connect your AI provider in AI settings to generate a spec.",
       "invalidModel": "This model or effort isn't available on your AI connection. Pick another model."
-    }
+    },
+    "sectionTitle": "Technical specs"
   },
   "commandPalette": {
     "title": "Command palette",
@@ -1091,7 +1103,10 @@
       "snapOff": "Turn off snap to grid",
       "exportImage": "Export as an image",
       "shortcuts": "Keyboard shortcuts",
-      "aiSettings": "AI settings"
+      "aiSettings": "AI settings",
+      "generateBuildPack": "Generate a build pack",
+      "play": "Play the flows",
+      "exportAnimation": "Export an animation (MP4 or GIF)"
     },
     "insert": {
       "zone": "Zone",
@@ -1111,7 +1126,10 @@
       "shortcuts": "keyboard shortcuts keys help raccourcis clavier touches aide",
       "zone": "zone group region vpc boundary groupe région frontière",
       "note": "note sticky decision trade-off risk post-it décision compromis risque",
-      "aiSettings": "ai settings provider api key model connect réglages ia fournisseur clé modèle connecter"
+      "aiSettings": "ai settings provider api key model connect réglages ia fournisseur clé modèle connecter",
+      "generateBuildPack": "build pack agents agent coding claude codex cursor zip feature specs construire pack",
+      "play": "play flows walkthrough animate request path demo jouer flux parcours animer requête",
+      "exportAnimation": "export animation video mp4 gif movie record exporter animation vidéo film"
     }
   },
   "aiSettings": {
@@ -1195,6 +1213,160 @@
       "too_many_models": "You can keep up to 20 model IDs. Remove one in AI settings first.",
       "network": "We couldn't reach Ghost AI. Check your connection and try again.",
       "unknown": "We couldn't save this model ID. Try again."
+    }
+  },
+  "buildPacks": {
+    "sectionTitle": "Build packs",
+    "intro": "The files a coding agent needs to build this system, step by step.",
+    "generate": "Generate build pack",
+    "generating": "Writing the build pack…",
+    "listLabel": "Build packs",
+    "loading": "Loading build packs…",
+    "empty": "No build packs yet.",
+    "loadFailed": "We couldn't load the build packs.",
+    "retry": "Try again",
+    "fileCount": "{count, plural, one {# file} other {# files}}",
+    "layouts": {
+      "split": "Split",
+      "single": "Single file"
+    },
+    "preview": "Preview",
+    "previewNamed": "Preview the build pack from {date}",
+    "download": "Download (.zip)",
+    "downloadNamed": "Download {fileName}",
+    "dialog": {
+      "title": "Generate a build pack",
+      "description": "A few questions so the pack fits your project. Only the layout is required; what the canvas or your last pack already answers is filled in.",
+      "generate": "Generate",
+      "counter": "{count} / {max}",
+      "optional": "Optional",
+      "questions": {
+        "purpose": {
+          "label": "What is the product for?",
+          "placeholder": "One or two sentences."
+        },
+        "users": {
+          "label": "Who uses it, and at what scale?",
+          "placeholder": "Users, traffic, data volume…"
+        },
+        "stack": {
+          "label": "Preferred stack",
+          "placeholder": "Frontend and backend languages and frameworks, hosting."
+        },
+        "scope": {
+          "label": "What must the first version include, and what can wait?",
+          "placeholder": "Must have now / later."
+        },
+        "constraints": {
+          "label": "Constraints",
+          "placeholder": "Budget, compliance, deadlines, existing systems."
+        }
+      },
+      "layout": {
+        "label": "Layout",
+        "split": {
+          "title": "Split",
+          "description": "AGENTS.md, context/*.md and context/feature-specs/*.md, like this app's own repository."
+        },
+        "single": {
+          "title": "Single file",
+          "description": "AGENTS.md holding every context section, plus feature-specs/*.md."
+        }
+      }
+    },
+    "previewDialog": {
+      "fallbackTitle": "Build pack",
+      "generatedAt": "Generated {date}",
+      "filesLabel": "Files in this pack",
+      "listLoading": "Loading the files…",
+      "loading": "Loading the file…",
+      "loadFailed": "We couldn't load this file. Try again.",
+      "notFound": "This build pack doesn't exist anymore.",
+      "empty": "This file is empty.",
+      "toDefineHint": "Highlighted lines are decisions still to make."
+    },
+    "run": {
+      "canvasLoading": "The canvas is still loading. Try again in a moment.",
+      "emptyCanvas": "Add components to the canvas before generating a build pack.",
+      "startFailed": "We couldn't start the build pack. Try again.",
+      "untracked": "The build pack is being written, but its progress can't be shown here. Reopen the Docs tab in a few minutes to see it.",
+      "lostTrack": "We lost track of the build pack. If it finishes, it appears in the list.",
+      "failed": "The build pack couldn't be written. Try again.",
+      "notConnected": "Connect your AI provider in AI settings to generate a build pack.",
+      "invalidModel": "This model or effort isn't available on your AI connection. Pick another model.",
+      "invalidAnswers": "Some answers are too long. Shorten them and try again."
+    }
+  },
+  "play": {
+    "button": {
+      "start": "Play the flows",
+      "stop": "Stop playing",
+      "hint": "Play the flows — {key}",
+      "loading": "The canvas is still loading.",
+      "noFlow": "Connect components to see how a request travels through them."
+    },
+    "flowName": "From {name}",
+    "unnamed": "Untitled component",
+    "flows": {
+      "sync": "sync",
+      "async": "async",
+      "stream": "stream",
+      "replication": "replication",
+      "dependency": "dependency"
+    },
+    "caption": {
+      "label": "Flow player",
+      "step": "{number} / {total}",
+      "route": "{source} → {target}",
+      "more": "…and {count, plural, one {# more connection} other {# more connections}}",
+      "reducedMotion": "Motion is reduced: use Next and Previous to go through the steps."
+    },
+    "controls": {
+      "label": "Playback",
+      "previous": "Previous step",
+      "next": "Next step",
+      "play": "Play",
+      "pause": "Pause",
+      "restart": "Start over",
+      "speed": "Playback speed",
+      "speedOption": "{speed}×",
+      "flowPicker": "Flow: {flow}. Choose another flow",
+      "export": "Export as a video or GIF",
+      "exit": "Exit"
+    },
+    "announce": "Step {number} of {total}: {source} to {target}. {action}"
+  },
+  "exportAnimation": {
+    "title": "Export animation",
+    "description": "Save a flow as a video or a GIF to drop into a README, a slide or a chat.",
+    "flow": "Flow",
+    "onlyFlow": "{flow} · {count, plural, one {# step} other {# steps}}",
+    "format": "Format",
+    "formats": {
+      "mp4": "MP4",
+      "gif": "GIF"
+    },
+    "size": "Size",
+    "sizeOption": "{width} × {height}",
+    "theme": "Theme",
+    "themes": {
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "speed": "Speed",
+    "caption": "Show the caption",
+    "local": "Made on your computer. Nothing is uploaded.",
+    "mp4Unavailable": "This browser can't make MP4 videos. GIF still works.",
+    "export": "Export {format}",
+    "preparing": "Preparing the frames…",
+    "progress": "Making your {format}… {percent}%",
+    "progressLabel": "Export progress",
+    "titleCard": "{project} · {flow}",
+    "finalHeading": "{flow} · {count, plural, one {# step} other {# steps}}",
+    "cut": "Cut at {seconds} s: {count, plural, one {# more step} other {# more steps}} not shown.",
+    "errors": {
+      "noFlow": "There's no flow to export yet. Connect components first.",
+      "failed": "We couldn't make the file. Try again, or try the other format."
     }
   }
 }

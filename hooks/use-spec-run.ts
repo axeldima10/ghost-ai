@@ -27,7 +27,7 @@ import {
   parseAiStatusMessage,
 } from "@/types/tasks"
 
-// Starts spec generation from the Specs tab and follows the current user's
+// Starts spec generation from the Docs tab and follows the current user's
 // run with Trigger.dev Realtime. The spec is written in the user's language,
 // and the run's progress (metadata codes) is shown in it. The task stores the
 // spec itself; when the run
@@ -59,7 +59,7 @@ export type SpecRun = {
   start: () => Promise<void>
 }
 
-function readRunId(data: unknown): string {
+export function readRunId(data: unknown): string {
   if (
     typeof data === "object" &&
     data !== null &&
@@ -72,7 +72,7 @@ function readRunId(data: unknown): string {
   throw new UnexpectedResponseError()
 }
 
-function readToken(data: unknown): string {
+export function readToken(data: unknown): string {
   if (
     typeof data === "object" &&
     data !== null &&
@@ -90,10 +90,11 @@ function readToken(data: unknown): string {
  * status message, validated like the room's status feed; null when it has
  * none yet.
  */
-function readStatus(metadata: unknown): AiStatusMessage | null {
+export function readStatus(metadata: unknown): AiStatusMessage | null {
   if (typeof metadata !== "object" || metadata === null) return null
-  const { status, code, text } = metadata as Record<string, unknown>
-  return parseAiStatusMessage({ kind: status, code, text })
+  const { status, code, text, values } = metadata as Record<string, unknown>
+  // `values` only in build pack runs (spec 46: `{ done, total }` while writing).
+  return parseAiStatusMessage({ kind: status, code, text, ...(values ? { values } : {}) })
 }
 
 /** Why a spec could not be started before any request (`specs.run.*`). */

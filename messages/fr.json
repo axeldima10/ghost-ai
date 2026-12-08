@@ -525,7 +525,9 @@
         },
         "commandPalette": "Palette de commandes",
         "exportImage": "Exporter en image…",
-        "snapToGrid": "Magnétisme de la grille"
+        "snapToGrid": "Magnétisme de la grille",
+        "play": "Jouer les flux",
+        "exportAnimation": "Exporter une animation…"
       },
       "title": {
         "inputLabel": "Nom du projet",
@@ -691,7 +693,8 @@
         "pan": "Se déplacer dans le canevas",
         "toggleAi": "Ouvrir ou fermer Ghost AI",
         "sendMessage": "Envoyer votre message",
-        "newLine": "Aller à la ligne dans votre message"
+        "newLine": "Aller à la ligne dans votre message",
+        "play": "Jouer les flux"
       }
     },
     "components": {
@@ -934,10 +937,11 @@
       "working": "Ghost AI travaille…",
       "close": "Fermer Ghost AI",
       "architectTab": "Architecte",
-      "specsTab": "Spécifications",
+      "specsTab": "Docs",
       "resize": "Redimensionner le panneau Ghost AI",
       "newSpec": "Nouvelle spécification",
-      "aiSettings": "Réglages IA"
+      "aiSettings": "Réglages IA",
+      "newBuildPack": "Nouveau pack de build"
     },
     "chat": {
       "emptyTitle": "Concevez avec l'architecte IA",
@@ -1023,13 +1027,20 @@
         "aiModelNotFound": "Votre fournisseur d'IA ne propose pas ce modèle à votre compte. Choisissez un autre modèle dans le menu des modèles.",
         "aiNoToolCalls": "Ce modèle ne sait pas appeler d'outils, ce dont Ghost AI a besoin. Choisissez un autre modèle dans le menu des modèles.",
         "aiUnreachable": "Ghost AI n'a pas pu joindre votre fournisseur d'IA. Réessayez dans un instant.",
-        "aiProviderError": "Votre fournisseur d'IA a renvoyé une erreur. Réessayez dans un instant."
+        "aiProviderError": "Votre fournisseur d'IA a renvoyé une erreur. Réessayez dans un instant.",
+        "buildPackPlanning": "Planification des fonctionnalités…",
+        "buildPackWriting": "Rédaction {current} sur {total}…",
+        "buildPackSaving": "Enregistrement du pack de build…",
+        "buildPackReady": "Le pack de build est prêt.",
+        "buildPackFailed": "Ghost AI n'a pas pu rédiger le pack de build."
       },
       "designDoneNoChanges": "Terminé : aucune modification n'était nécessaire."
     },
     "toasts": {
       "specReady": "Spécification prête",
-      "openSpec": "Ouvrir"
+      "openSpec": "Ouvrir",
+      "buildPackReady": "Pack de build prêt",
+      "openBuildPack": "Ouvrir"
     }
   },
   "specs": {
@@ -1055,12 +1066,13 @@
       "emptyCanvas": "Ajoutez des composants au canevas avant de générer une spécification.",
       "chatUnreadable": "Impossible de lire la discussion avec l'IA. Réessayez.",
       "startFailed": "Impossible de lancer la spécification. Réessayez.",
-      "untracked": "La spécification est en cours de rédaction, mais sa progression ne peut pas s'afficher ici. Rouvrez l'onglet Spécifications dans une minute pour la voir.",
+      "untracked": "La spécification est en cours de rédaction, mais sa progression ne peut pas s'afficher ici. Rouvrez l'onglet Docs dans une minute pour la voir.",
       "lostTrack": "Nous avons perdu le suivi de la spécification. Si elle se termine, elle apparaîtra dans la liste.",
       "failed": "La spécification n'a pas pu être rédigée. Réessayez.",
       "notConnected": "Connectez votre fournisseur d'IA dans les réglages IA pour générer une spécification.",
       "invalidModel": "Ce modèle ou cet effort n'est pas disponible sur votre connexion IA. Choisissez un autre modèle."
-    }
+    },
+    "sectionTitle": "Spécifications techniques"
   },
   "commandPalette": {
     "title": "Palette de commandes",
@@ -1091,7 +1103,10 @@
       "snapOff": "Désactiver le magnétisme",
       "exportImage": "Exporter en image",
       "shortcuts": "Raccourcis clavier",
-      "aiSettings": "Réglages IA"
+      "aiSettings": "Réglages IA",
+      "generateBuildPack": "Générer un pack de build",
+      "play": "Jouer les flux",
+      "exportAnimation": "Exporter une animation (MP4 ou GIF)"
     },
     "insert": {
       "zone": "Zone",
@@ -1111,7 +1126,10 @@
       "shortcuts": "raccourcis clavier touches aide keyboard shortcuts keys help",
       "zone": "zone groupe région frontière group region vpc boundary",
       "note": "note post-it décision compromis risque sticky decision trade-off risk",
-      "aiSettings": "ai settings provider api key model connect réglages ia fournisseur clé modèle connecter"
+      "aiSettings": "ai settings provider api key model connect réglages ia fournisseur clé modèle connecter",
+      "generateBuildPack": "pack build construire agents agent claude codex cursor zip fonctionnalités spécifications build pack",
+      "play": "play flows walkthrough animate request path demo jouer flux parcours animer requête",
+      "exportAnimation": "export animation video mp4 gif movie record exporter animation vidéo film"
     }
   },
   "aiSettings": {
@@ -1195,6 +1213,160 @@
       "too_many_models": "Vous pouvez garder jusqu'à 20 ID de modèle. Supprimez-en un dans les réglages IA d'abord.",
       "network": "Impossible de joindre Ghost AI. Vérifiez votre connexion et réessayez.",
       "unknown": "Impossible d'enregistrer cet ID de modèle. Réessayez."
+    }
+  },
+  "buildPacks": {
+    "sectionTitle": "Packs de build",
+    "intro": "Les fichiers dont un agent de code a besoin pour construire ce système, étape par étape.",
+    "generate": "Générer un pack de build",
+    "generating": "Rédaction du pack de build…",
+    "listLabel": "Packs de build",
+    "loading": "Chargement des packs de build…",
+    "empty": "Aucun pack de build pour l'instant.",
+    "loadFailed": "Impossible de charger les packs de build.",
+    "retry": "Réessayer",
+    "fileCount": "{count, plural, one {# fichier} other {# fichiers}}",
+    "layouts": {
+      "split": "Découpé",
+      "single": "Fichier unique"
+    },
+    "preview": "Aperçu",
+    "previewNamed": "Aperçu du pack de build du {date}",
+    "download": "Télécharger (.zip)",
+    "downloadNamed": "Télécharger {fileName}",
+    "dialog": {
+      "title": "Générer un pack de build",
+      "description": "Quelques questions pour adapter le pack à votre projet. Seule la disposition est obligatoire ; ce que le canevas ou votre dernier pack indique déjà est prérempli.",
+      "generate": "Générer",
+      "counter": "{count} / {max}",
+      "optional": "Facultatif",
+      "questions": {
+        "purpose": {
+          "label": "À quoi sert le produit ?",
+          "placeholder": "Une ou deux phrases."
+        },
+        "users": {
+          "label": "Qui l'utilise, et à quelle échelle ?",
+          "placeholder": "Utilisateurs, trafic, volume de données…"
+        },
+        "stack": {
+          "label": "Stack souhaitée",
+          "placeholder": "Langages et frameworks frontend et backend, hébergement."
+        },
+        "scope": {
+          "label": "Que doit contenir la première version, et qu'est-ce qui peut attendre ?",
+          "placeholder": "Indispensable maintenant / plus tard."
+        },
+        "constraints": {
+          "label": "Contraintes",
+          "placeholder": "Budget, conformité, échéances, systèmes existants."
+        }
+      },
+      "layout": {
+        "label": "Disposition",
+        "split": {
+          "title": "Découpé",
+          "description": "AGENTS.md, context/*.md et context/feature-specs/*.md, comme le dépôt de cette application."
+        },
+        "single": {
+          "title": "Fichier unique",
+          "description": "AGENTS.md avec toutes les sections de contexte, plus feature-specs/*.md."
+        }
+      }
+    },
+    "previewDialog": {
+      "fallbackTitle": "Pack de build",
+      "generatedAt": "Généré {date}",
+      "filesLabel": "Fichiers du pack",
+      "listLoading": "Chargement des fichiers…",
+      "loading": "Chargement du fichier…",
+      "loadFailed": "Impossible de charger ce fichier. Réessayez.",
+      "notFound": "Ce pack de build n'existe plus.",
+      "empty": "Ce fichier est vide.",
+      "toDefineHint": "Les lignes surlignées sont des décisions encore à prendre."
+    },
+    "run": {
+      "canvasLoading": "Le canevas est encore en cours de chargement. Réessayez dans un instant.",
+      "emptyCanvas": "Ajoutez des composants au canevas avant de générer un pack de build.",
+      "startFailed": "Impossible de lancer le pack de build. Réessayez.",
+      "untracked": "Le pack de build est en cours de rédaction, mais sa progression ne peut pas s'afficher ici. Rouvrez l'onglet Docs dans quelques minutes pour le voir.",
+      "lostTrack": "Nous avons perdu le suivi du pack de build. S'il se termine, il apparaîtra dans la liste.",
+      "failed": "Le pack de build n'a pas pu être rédigé. Réessayez.",
+      "notConnected": "Connectez votre fournisseur d'IA dans les réglages IA pour générer un pack de build.",
+      "invalidModel": "Ce modèle ou cet effort n'est pas disponible sur votre connexion IA. Choisissez un autre modèle.",
+      "invalidAnswers": "Certaines réponses sont trop longues. Raccourcissez-les et réessayez."
+    }
+  },
+  "play": {
+    "button": {
+      "start": "Jouer les flux",
+      "stop": "Arrêter la lecture",
+      "hint": "Jouer les flux — {key}",
+      "loading": "Le canevas est encore en cours de chargement.",
+      "noFlow": "Reliez des composants pour voir comment une requête les traverse."
+    },
+    "flowName": "Depuis {name}",
+    "unnamed": "Composant sans nom",
+    "flows": {
+      "sync": "synchrone",
+      "async": "asynchrone",
+      "stream": "flux continu",
+      "replication": "réplication",
+      "dependency": "dépendance"
+    },
+    "caption": {
+      "label": "Lecteur de flux",
+      "step": "{number} / {total}",
+      "route": "{source} → {target}",
+      "more": "…et {count, plural, one {# autre connexion} other {# autres connexions}}",
+      "reducedMotion": "Animations réduites : utilisez Suivant et Précédent pour parcourir les étapes."
+    },
+    "controls": {
+      "label": "Lecture",
+      "previous": "Étape précédente",
+      "next": "Étape suivante",
+      "play": "Lire",
+      "pause": "Pause",
+      "restart": "Recommencer",
+      "speed": "Vitesse de lecture",
+      "speedOption": "{speed}×",
+      "flowPicker": "Flux : {flow}. Choisir un autre flux",
+      "export": "Exporter en vidéo ou en GIF",
+      "exit": "Quitter"
+    },
+    "announce": "Étape {number} sur {total} : de {source} à {target}. {action}"
+  },
+  "exportAnimation": {
+    "title": "Exporter une animation",
+    "description": "Enregistrez un flux en vidéo ou en GIF, à glisser dans un README, une présentation ou une discussion.",
+    "flow": "Flux",
+    "onlyFlow": "{flow} · {count, plural, one {# étape} other {# étapes}}",
+    "format": "Format",
+    "formats": {
+      "mp4": "MP4",
+      "gif": "GIF"
+    },
+    "size": "Taille",
+    "sizeOption": "{width} × {height}",
+    "theme": "Thème",
+    "themes": {
+      "light": "Clair",
+      "dark": "Sombre"
+    },
+    "speed": "Vitesse",
+    "caption": "Afficher la légende",
+    "local": "Créé sur votre ordinateur. Rien n'est envoyé.",
+    "mp4Unavailable": "Ce navigateur ne sait pas créer de vidéos MP4. Le GIF reste disponible.",
+    "export": "Exporter en {format}",
+    "preparing": "Préparation des images…",
+    "progress": "Création de votre {format}… {percent} %",
+    "progressLabel": "Progression de l'export",
+    "titleCard": "{project} · {flow}",
+    "finalHeading": "{flow} · {count, plural, one {# étape} other {# étapes}}",
+    "cut": "Coupé à {seconds} s : {count, plural, one {# étape non montrée} other {# étapes non montrées}}.",
+    "errors": {
+      "noFlow": "Il n'y a pas encore de flux à exporter. Reliez d'abord des composants.",
+      "failed": "Nous n'avons pas pu créer le fichier. Réessayez, ou essayez l'autre format."
     }
   }
 }

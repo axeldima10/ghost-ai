@@ -38,6 +38,13 @@ export interface KeyboardShortcutsOptions {
   onToggleAi?: () => void
   /** Shift+S: snap to grid on or off (spec 43). */
   onToggleSnap?: () => void
+  /** `P`: plays the flows (spec 47). */
+  onPlay?: () => void
+  /**
+   * False while the canvas is read-only (play mode, spec 47): no shortcut is
+   * handled here then; play mode has its own keys.
+   */
+  enabled?: boolean
 }
 
 /** True while the user is typing in an input, textarea or editable text field. */
@@ -79,8 +86,9 @@ export function useKeyboardShortcuts(options: KeyboardShortcutsOptions) {
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.defaultPrevented || isEditableTarget(event.target)) return
       const current = handlers.current
+      if (current.enabled === false) return
+      if (event.defaultPrevented || isEditableTarget(event.target)) return
       const modifier = event.metaKey || event.ctrlKey
 
       if (modifier && !event.altKey) {
@@ -129,6 +137,11 @@ export function useKeyboardShortcuts(options: KeyboardShortcutsOptions) {
       if (matchesShortcut(event, "snapToGrid")) {
         event.preventDefault()
         current.onToggleSnap?.()
+        return
+      }
+      if (matchesShortcut(event, "play")) {
+        event.preventDefault()
+        current.onPlay?.()
         return
       }
       if (matchesShortcut(event, "toggleAi")) {

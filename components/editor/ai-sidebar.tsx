@@ -16,11 +16,13 @@ import { toast } from "sonner"
 
 import { useAiActivity } from "@/components/editor/ai-activity"
 import { AiArchitectPanel } from "@/components/editor/ai-architect-panel"
-import { AiSpecsPanel } from "@/components/editor/ai-specs-panel"
+import { AiDocsPanel } from "@/components/editor/ai-docs-panel"
 import { useAiConnection } from "@/components/shell/ai-connection-provider"
 import { GhostMark } from "@/components/shell/ghost-mark"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useBuildPackPrefill } from "@/hooks/use-build-pack-prefill"
+import { useBuildPackRun } from "@/hooks/use-build-pack-run"
 import { useDesignRun } from "@/hooks/use-design-run"
 import { useSpecRun } from "@/hooks/use-spec-run"
 import {
@@ -37,21 +39,25 @@ import type { CanvasSnapshot } from "@/types/canvas"
 
 /**
  * Something the workspace asks the sidebar to do (spec 43, command palette):
- * send a prompt to Ghost AI, or generate a spec. A new `id` is a new request.
+ * send a prompt to Ghost AI, generate a spec, or open the build pack
+ * questionnaire (spec 46). A new `id` is a new request.
  */
 export type AiSidebarRequest =
   | { id: number; kind: "ask"; text: string }
   | { id: number; kind: "spec" }
+  | { id: number; kind: "buildPack" }
 
-type AiTab = "architect" | "specs"
+type AiTab = "architect" | "docs"
 
 function isAiTab(value: unknown): value is AiTab {
-  return value === "architect" || value === "specs"
+  return value === "architect" || value === "docs"
 }
 
 interface AiSidebarProps {
-  /** The open project; the Specs tab lists its specs. */
+  /** The open project; the Docs tab lists its specs and build packs. */
   projectId: string
+  /** Its name, to prefill the build pack questionnaire. */
+  projectName: string
   /** Current canvas contents for spec generation (null while loading). */
   getCanvasSnapshot: () => CanvasSnapshot | null
   isOpen: boolean
@@ -83,6 +89,7 @@ const tabTriggerClass =
  */
 export function AiSidebar({
   projectId,
+  projectName,
   getCanvasSnapshot,
   isOpen,
   onOpen,
@@ -101,6 +108,9 @@ export function AiSidebar({
   // run must keep being followed until its final message is posted.
   const designRun = useDesignRun()
   const specRun = useSpecRun(getCanvasSnapshot)
+  const buildPackRun = useBuildPackRun(getCanvasSnapshot)
+  const loadBuildPackAnswers = useBuildPackPrefill(projectId, projectName, getCanvasSnapshot)
+  const [isQuestionnaireOpen, setIsQuestionnaireOpen] = useState(false)
   // A pending prompt that could not be posted goes back in the input.
   const [unsentPrompt, setUnsentPrompt] = useState<string | null>(null)
   const sentPendingPrompt = useRef(false)
@@ -112,12 +122,15 @@ export function AiSidebar({
   )
   const [isResizing, setIsResizing] = useState(false)
   const [tab, setTab] = useState<AiTab>("architect")
-  // A spec to open in the Specs tab once listed ("Spec ready — Open").
+  // A spec or pack to open in the Docs tab once listed ("… ready — Open").
   const [previewSpecId, setPreviewSpecId] = useState<string | null>(null)
-  // A spec finished while the Specs tab was not in view: its badge pulses once.
+  const [previewPackId, setPreviewPackId] = useState<string | null>(null)
+  // A spec or pack finished while the Docs tab was not in view: its badge pulses once.
   const [hasNewSpec, setHasNewSpec] = useState(false)
-  const isSpecsInView = isOpen && tab === "specs"
+  const [hasNewBuildPack, setHasNewBuildPack] = useState(false)
+  const isSpecsInView = isOpen && tab === "docs"
   if (hasNewSpec && isSpecsInView) setHasNewSpec(false)
+  if (hasNewBuildPack && isSpecsInView) setHasNewBuildPack(false)
 
   // Requests from the command palette: ask Ghost AI, or generate a spec.
   // The tab switches right away; sending happens in the effect below. A
@@ -126,8 +139,9 @@ export function AiSidebar({
   const [sendRequest, setSendRequest] = useState<AiSidebarRequest | null>(null)
   if (request && request.id !== seenRequestId) {
     setSeenRequestId(request.id)
-    setTab(request.kind === "spec" ? "specs" : "architect")
-    if (request.kind === "ask" && (!canStart || isGenerating)) setUnsentPrompt(request.text)
+    setTab(request.kind === "ask" ? "architect" : "docs")
+    if (request.kind === "buildPack") setIsQuestionnaireOpen(true)
+    else if (request.kind === "ask" && (!canStart || isGenerating)) setUnsentPrompt(request.text)
     else setSendRequest(request)
   }
   const sentRequest = useRef<number | null>(null)
@@ -136,12 +150,12 @@ export function AiSidebar({
     sentRequest.current = sendRequest.id
     if (sendRequest.kind === "spec") {
       if (!specRun.isRunning) void specRun.start()
-    } else {
+    } else if (sendRequest.kind === "ask") {
       start(sendRequest.text).catch(() => setUnsentPrompt(sendRequest.text))
     }
   }, [sendRequest, start, specRun])
 
-  // "Spec ready — Open" once per finished spec; the Specs tab badge pulses
+  // "Spec ready — Open" once per finished spec; the Docs tab badge pulses
   // when the spec is not in view.
   const { readySpecId } = specRun
   const [seenReadySpecId, setSeenReadySpecId] = useState<string | null>(null)
@@ -158,12 +172,35 @@ export function AiSidebar({
         label: tToasts("openSpec"),
         onClick: () => {
           onOpen()
-          setTab("specs")
+          setTab("docs")
           setPreviewSpecId(readySpecId)
         },
       },
     })
   }, [readySpecId, onOpen, tToasts])
+
+  // "Build pack ready — Open", like specs (spec 46).
+  const { readyPackId } = buildPackRun
+  const [seenReadyPackId, setSeenReadyPackId] = useState<string | null>(null)
+  if (readyPackId && readyPackId !== seenReadyPackId) {
+    setSeenReadyPackId(readyPackId)
+    if (!isSpecsInView) setHasNewBuildPack(true)
+  }
+  const announcedPack = useRef<string | null>(null)
+  useEffect(() => {
+    if (!readyPackId || announcedPack.current === readyPackId) return
+    announcedPack.current = readyPackId
+    toast(tToasts("buildPackReady"), {
+      action: {
+        label: tToasts("openBuildPack"),
+        onClick: () => {
+          onOpen()
+          setTab("docs")
+          setPreviewPackId(readyPackId)
+        },
+      },
+    })
+  }, [readyPackId, onOpen, tToasts])
 
   useEffect(() => {
     // Without an AI connection (removed since the home checked it), the
@@ -307,12 +344,12 @@ export function AiSidebar({
             <TabsTrigger value="architect" className={tabTriggerClass}>
               {t("architectTab")}
             </TabsTrigger>
-            <TabsTrigger value="specs" className={tabTriggerClass}>
+            <TabsTrigger value="docs" className={tabTriggerClass}>
               {t("specsTab")}
-              {hasNewSpec && (
+              {(hasNewSpec || hasNewBuildPack) && (
                 <>
                   <span aria-hidden className="badge-pulse size-1.5 rounded-full bg-brand" />
-                  <span className="sr-only">{t("newSpec")}</span>
+                  <span className="sr-only">{hasNewSpec ? t("newSpec") : t("newBuildPack")}</span>
                 </>
               )}
             </TabsTrigger>
@@ -321,11 +358,16 @@ export function AiSidebar({
         <TabsContent value="architect" className="flex min-h-0 flex-col">
           <AiArchitectPanel designRun={designRun} draftSeed={unsentPrompt} />
         </TabsContent>
-        <TabsContent value="specs" className="flex min-h-0 flex-col">
-          <AiSpecsPanel
+        <TabsContent value="docs" className="flex min-h-0 flex-col">
+          <AiDocsPanel
             projectId={projectId}
             specRun={specRun}
+            buildPackRun={buildPackRun}
+            loadBuildPackAnswers={loadBuildPackAnswers}
+            isQuestionnaireOpen={isQuestionnaireOpen}
+            onQuestionnaireOpenChange={setIsQuestionnaireOpen}
             previewSpecId={previewSpecId}
+            previewPackId={previewPackId}
           />
         </TabsContent>
       </Tabs>

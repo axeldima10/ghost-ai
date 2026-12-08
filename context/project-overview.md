@@ -12,6 +12,7 @@ Ghost AI is a real-time collaborative system design workspace. Users describe a 
 4. Let AI generate an initial architecture from a natural language prompt.
 5. Let collaborators refine the generated architecture.
 6. Convert the final graph into a persistent Markdown technical spec.
+7. Turn the finished design into a build pack a coding agent can build from (since 46).
 
 ## Core User Flow
 
@@ -26,6 +27,8 @@ Ghost AI is a real-time collaborative system design workspace. Users describe a 
 9. User triggers spec generation.
 10. App persists the generated Markdown spec.
 11. User reviews or downloads the spec.
+12. User generates a build pack (spec 46): answers a short questionnaire (prefilled from the canvas, then from the last pack), and Ghost AI writes `AGENTS.md`, the context files and numbered feature specs from the canvas, the chat and the latest spec.
+13. User previews or downloads the pack (.zip) and hands it to a coding agent.
 
 ## Features
 
@@ -68,6 +71,13 @@ Ghost AI is a real-time collaborative system design workspace. Users describe a 
 - Specs are persisted as files and linked to the project in the database.
 - Users can view and download generated specs.
 
+### Build Packs (spec 46)
+
+- A build pack is what a coding agent (Claude Code, Codex, Cursor…) needs to build the designed system step by step: `AGENTS.md`, context files (overview, architecture, code standards, workflow, progress tracker) and 4–20 numbered feature specs in dependency order, in one layout (split into `context/` files, or a single `AGENTS.md`).
+- Written on the user's own AI connection from the canvas, the AI chat, the latest technical spec and a questionnaire of at most six questions (only the layout required).
+- Version 1 is high-level design only: low-level details the canvas does not give are marked "To define" and gathered as open questions; numbers nobody gave are marked "Assumed".
+- Packs are stored as zips, listed in the AI sidebar's Docs tab with a preview, and downloaded as .zip. Regenerating makes a new pack; older ones stay listed. No editing in the app, no code generation, no push to a repository.
+
 ## Scope
 
 ### In Scope
@@ -79,6 +89,7 @@ Ghost AI is a real-time collaborative system design workspace. Users describe a 
 - Real-time shared canvas with nodes, edges, and presence
 - AI-powered architecture generation from prompts
 - AI-powered Markdown spec generation from the canvas graph
+- AI-powered build packs for coding agents (high-level design only; spec 46)
 - Each user's own AI provider connection (bring your own key)
 - Persistent storage for project metadata and generated artifacts
 - Spec download
@@ -99,3 +110,4 @@ Ghost AI is a real-time collaborative system design workspace. Users describe a 
 4. AI can generate an architecture into the shared room from a prompt, on the starting user's own AI connection.
 5. The graph can be converted into a persisted Markdown spec.
 6. Project metadata and generated artifacts are stored in the correct layers.
+7. A finished design can be turned into a build pack a coding agent can follow, downloadable as a zip.

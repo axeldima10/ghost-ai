@@ -10,7 +10,9 @@ import { AiSidebar, type AiSidebarRequest } from "@/components/editor/ai-sidebar
 import { CanvasRoom } from "@/components/editor/canvas-room"
 import { CoachMarks } from "@/components/editor/coach-marks"
 import type { CollaborativeCanvasHandle } from "@/components/editor/collaborative-canvas"
+import { ExportAnimationDialog } from "@/components/editor/export-animation-dialog"
 import { ExportImageDialog, type ExportFailure } from "@/components/editor/export-image-dialog"
+import { PlayMode } from "@/components/editor/play-mode"
 import { ProjectDialogs } from "@/components/editor/project-dialogs"
 import { ShareDialog } from "@/components/editor/share-dialog"
 import { ShortcutsDialog } from "@/components/editor/shortcuts-dialog"
@@ -27,12 +29,22 @@ import { useCommandPaletteShortcut } from "@/components/shell/command-palette"
 import type { SaveStatus } from "@/hooks/use-canvas-autosave"
 import { useLocalizeTemplate } from "@/hooks/use-localize-template"
 import { usePendingStart } from "@/hooks/use-pending-start"
+import { PlayModeContext, usePlayMode } from "@/hooks/use-play-mode"
 import { useProjectActions } from "@/hooks/use-project-actions"
 import { useShareDialog } from "@/hooks/use-share-dialog"
 import { downloadDataUrl, exportFileName, type CanvasExportOptions } from "@/lib/canvas-export"
+import { computeFlows, type CanvasFlow } from "@/lib/canvas-flows"
 import { templateOf } from "@/lib/starter-templates"
 import { cn } from "@/lib/utils"
+import type { CanvasNode } from "@/types/canvas"
 import type { ProjectSummary } from "@/types/project"
+
+/** What the animated export offers when it opens (spec 47). */
+interface AnimationExport {
+  flows: CanvasFlow[]
+  nodes: CanvasNode[]
+  initialFlowId: string | null
+}
 
 interface WorkspaceShellProps {
   /** The open project; its ID is the Liveblocks room ID. */
@@ -65,6 +77,10 @@ export function WorkspaceShell({ project, isOwner }: WorkspaceShellProps) {
   const [isPaletteOpen, setIsPaletteOpen] = useState(false)
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false)
   const [isExportOpen, setIsExportOpen] = useState(false)
+  const [animationExport, setAnimationExport] = useState<AnimationExport | null>(null)
+  const [isAnimationOpen, setIsAnimationOpen] = useState(false)
+  const play = usePlayMode()
+  const playButtonRef = useRef<HTMLButtonElement>(null)
   const [aiRequest, setAiRequest] = useState<AiSidebarRequest | null>(null)
   const canvasRef = useRef<CollaborativeCanvasHandle>(null)
   const share = useShareDialog(project.id, isOwner)
@@ -110,18 +126,55 @@ export function WorkspaceShell({ project, isOwner }: WorkspaceShellProps) {
     setIsAiOpen(false)
   }, [])
 
+  // Play mode (spec 47): starts on a copy of the canvas as rendered now.
+  const { start: startPlayOn, exit: exitPlayMode, session: playSession } = play
+  const startPlay = useCallback(() => {
+    if (playSession) return
+    const canvas = canvasRef.current?.getRenderedCanvas()
+    if (canvas) startPlayOn(canvas)
+  }, [playSession, startPlayOn])
+
+  const exitPlay = useCallback(() => {
+    exitPlayMode()
+    // The button is back once the caption card has gone.
+    requestAnimationFrame(() => playButtonRef.current?.focus())
+  }, [exitPlayMode])
+
+  /** Opens the animated export, on play's copy while playing. */
+  const openAnimationExport = useCallback(
+    (flowId: string | null = null) => {
+      if (playSession) {
+        setAnimationExport({ flows: playSession.flows, nodes: playSession.nodes, initialFlowId: flowId })
+      } else {
+        const canvas = canvasRef.current?.getRenderedCanvas()
+        setAnimationExport({
+          flows: canvas ? computeFlows(canvas.nodes, canvas.edges) : [],
+          nodes: canvas?.nodes ?? [],
+          initialFlowId: flowId,
+        })
+      }
+      setIsAnimationOpen(true)
+    },
+    [playSession],
+  )
+
   const commands = useMemo<WorkspaceCommands>(
     () => ({
       openAi,
       toggleAi: () => (isAiOpen ? closeAi() : setIsAiOpen(true)),
       openTemplates: () => setIsTemplatesOpen(true),
       openShortcuts: () => setIsShortcutsOpen(true),
+      startPlay,
     }),
-    [openAi, closeAi, isAiOpen],
+    [openAi, closeAi, isAiOpen, startPlay],
   )
 
+  const isPlaying = playSession !== null
+
   /** Without an AI connection, the settings dialog opens first (spec 45). */
-  function requestAi(request: { kind: "ask"; text: string } | { kind: "spec" }) {
+  function requestAi(
+    request: { kind: "ask"; text: string } | { kind: "spec" } | { kind: "buildPack" },
+  ) {
     setIsAiOpen(true)
     requireConnection(() =>
       setAiRequest((previous) => ({ ...request, id: (previous?.id ?? 0) + 1 })),
@@ -146,11 +199,13 @@ export function WorkspaceShell({ project, isOwner }: WorkspaceShellProps) {
     // container, so nothing (focus, scrollIntoView) can shift the chrome and
     // canvas sideways toward the off-screen panels.
     <WorkspaceCommandsContext value={commands}>
+      <PlayModeContext value={play}>
       <div className={cn("relative h-dvh overflow-clip bg-page", excalifont.variable)}>
         <CanvasRoom
           roomId={project.id}
           canvasRef={canvasRef}
           onSaveStatusChange={setSaveStatus}
+          canvasOverlay={<PlayMode onExit={exitPlay} onExport={openAnimationExport} />}
         >
           <div className="pointer-events-none absolute inset-x-3 top-3 z-40 flex items-start justify-between gap-3">
             <WorkspaceTitleIsland
@@ -161,9 +216,18 @@ export function WorkspaceShell({ project, isOwner }: WorkspaceShellProps) {
               onOpenTemplates={() => setIsTemplatesOpen(true)}
               onOpenPalette={() => setIsPaletteOpen(true)}
               onExport={() => setIsExportOpen(true)}
+              onPlay={startPlay}
+              canPlay={isCanvasReady && play.playable && !isPlaying}
+              onExportAnimation={() => openAnimationExport()}
               className={SIDE_ISLAND}
             />
             <WorkspaceActionsIsland
+              play={{
+                isPlaying,
+                unavailable: !isCanvasReady ? "loading" : play.playable ? null : "noFlow",
+                onToggle: isPlaying ? exitPlay : startPlay,
+              }}
+              playButtonRef={playButtonRef}
               onShare={share.open}
               isAiOpen={isAiOpen}
               onToggleAi={commands.toggleAi}
@@ -173,8 +237,10 @@ export function WorkspaceShell({ project, isOwner }: WorkspaceShellProps) {
           </div>
           <AiSidebar
             projectId={project.id}
+            projectName={project.name}
             getCanvasSnapshot={getCanvasSnapshot}
-            isOpen={isAiOpen || pendingPrompt !== null}
+            // Side panels slide away while playing (spec 47).
+            isOpen={(isAiOpen || pendingPrompt !== null) && !isPlaying}
             onOpen={openAi}
             onClose={closeAi}
             request={aiRequest}
@@ -212,17 +278,31 @@ export function WorkspaceShell({ project, isOwner }: WorkspaceShellProps) {
           onNewProject={() => projectActions.openCreate()}
           onShare={share.open}
           onGenerateSpec={() => requestAi({ kind: "spec" })}
+          onGenerateBuildPack={() => requestAi({ kind: "buildPack" })}
           onOpenAi={openAi}
           onOpenTemplates={() => setIsTemplatesOpen(true)}
           onOpenShortcuts={() => setIsShortcutsOpen(true)}
           onExport={() => setIsExportOpen(true)}
+          onPlay={startPlay}
+          canPlay={isCanvasReady && play.playable && !isPlaying}
+          onExportAnimation={() => openAnimationExport()}
           onPlaceComponent={(placement) => canvasRef.current?.placeComponent(placement)}
           onPlaceZone={() => canvasRef.current?.placeZone()}
           onPlaceNote={() => canvasRef.current?.placeNote()}
           onAsk={(text) => requestAi({ kind: "ask", text })}
         />
+        <ExportAnimationDialog
+          open={isAnimationOpen}
+          onOpenChange={setIsAnimationOpen}
+          projectName={project.name}
+          flows={animationExport?.flows ?? []}
+          nodes={animationExport?.nodes ?? []}
+          initialFlowId={animationExport?.initialFlowId}
+          capture={() => canvasRef.current?.captureFlowSource() ?? null}
+        />
         <ProjectDialogs actions={projectActions} />
       </div>
+      </PlayModeContext>
     </WorkspaceCommandsContext>
   )
 }

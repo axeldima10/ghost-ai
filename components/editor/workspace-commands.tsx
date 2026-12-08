@@ -13,6 +13,8 @@ export interface WorkspaceCommands {
   toggleAi: () => void
   openTemplates: () => void
   openShortcuts: () => void
+  /** Starts play mode (`P`, spec 47); does nothing without a flow. */
+  startPlay: () => void
 }
 
 export const WorkspaceCommandsContext = createContext<WorkspaceCommands | null>(null)

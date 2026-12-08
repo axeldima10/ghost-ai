@@ -1,6 +1,14 @@
 "use client"
 
-import { useCallback, useEffect, useImperativeHandle, useRef, type Ref } from "react"
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  type ReactNode,
+  type Ref,
+} from "react"
 
 import {
   useCanRedo,
@@ -20,6 +28,9 @@ import { AiStatusFeed } from "@/components/editor/ai-status-feed"
 import { LiveCursors } from "@/components/editor/live-cursors"
 import { useAppendCanvas } from "@/hooks/use-append-canvas"
 import { useCanvasAutosave, type SaveStatus } from "@/hooks/use-canvas-autosave"
+import { usePlayModeContext } from "@/hooks/use-play-mode"
+import { computeFlows } from "@/lib/canvas-flows"
+import type { FlowCaptureSource } from "@/lib/flow-video-capture"
 import { useReplaceCanvas } from "@/hooks/use-replace-canvas"
 import type { CanvasExportOptions } from "@/lib/canvas-export"
 import type { ComponentPlacement } from "@/lib/component-library"
@@ -64,9 +75,22 @@ export interface CollaborativeCanvasHandle {
   placeNote: () => void
   /** The whole canvas as an image (data URL); null when empty or not rendered. */
   exportImage: (options: CanvasExportOptions) => Promise<string | null>
+  /**
+   * The canvas as rendered (nodes with their measured sizes), for play mode
+   * and the animated export (spec 47); null while the saved canvas is being
+   * checked.
+   */
+  getRenderedCanvas: () => { nodes: CanvasNode[]; edges: CanvasEdge[] } | null
+  /** The rendered viewport, boxes and paths for the animated export. */
+  captureFlowSource: () => FlowCaptureSource | null
 }
 
+/** Changes while playing: the canvas is read-only. */
+function ignoreChanges() {}
+
 interface CollaborativeCanvasProps {
+  /** Overlays inside the canvas (play mode's caption and packet). */
+  children?: ReactNode
   /** The project ID, which is also the Liveblocks room ID. */
   projectId: string
   ref?: Ref<CollaborativeCanvasHandle>
@@ -80,6 +104,7 @@ interface CollaborativeCanvasProps {
  * saved canvas into an empty room and autosaves changes to Vercel Blob.
  */
 export function CollaborativeCanvas({
+  children,
   projectId,
   ref,
   onSaveStatusChange,
@@ -99,10 +124,19 @@ export function CollaborativeCanvas({
   // One undo step for writes that touch nodes and edges together.
   const batch = useCallback((write: () => void) => room.batch(write), [room])
 
+  // Play mode (spec 47): the canvas shows the copy taken when play started,
+  // read-only; nothing goes to the room until play ends.
+  const play = usePlayModeContext()
+  const session = play?.session ?? null
+  const isPlayingRef = useRef(false)
+  useEffect(() => {
+    isPlayingRef.current = session !== null
+  })
+
   const replaceCanvas = useReplaceCanvas(flow)
   const appendCanvas = useAppendCanvas(flow)
-  const nodes = flow.nodes ?? []
-  const edges = flow.edges ?? []
+  const nodes = useMemo(() => flow.nodes ?? [], [flow.nodes])
+  const edges = useMemo(() => flow.edges ?? [], [flow.edges])
 
   const savedCanvas = useSavedCanvasLoader({
     projectId,
@@ -131,6 +165,16 @@ export function CollaborativeCanvas({
     onSaveStatusChange?.(isCheckingSavedCanvas ? null : saveStatus)
   }, [onSaveStatusChange, isCheckingSavedCanvas, saveStatus])
 
+  // Whether there is a flow to play, for the Play button.
+  const playable = useMemo(
+    () => !isCheckingSavedCanvas && computeFlows(nodes, edges).length > 0,
+    [isCheckingSavedCanvas, nodes, edges],
+  )
+  const setPlayable = play?.setPlayable
+  useEffect(() => {
+    setPlayable?.(playable)
+  }, [setPlayable, playable])
+
   // IDs of an imported template's nodes still waiting to reach the rendered
   // flow. Fitting before they arrive would frame the previous canvas.
   const pendingFitIds = useRef<string[] | null>(null)
@@ -155,6 +199,7 @@ export function CollaborativeCanvas({
   // `appendCanvas`.
   useImperativeHandle(ref, () => ({
     importTemplate(template, diagram, mode) {
+      if (isPlayingRef.current) return
       if (mode === "replace") {
         const copy = instantiateTemplate(template, diagram)
         replaceCanvas(copy.nodes, copy.edges)
@@ -172,20 +217,28 @@ export function CollaborativeCanvas({
       return isCheckingSavedCanvas ? null : toCanvasSnapshot(nodes, edges)
     },
     undo,
-    placeComponent: (placement) => viewRef.current?.placeComponent(placement),
-    placeZone: () => viewRef.current?.placeZone(),
-    placeNote: () => viewRef.current?.placeNote(),
+    placeComponent: (placement) => {
+      if (!isPlayingRef.current) viewRef.current?.placeComponent(placement)
+    },
+    placeZone: () => {
+      if (!isPlayingRef.current) viewRef.current?.placeZone()
+    },
+    placeNote: () => {
+      if (!isPlayingRef.current) viewRef.current?.placeNote()
+    },
     exportImage: async (options) => (await viewRef.current?.exportImage(options)) ?? null,
+    getRenderedCanvas: () => (isCheckingSavedCanvas ? null : { nodes, edges }),
+    captureFlowSource: () => viewRef.current?.captureFlowSource() ?? null,
   }))
 
   return (
     <CanvasView
       ref={viewRef}
-      nodes={flow.nodes}
-      edges={flow.edges}
-      onNodesChange={flow.onNodesChange}
-      onEdgesChange={flow.onEdgesChange}
-      onDelete={flow.onDelete}
+      nodes={session ? session.nodes : flow.nodes}
+      edges={session ? session.edges : flow.edges}
+      onNodesChange={session && play ? play.applyMeasurements : flow.onNodesChange}
+      onEdgesChange={session ? ignoreChanges : flow.onEdgesChange}
+      onDelete={session ? ignoreChanges : flow.onDelete}
       batch={batch}
       history={{ undo, redo, canUndo, canRedo }}
       onCursorMove={(cursor) => updateMyPresence({ cursor })}
@@ -193,6 +246,7 @@ export function CollaborativeCanvas({
     >
       <LiveCursors />
       <AiStatusFeed />
+      {children}
     </CanvasView>
   )
 }
