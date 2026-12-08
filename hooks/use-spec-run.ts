@@ -6,10 +6,13 @@ import { useRoom } from "@liveblocks/react"
 import { useRealtimeRun } from "@trigger.dev/react-hooks"
 import { useLocale, useTranslations } from "next-intl"
 
+import { useAiConnection } from "@/components/shell/ai-connection-provider"
 import { useHasAiChatFeed } from "@/hooks/use-ai-chat"
 import { useAiStatusText } from "@/hooks/use-ai-status-text"
 import { AI_CHAT_FEED_ID } from "@/lib/ai-agent"
+import { INVALID_MODEL } from "@/lib/ai-providers"
 import {
+  ApiError,
   requestApi,
   requestFailure,
   UnexpectedResponseError,
@@ -24,7 +27,7 @@ import {
   parseAiStatusMessage,
 } from "@/types/tasks"
 
-// Starts spec generation from the Specs tab and follows the current user's
+// Starts spec generation from the Docs tab and follows the current user's
 // run with Trigger.dev Realtime. The spec is written in the user's language,
 // and the run's progress (metadata codes) is shown in it. The task stores the
 // spec itself; when the run
@@ -51,10 +54,12 @@ export type SpecRun = {
   error: string | null
   /** The followed run once it has ended, so the spec list can reload. */
   endedRunId: string | null
+  /** The spec the followed run saved, once it has succeeded (spec 43: "Spec ready"). */
+  readySpecId: string | null
   start: () => Promise<void>
 }
 
-function readRunId(data: unknown): string {
+export function readRunId(data: unknown): string {
   if (
     typeof data === "object" &&
     data !== null &&
@@ -67,7 +72,7 @@ function readRunId(data: unknown): string {
   throw new UnexpectedResponseError()
 }
 
-function readToken(data: unknown): string {
+export function readToken(data: unknown): string {
   if (
     typeof data === "object" &&
     data !== null &&
@@ -85,10 +90,11 @@ function readToken(data: unknown): string {
  * status message, validated like the room's status feed; null when it has
  * none yet.
  */
-function readStatus(metadata: unknown): AiStatusMessage | null {
+export function readStatus(metadata: unknown): AiStatusMessage | null {
   if (typeof metadata !== "object" || metadata === null) return null
-  const { status, code, text } = metadata as Record<string, unknown>
-  return parseAiStatusMessage({ kind: status, code, text })
+  const { status, code, text, values } = metadata as Record<string, unknown>
+  // `values` only in build pack runs (spec 46: `{ done, total }` while writing).
+  return parseAiStatusMessage({ kind: status, code, text, ...(values ? { values } : {}) })
 }
 
 /** Why a spec could not be started before any request (`specs.run.*`). */
@@ -108,6 +114,7 @@ export function useSpecRun(
   const statusText = useAiStatusText()
   const room = useRoom()
   const hasChatFeed = useHasAiChatFeed()
+  const { markDisconnected, choice, applyRunDefaults } = useAiConnection()
   /** The last run started from this client; kept after it ends. */
   const [activeRun, setActiveRun] = useState<ActiveRun | null>(null)
   const [isStarting, setIsStarting] = useState(false)
@@ -191,9 +198,14 @@ export function useSpecRun(
             nodes: canvas.nodes,
             edges: canvas.edges,
             locale,
+            // The model menu's choice (spec 45a); the server falls back to the defaults.
+            ...(choice
+              ? { modelId: choice.modelId, ...(choice.effort ? { effort: choice.effort } : {}) }
+              : {}),
           },
         }),
       )
+      if (choice) applyRunDefaults(choice)
 
       let token: string | null = null
       try {
@@ -210,24 +222,43 @@ export function useSpecRun(
         setStartError(t(`specs.run.${failure.reason}`))
       } else {
         const reason = requestFailure(failure)
+        // 409: the user has no AI connection (spec 45).
+        if (reason === 409) markDisconnected()
         setStartError(
           reason === "network"
             ? t("common.errors.network")
             : reason === 404
               ? t("projects.errors.notFound")
-              : t("specs.run.startFailed"),
+              : reason === 409
+                ? t("specs.run.notConnected")
+                : failure instanceof ApiError && failure.message === INVALID_MODEL
+                  ? t("specs.run.invalidModel")
+                  : t("specs.run.startFailed"),
         )
       }
     } finally {
       setIsStarting(false)
     }
-  }, [getCanvasSnapshot, readChatHistory, room.id, locale, t])
+  }, [
+    getCanvasSnapshot,
+    readChatHistory,
+    room.id,
+    locale,
+    t,
+    markDisconnected,
+    choice,
+    applyRunDefaults,
+  ])
 
   return {
     isRunning: isStarting || (isFollowing && !hasEnded),
     statusText: currentStatus ? statusText(currentStatus) : null,
     error: startError ?? runError,
     endedRunId: hasEnded ? activeRun.runId : null,
+    readySpecId:
+      finishedRun?.isSuccess && typeof finishedRun.output?.specId === "string"
+        ? finishedRun.output.specId
+        : null,
     start,
   }
 }

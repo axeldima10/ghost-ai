@@ -41,9 +41,33 @@
  *   rejected on load and repaired on save, grouping / ungrouping / dropping
  *   into a zone / deleting a zone keep everything where it is drawn,
  *   duplicates follow their zone, and the spec prompt lists zones and notes.
+ * - delight pass (spec 43): copy / paste lifts items out of zones that are
+ *   not copied, keeps the edges between them, gives fresh IDs and moves each
+ *   paste further; foreign or broken clipboard text is ignored; alignment
+ *   guides snap edges and centers within the threshold only; the shortcuts
+ *   table matches the keys the canvas handles and every row of the sheet
+ *   has a label in both languages; the palette search is bilingual and fuzzy.
+ * - play mode and animated export (spec 47): entry points (no incoming
+ *   connection, two-way counting both ways, or a client) left to right;
+ *   steps breadth-first in arrow order, sync / stream / async / replication
+ *   / dependency then target position; each connection once (cycles stop);
+ *   two-way and start-only arrows; the 40-step limit; zones, notes and text
+ *   left out; every template plays every reachable connection once; step
+ *   timing, the GIF / MP4 duration cuts and the file names; the P key.
  */
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
+
+import { alignToNeighbors } from "@/lib/alignment-guides"
+import { computeFlows, flowSlug, MAX_FLOW_STEPS, type FlowEdge, type FlowNode } from "@/lib/canvas-flows"
+import { packetProgress, stepDurationMs, STEP_TRAVEL_MS } from "@/lib/flow-timing"
+import { MAX_VIDEO_SECONDS, gifDelayMs, videoTimeline } from "@/lib/flow-video"
+import { videoFileName } from "@/lib/flow-video-capture"
+import { copySelection, pastedItems, readClipboard } from "@/lib/canvas-clipboard"
+import { commandScore } from "@/lib/command-search"
+import { cssTimeToMs } from "@/lib/edge-draw-in"
+import { ALL_ITEMS, libraryItemTerms } from "@/lib/component-library"
+import { matchesShortcut, shortcutSheet, SHORTCUT_GROUPS } from "@/lib/shortcuts"
 
 import enMessages from "@/messages/en.json"
 import frMessages from "@/messages/fr.json"
@@ -1599,6 +1623,361 @@ check("design instructions follow the senior method in both languages", () => {
     assert.match(en, rule)
   }
   assert.match(designInstructions("fr"), /Hypothèse/)
+})
+
+check("copy / paste: zones lifted, edges kept, fresh IDs, each paste further", () => {
+  const zone = { id: "zone-1", type: CANVAS_ZONE_TYPE, position: { x: 100, y: 100 }, width: 400, height: 300, data: { label: "VPC", zoneKind: "vpc" as const, color: "neutral" as const } }
+  const inner = { id: "a", type: CANVAS_NODE_TYPE, parentId: "zone-1", position: { x: 20, y: 30 }, width: 120, height: 60, selected: true, data: { label: "API", color: "blue" as const, shape: "rectangle" as const } }
+  const outer = { id: "b", type: CANVAS_NODE_TYPE, position: { x: 700, y: 100 }, width: 120, height: 60, selected: true, data: { label: "DB", color: "orange" as const, shape: "cylinder" as const } }
+  const other = { id: "c", type: CANVAS_NODE_TYPE, position: { x: 900, y: 100 }, width: 120, height: 60, data: { label: "Cache", color: "red" as const, shape: "rectangle" as const } }
+  const edges = [
+    { id: "e1", type: CANVAS_EDGE_TYPE, source: "a", target: "b", sourceHandle: "right", targetHandle: "left", data: { label: "reads", protocol: "sql" } },
+    { id: "e2", type: CANVAS_EDGE_TYPE, source: "b", target: "c", data: { label: "" } },
+  ]
+  const text = copySelection([zone, inner, outer, other] as CanvasNode2[], edges as Parameters<typeof copySelection>[1])
+  assert.ok(text)
+  const snapshot = readClipboard(text)
+  assert.ok(snapshot)
+  assert.equal(snapshot.nodes.length, 2)
+  assert.equal(snapshot.edges.length, 1)
+  const lifted = snapshot.nodes.find((node) => node.id === "a")
+  assert.deepEqual(lifted?.position, { x: 120, y: 130 })
+  assert.equal(lifted?.parentId, undefined)
+  const first = pastedItems(snapshot, 1)
+  const second = pastedItems(snapshot, 2)
+  assert.ok(first.nodes.every((node) => !["a", "b"].includes(node.id) && node.selected))
+  const api = (nodes: CanvasNode2[]) => nodes.find((node) => "label" in node.data && node.data.label === "API")
+  assert.deepEqual(api(first.nodes)?.position, { x: 140, y: 150 })
+  assert.deepEqual(api(second.nodes)?.position, { x: 160, y: 170 })
+  const ids = new Set(first.nodes.map((node) => node.id))
+  assert.ok(ids.has(first.edges[0].source) && ids.has(first.edges[0].target))
+  assert.equal(first.edges[0].data?.protocol, "sql")
+  assert.equal(copySelection([other] as CanvasNode2[], []), null)
+  assert.equal(readClipboard("hello"), null)
+  assert.equal(readClipboard(JSON.stringify({ format: "ghost-ai/canvas@1", snapshot: { nodes: [{ id: 1 }], edges: [] } })), null)
+})
+
+check("motion tokens parse in ms and s", () => {
+  assert.equal(cssTimeToMs("250ms"), 250)
+  assert.equal(cssTimeToMs(" 0.25s"), 250)
+  assert.equal(cssTimeToMs("fast"), null)
+})
+
+check("alignment guides snap within the threshold only", () => {
+  const neighbor = { x: 0, y: 0, width: 100, height: 50 }
+  const near = alignToNeighbors({ x: 4, y: 200, width: 100, height: 50 }, [neighbor], 6)
+  assert.equal(near.x, 0)
+  assert.equal(near.y, 200)
+  assert.ok(near.guides.some((guide) => guide.orientation === "vertical" && guide.at === 0 && guide.from === 0 && guide.to === 250))
+  const center = alignToNeighbors({ x: 300, y: 2, width: 40, height: 46 }, [neighbor], 6)
+  assert.equal(center.y, 2)
+  const centered = alignToNeighbors({ x: 300, y: 4, width: 40, height: 40 }, [neighbor], 6)
+  assert.equal(centered.y, 5)
+  assert.ok(centered.guides.some((guide) => guide.orientation === "horizontal" && guide.at === 25))
+  const far = alignToNeighbors({ x: 20, y: 200, width: 100, height: 50 }, [neighbor], 6)
+  assert.deepEqual(far, { x: 20, y: 200, guides: [] })
+})
+
+check("the shortcuts table drives the keys and the sheet, in both languages", () => {
+  const key = (key: string, mods: { ctrl?: boolean; shift?: boolean; alt?: boolean } = {}) => ({
+    key,
+    ctrlKey: Boolean(mods.ctrl),
+    metaKey: false,
+    shiftKey: Boolean(mods.shift),
+    altKey: Boolean(mods.alt),
+  })
+  assert.ok(matchesShortcut(key("z", { ctrl: true }), "undo"))
+  assert.ok(!matchesShortcut(key("Z", { ctrl: true, shift: true }), "undo"))
+  assert.ok(matchesShortcut(key("Z", { ctrl: true, shift: true }), "redo"))
+  assert.ok(matchesShortcut(key("y", { ctrl: true }), "redo"))
+  assert.ok(matchesShortcut(key("G", { ctrl: true, shift: true }), "ungroup"))
+  assert.ok(!matchesShortcut(key("G", { ctrl: true, shift: true }), "group"))
+  assert.ok(matchesShortcut({ ...key("k"), metaKey: true }, "commandPalette"))
+  assert.ok(matchesShortcut(key("?", { shift: true }), "shortcuts"))
+  assert.ok(matchesShortcut(key("S", { shift: true }), "snapToGrid"))
+  assert.ok(!matchesShortcut(key("s"), "snapToGrid"))
+  assert.ok(matchesShortcut(key("i"), "toggleAi"))
+  assert.ok(!matchesShortcut(key("i", { alt: true }), "toggleAi"))
+  assert.ok(!matchesShortcut(key("c", { ctrl: true }), "copy"), "copy is handled by the copy event")
+  const sheet = shortcutSheet()
+  assert.deepEqual(Object.keys(sheet), [...SHORTCUT_GROUPS])
+  assert.ok(sheet.ai.length >= 3 && sheet.tools.length === 11)
+  for (const [locale, messages] of LOCALES) {
+    const help = (messages.canvas as MessageTree).help as MessageTree
+    for (const group of SHORTCUT_GROUPS) {
+      assert.ok((help.groups as MessageTree)[group], `${locale} group ${group}`)
+      for (const row of sheet[group]) {
+        if (row.label.type === "shortcut") {
+          assert.ok((help.actions as MessageTree)[row.label.id], `${locale} ${row.label.id}`)
+        }
+      }
+    }
+  }
+})
+
+check("the command palette search is bilingual, accent-insensitive and fuzzy", () => {
+  const shortcuts = ["Keyboard shortcuts", ...enMessages.commandPalette.keywords.shortcuts.split(" ")]
+  assert.equal(commandScore("redis", shortcuts), 0, "no fuzzy match across words")
+  const newProject = ["New project", ...enMessages.commandPalette.keywords.newProject.split(" ")]
+  assert.ok(commandScore("nouveau projet", newProject) > 0)
+  assert.ok(commandScore("new", newProject) > commandScore("prj", newProject))
+  assert.ok(commandScore("prj", newProject) > 0)
+  assert.equal(commandScore("zzz", newProject), 0)
+  const queue = ALL_ITEMS.find((item) => item.id === "kind:message-queue")
+  assert.ok(queue)
+  assert.ok(commandScore("file d’attente", ["Queue", ...libraryItemTerms(queue)]) > 0)
+  const redis = ALL_ITEMS.find((item) => item.id === "tech:redis")
+  assert.ok(redis)
+  assert.ok(commandScore("rds", ["Redis", ...libraryItemTerms(redis)]) > 0)
+})
+
+// ---------------------------------------------------------------- spec 47
+
+function flowNode(id: string, x: number, y: number, extra: Partial<FlowNode["data"]> = {}): FlowNode {
+  return {
+    id,
+    type: "canvasNode",
+    position: { x, y },
+    width: 120,
+    height: 60,
+    data: { label: id, color: "neutral", shape: "rectangle", ...extra },
+  } as FlowNode
+}
+
+function flowEdge(id: string, source: string, target: string, data: FlowEdge["data"] = {}): FlowEdge {
+  return { id, source, target, data: { label: id, ...data } }
+}
+
+/** Every connection reachable from `start` along its arrows (an independent walk). */
+function reachableEdges(start: string, edges: readonly FlowEdge[]): Set<string> {
+  const ways = (edge: FlowEdge): [string, string][] => {
+    const heads = edge.data?.arrowheads ?? (edge.data?.flow === "replication" ? { start: "arrow", end: "arrow" } : { start: "none", end: "arrow" })
+    const ways: [string, string][] = []
+    if (heads.end !== "none" || heads.start === "none") ways.push([edge.source, edge.target])
+    if (heads.start !== "none") ways.push([edge.target, edge.source])
+    return ways
+  }
+  const seen = new Set([start])
+  const found = new Set<string>()
+  let frontier = [start]
+  while (frontier.length > 0) {
+    const next: string[] = []
+    for (const edge of edges) {
+      for (const [from, to] of ways(edge)) {
+        if (!frontier.includes(from)) continue
+        found.add(edge.id)
+        if (!seen.has(to)) {
+          seen.add(to)
+          next.push(to)
+        }
+      }
+    }
+    frontier = next
+  }
+  return found
+}
+
+check("flows: entry points are components with nothing coming in, or clients, left to right", () => {
+  const nodes = [
+    flowNode("api", 400, 0),
+    flowNode("worker", 0, 300),
+    flowNode("app", 200, 0, { kind: "web-app" }),
+    flowNode("db", 600, 0),
+    flowNode("peerA", 0, 600),
+    flowNode("peerB", 200, 600),
+  ]
+  const edges = [
+    flowEdge("e1", "app", "api"),
+    flowEdge("e2", "api", "db"),
+    flowEdge("e3", "worker", "db"),
+    // Two-way: both ends have something coming in.
+    flowEdge("e4", "peerA", "peerB", { arrowheads: { start: "arrow", end: "arrow" } }),
+    flowEdge("e5", "db", "app"),
+  ]
+  const flows = computeFlows(nodes, edges)
+  // "app" has an incoming connection but is a client; "worker" has none.
+  assert.deepEqual(flows.map((flow) => flow.id), ["worker", "app"])
+  assert.equal(flows[1].name, "app")
+  assert.equal(flows[1].kind, "web-app")
+  assert.deepEqual(computeFlows(nodes, []), [], "no connection, no flow")
+})
+
+check("flows: breadth-first along the arrows, sync / stream / async / replication / dependency, then position", () => {
+  const nodes = [
+    flowNode("client", 0, 0, { kind: "user" }),
+    flowNode("gateway", 200, 0),
+    flowNode("dep", 400, 0),
+    flowNode("queue", 400, 100),
+    flowNode("syncLow", 400, 300),
+    flowNode("syncHigh", 400, 200),
+    flowNode("stream", 400, 400),
+    flowNode("replica", 400, 500),
+    flowNode("deep", 600, 0),
+  ]
+  const edges = [
+    flowEdge("toGateway", "client", "gateway", { flow: "sync" }),
+    flowEdge("toDep", "gateway", "dep", { flow: "dependency" }),
+    flowEdge("toQueue", "gateway", "queue", { flow: "async" }),
+    flowEdge("toSyncLow", "gateway", "syncLow", { flow: "sync" }),
+    flowEdge("toSyncHigh", "gateway", "syncHigh"),
+    flowEdge("toStream", "gateway", "stream", { flow: "stream" }),
+    flowEdge("toReplica", "gateway", "replica", { flow: "replication" }),
+    // One level deeper: after every connection of the level above.
+    flowEdge("toDeep", "syncHigh", "deep", { flow: "sync" }),
+  ]
+  const [flow] = computeFlows(nodes, edges)
+  assert.deepEqual(
+    flow.steps.map((step) => step.edgeId),
+    ["toGateway", "toSyncHigh", "toSyncLow", "toStream", "toQueue", "toReplica", "toDep", "toDeep"],
+  )
+  assert.deepEqual(flow.steps.map((step) => step.number), [1, 2, 3, 4, 5, 6, 7, 8])
+  const replica = flow.steps.find((step) => step.edgeId === "toReplica")
+  assert.equal(replica?.twoWay, true, "replication is two-way by default")
+  assert.equal(flow.steps[0].source, "client")
+  assert.equal(flow.steps[0].target, "gateway")
+})
+
+check("flows: each connection plays once and cycles stop there", () => {
+  const nodes = [flowNode("x", 0, 0, { kind: "mobile-app" }), flowNode("a", 200, 0), flowNode("b", 400, 0), flowNode("c", 600, 0)]
+  const edges = [
+    flowEdge("xa", "x", "a"),
+    flowEdge("ab", "a", "b"),
+    flowEdge("bc", "b", "c"),
+    flowEdge("ca", "c", "a"),
+    flowEdge("ba", "b", "a"),
+  ]
+  const flows = computeFlows(nodes, edges)
+  assert.equal(flows.length, 1)
+  const ids = flows[0].steps.map((step) => step.edgeId)
+  assert.deepEqual([...ids].sort(), ["ab", "ba", "bc", "ca", "xa"])
+  assert.equal(new Set(ids).size, ids.length)
+  // A pure cycle without a client has no entry point.
+  assert.deepEqual(computeFlows(nodes.slice(1), edges.slice(1)), [])
+})
+
+check("flows: two-way connections go both ways; an arrow at the start only points back", () => {
+  const nodes = [flowNode("x", 0, 0, { kind: "user" }), flowNode("a", 200, 0), flowNode("b", 400, 0), flowNode("c", 600, 0)]
+  const edges = [
+    flowEdge("xa", "x", "a"),
+    flowEdge("ab", "a", "b", { arrowheads: { start: "arrow", end: "triangle" } }),
+    // Drawn b → c, but the only arrow is at b: the request goes c → b.
+    flowEdge("bc", "b", "c", { arrowheads: { start: "arrow", end: "none" } }),
+  ]
+  const flows = computeFlows(nodes, edges)
+  assert.deepEqual(flows.map((flow) => flow.id), ["x", "c"])
+  const ab = flows[0].steps.find((step) => step.edgeId === "ab")
+  assert.deepEqual([ab?.source, ab?.target, ab?.twoWay, ab?.reversed], ["a", "b", true, false])
+  assert.ok(!flows[0].steps.some((step) => step.edgeId === "bc"), "bc does not leave b")
+  const back = flows[1].steps[0]
+  assert.deepEqual([back.edgeId, back.source, back.target, back.reversed, back.twoWay], ["bc", "c", "b", true, false])
+  // From c the two-way connection is travelled from b to a.
+  assert.deepEqual(flows[1].steps.map((step) => [step.source, step.target]), [["c", "b"], ["b", "a"]])
+  assert.equal(flows[1].steps[1].reversed, true)
+})
+
+check("flows: at most 40 steps, the rest counted", () => {
+  const count = MAX_FLOW_STEPS + 5
+  const nodes = Array.from({ length: count + 1 }, (_, index) =>
+    flowNode(`n${index}`, index * 200, 0, index === 0 ? { kind: "web-app" } : {}),
+  )
+  const edges = Array.from({ length: count }, (_, index) => flowEdge(`e${index}`, `n${index}`, `n${index + 1}`))
+  const [flow] = computeFlows(nodes, edges)
+  assert.equal(flow.steps.length, MAX_FLOW_STEPS)
+  assert.equal(flow.remaining, 5)
+  assert.equal(flow.componentIds.length, MAX_FLOW_STEPS + 1)
+})
+
+check("flows: zones, notes and text never take part; components in zones play at their place", () => {
+  const zone = {
+    id: "zone",
+    type: "canvasZone",
+    position: { x: 1000, y: 0 },
+    width: 400,
+    height: 300,
+    data: { label: "VPC", zoneKind: "vpc", color: "teal" },
+  } as unknown as FlowNode
+  const note = { id: "note", type: "canvasNote", position: { x: 0, y: 0 }, data: { text: "hi", tone: "info" } } as unknown as FlowNode
+  // Relative position 10: absolutely right of "outside" (x 500).
+  const inside = { ...flowNode("inside", 10, 10, { kind: "web-app" }), parentId: "zone" }
+  const nodes = [zone, note, inside, flowNode("outside", 500, 0, { kind: "web-app" }), flowNode("api", 800, 400)]
+  const edges = [
+    flowEdge("e1", "inside", "api"),
+    flowEdge("e2", "outside", "api"),
+    flowEdge("toNote", "api", "note"),
+    flowEdge("toZone", "api", "zone"),
+  ]
+  const flows = computeFlows(nodes, edges)
+  assert.deepEqual(flows.map((flow) => flow.id), ["outside", "inside"])
+  for (const flow of flows) {
+    assert.ok(flow.steps.every((step) => step.edgeId === "e1" || step.edgeId === "e2"))
+  }
+})
+
+check("flows: every template plays every reachable connection once; URL shortener from Browser", () => {
+  for (const template of CANVAS_TEMPLATES) {
+    for (const messages of [enMessages, frMessages] as MessageTree[]) {
+      const { nodes, edges } = localizeTemplate(template, templateText(messages, template))
+      const flows = computeFlows(nodes, edges)
+      assert.ok(flows.length > 0, `${template.id}: no flow`)
+      for (const flow of flows) {
+        const played = flow.steps.map((step) => step.edgeId)
+        assert.equal(new Set(played).size, played.length, `${template.id}: a connection plays twice`)
+        assert.equal(flow.remaining, 0, `${template.id}: over the step limit`)
+        assert.deepEqual(new Set(played), reachableEdges(flow.id, edges), `${template.id} from ${flow.id}: skipped`)
+        // At each component, sync before async.
+        const order = ["sync", "stream", "async", "replication", "dependency"]
+        const bySource = new Map<string, number[]>()
+        for (const step of flow.steps) {
+          const ranks = bySource.get(step.source) ?? []
+          ranks.push(order.indexOf(step.flow ?? "sync"))
+          bySource.set(step.source, ranks)
+        }
+        for (const [source, ranks] of bySource) {
+          assert.deepEqual(ranks, [...ranks].sort((a, b) => a - b), `${template.id}: order at ${source}`)
+        }
+      }
+    }
+  }
+  const url = CANVAS_TEMPLATES.find((template) => template.id === "url-shortener")
+  assert.ok(url)
+  const urlFlows = computeFlows(url.nodes, url.edges)
+  assert.equal(urlFlows.length, 1)
+  assert.equal(urlFlows[0].id, "browser")
+  assert.equal(urlFlows[0].steps.length, url.edges.length, "every connection from Browser")
+  assert.ok(urlFlows[0].steps.every((step) => step.action && step.protocol && step.flow))
+  const chat = CANVAS_TEMPLATES.find((template) => template.id === "realtime-chat")
+  assert.ok(chat)
+  assert.equal(computeFlows(chat.nodes, chat.edges).length, 2, "two clients, two flows")
+})
+
+check("flow timing: 1.4 s a step at 1×, two-way 2.3 s; GIF cut at 20 s, MP4 at 60 s; file names", () => {
+  assert.equal(stepDurationMs({ twoWay: false }), 1400)
+  assert.equal(stepDurationMs({ twoWay: true }), 2300)
+  assert.equal(STEP_TRAVEL_MS, 900)
+  const motion = { reversed: false, twoWay: false }
+  assert.equal(packetProgress(motion, 0), 0)
+  assert.equal(packetProgress(motion, 900), 1)
+  assert.equal(packetProgress({ ...motion, reversed: true }, 900), 0)
+  assert.equal(packetProgress({ ...motion, twoWay: true }, 1800), 0, "back where it started")
+  const steps = Array.from({ length: 40 }, () => ({ twoWay: false }))
+  const gif = videoTimeline(steps, 1, MAX_VIDEO_SECONDS.gif)
+  assert.ok(gif.total <= 20 + 1e-9)
+  assert.equal(gif.starts.length, 12, "(20 − 1 − 1.5) / 1.4")
+  assert.equal(gif.cut, 28)
+  assert.equal(gif.starts[0], 1, "after the 1 s title card")
+  const fast = videoTimeline(steps, 2, MAX_VIDEO_SECONDS.mp4)
+  assert.equal(fast.cut, 0)
+  assert.ok(Math.abs(fast.total - (1 + 40 * 0.7 + 1.5)) < 1e-9)
+  assert.ok(videoTimeline(steps, 1, MAX_VIDEO_SECONDS.mp4).total <= 60 + 1e-9)
+  const gifMs = Array.from({ length: 300 }, (_, frame) => gifDelayMs(frame, 15)).reduce((a, b) => a + b, 0)
+  assert.equal(gifMs, 20000, "GIF delays add up to the real time at 15 fps")
+  const date = new Date(2026, 11, 7)
+  assert.equal(videoFileName("URL shortener", "From Browser", "mp4", date), "url-shortener-from-browser-2026-12-07.mp4")
+  assert.equal(videoFileName("Réseau éphémère", "Depuis Navigateur", "gif", date), "reseau-ephemere-depuis-navigateur-2026-12-07.gif")
+  assert.equal(videoFileName("!!!", "", "gif", date), "canvas-flow-2026-12-07.gif")
+  assert.equal(flowSlug("From Web app"), "from-web-app")
+  assert.ok(matchesShortcut({ key: "p", metaKey: false, ctrlKey: false, shiftKey: false, altKey: false }, "play"))
+  assert.ok(!matchesShortcut({ key: "p", metaKey: false, ctrlKey: true, shiftKey: false, altKey: false }, "play"))
 })
 
 void (async () => {

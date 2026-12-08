@@ -41,7 +41,7 @@ export function CanvasControls({
     <div
       role="toolbar"
       aria-label={t("label")}
-      className="glass absolute bottom-16 left-3 z-30 flex items-center gap-0.5 rounded-2xl p-1 max-md:hidden"
+      className="glass island-enter absolute bottom-16 left-3 z-30 flex items-center gap-0.5 rounded-2xl p-1 max-md:hidden"
     >
       <ControlButton label={t("zoomOut")} shortcut="-" onClick={onZoomOut}>
         <Minus className="size-4" />

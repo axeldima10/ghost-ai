@@ -132,6 +132,15 @@ export function useAiStatusText(): (message: AiStatusMessage) => string {
           edges: countOf(values, "edges"),
         })
       }
+      if (code === "buildPackWriting") {
+        // `done` files written of `total`: the one being written is the next.
+        const total = countOf(values, "total")
+        if (total === 0) return t("fallback.processing")
+        return t("codes.buildPackWriting", {
+          current: Math.min(countOf(values, "done") + 1, total),
+          total,
+        })
+      }
       return t(`codes.${code}`)
     },
     [t, describeTally, describeIssues],

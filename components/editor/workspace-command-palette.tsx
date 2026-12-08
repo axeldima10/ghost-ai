@@ -1,0 +1,236 @@
+"use client"
+
+import {
+  Clapperboard,
+  Download,
+  FileText,
+  Group,
+  Keyboard,
+  LayoutTemplate,
+  Magnet,
+  PackagePlus,
+  PenLine,
+  Play,
+  Share2,
+  Shapes,
+  Sparkles,
+  StickyNote,
+} from "lucide-react"
+import { useTranslations } from "next-intl"
+
+import { ComponentIcon } from "@/components/editor/component-icon"
+import {
+  CommandPalette,
+  type CommandPaletteGroup,
+  type CommandPaletteItem,
+} from "@/components/shell/command-palette"
+import {
+  useAppCommands,
+  useCommandKeywords,
+  useProjectCommands,
+} from "@/hooks/use-app-commands"
+import { useCanvasPreferences } from "@/hooks/use-canvas-preferences"
+import { useOwnedProjects } from "@/hooks/use-owned-projects"
+import { setCanvasPreference } from "@/lib/canvas-preferences"
+import {
+  ALL_ITEMS,
+  libraryItemTerms,
+  placementOf,
+  type ComponentPlacement,
+} from "@/lib/component-library"
+import { shortcutKeys } from "@/lib/shortcuts"
+
+export interface WorkspacePaletteActions {
+  onNewProject: () => void
+  onShare: () => void
+  onGenerateSpec: () => void
+  /** Opens the build pack questionnaire (spec 46). */
+  onGenerateBuildPack: () => void
+  onOpenAi: () => void
+  onOpenTemplates: () => void
+  onOpenShortcuts: () => void
+  onExport: () => void
+  /** Plays the flows (spec 47). */
+  onPlay: () => void
+  /** Whether there is a flow to play now; the action is left out otherwise. */
+  canPlay: boolean
+  /** Opens the animated export (spec 47). */
+  onExportAnimation: () => void
+  onPlaceComponent: (placement: ComponentPlacement) => void
+  onPlaceZone: () => void
+  onPlaceNote: () => void
+  /** Sends the typed text to the AI sidebar. */
+  onAsk: (text: string) => void
+}
+
+interface WorkspaceCommandPaletteProps extends WorkspacePaletteActions {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  /** The open project, left out of "Navigate". */
+  projectId: string
+}
+
+/**
+ * The workspace's command palette (spec 43): Actions, Insert (every catalog
+ * component and technology, a zone, a note), Navigate (recent projects) and
+ * Ask Ghost AI.
+ */
+export function WorkspaceCommandPalette({
+  open,
+  onOpenChange,
+  projectId,
+  ...actions
+}: WorkspaceCommandPaletteProps) {
+  const t = useTranslations("commandPalette")
+  const tKinds = useTranslations("canvas.components.kinds")
+  const keywords = useCommandKeywords()
+  const { style, snap } = useCanvasPreferences()
+  const appCommands = useAppCommands({ onNewProject: actions.onNewProject })
+  const projects = useOwnedProjects(open)
+  const projectCommands = useProjectCommands(projects, projectId)
+
+  const insertItems: CommandPaletteItem[] = ALL_ITEMS.map((item) => {
+    const kindName = tKinds(item.kind.id)
+    return {
+      id: `insert:${item.id}`,
+      label: item.type === "tech" ? item.tech.name : kindName,
+      hint: item.type === "tech" ? kindName : undefined,
+      keywords: libraryItemTerms(item),
+      icon: (
+        <ComponentIcon
+          kind={item.kind.id}
+          tech={item.type === "tech" ? item.tech.id : undefined}
+          brand
+        />
+      ),
+      onSelect: () => actions.onPlaceComponent(placementOf(item)),
+    }
+  })
+
+  const nextStyle = style === "sketch" ? "clean" : "sketch"
+  const groups: CommandPaletteGroup[] = [
+    {
+      id: "actions",
+      heading: t("groups.actions"),
+      items: [
+        {
+          id: "action:ask-ai",
+          label: t("actions.openAi"),
+          keywords: keywords("openAi"),
+          icon: <Sparkles className="size-4" />,
+          shortcut: shortcutKeys("toggleAi"),
+          onSelect: actions.onOpenAi,
+        },
+        {
+          id: "action:share",
+          label: t("actions.share"),
+          keywords: keywords("share"),
+          icon: <Share2 className="size-4" />,
+          onSelect: actions.onShare,
+        },
+        {
+          id: "action:spec",
+          label: t("actions.generateSpec"),
+          keywords: keywords("generateSpec"),
+          icon: <FileText className="size-4" />,
+          onSelect: actions.onGenerateSpec,
+        },
+        {
+          id: "action:build-pack",
+          label: t("actions.generateBuildPack"),
+          keywords: keywords("generateBuildPack"),
+          icon: <PackagePlus className="size-4" />,
+          onSelect: actions.onGenerateBuildPack,
+        },
+        {
+          id: "action:templates",
+          label: t("actions.templates"),
+          keywords: keywords("templates"),
+          icon: <LayoutTemplate className="size-4" />,
+          onSelect: actions.onOpenTemplates,
+        },
+        {
+          id: "action:canvas-style",
+          label: nextStyle === "clean" ? t("actions.styleClean") : t("actions.styleSketch"),
+          keywords: keywords("canvasStyle"),
+          icon: nextStyle === "clean" ? <Shapes className="size-4" /> : <PenLine className="size-4" />,
+          onSelect: () => setCanvasPreference("style", nextStyle),
+        },
+        {
+          id: "action:snap",
+          label: snap ? t("actions.snapOff") : t("actions.snapOn"),
+          keywords: keywords("snapToGrid"),
+          icon: <Magnet className="size-4" />,
+          shortcut: shortcutKeys("snapToGrid"),
+          onSelect: () => setCanvasPreference("snap", !snap),
+        },
+        {
+          id: "action:export",
+          label: t("actions.exportImage"),
+          keywords: keywords("exportImage"),
+          icon: <Download className="size-4" />,
+          onSelect: actions.onExport,
+        },
+        ...(actions.canPlay
+          ? [
+              {
+                id: "action:play",
+                label: t("actions.play"),
+                keywords: keywords("play"),
+                icon: <Play className="size-4" />,
+                shortcut: shortcutKeys("play"),
+                onSelect: actions.onPlay,
+              },
+            ]
+          : []),
+        {
+          id: "action:export-animation",
+          label: t("actions.exportAnimation"),
+          keywords: keywords("exportAnimation"),
+          icon: <Clapperboard className="size-4" />,
+          onSelect: actions.onExportAnimation,
+        },
+        {
+          id: "action:shortcuts",
+          label: t("actions.shortcuts"),
+          keywords: keywords("shortcuts"),
+          icon: <Keyboard className="size-4" />,
+          shortcut: shortcutKeys("shortcuts"),
+          onSelect: actions.onOpenShortcuts,
+        },
+        ...appCommands,
+      ],
+    },
+    {
+      id: "insert",
+      heading: t("groups.insert"),
+      items: [
+        {
+          id: "insert:zone",
+          label: t("insert.zone"),
+          keywords: keywords("zone"),
+          icon: <Group className="size-4" />,
+          onSelect: actions.onPlaceZone,
+        },
+        {
+          id: "insert:note",
+          label: t("insert.note"),
+          keywords: keywords("note"),
+          icon: <StickyNote className="size-4" />,
+          onSelect: actions.onPlaceNote,
+        },
+        ...insertItems,
+      ],
+    },
+    { id: "navigate", heading: t("groups.navigate"), items: projectCommands },
+  ]
+
+  return (
+    <CommandPalette
+      open={open}
+      onOpenChange={onOpenChange}
+      groups={groups}
+      onAsk={actions.onAsk}
+    />
+  )
+}

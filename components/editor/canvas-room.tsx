@@ -31,6 +31,8 @@ interface CanvasRoomProps {
    * usable while the canvas loads or if the connection fails.
    */
   children?: ReactNode
+  /** Overlays inside the canvas (play mode, spec 47). */
+  canvasOverlay?: ReactNode
 }
 
 /**
@@ -42,6 +44,7 @@ export function CanvasRoom({
   canvasRef,
   onSaveStatusChange,
   children,
+  canvasOverlay,
 }: CanvasRoomProps) {
   return (
     // The Liveblocks badge (111×38px, 12px from the corner) goes bottom-left;
@@ -63,7 +66,9 @@ export function CanvasRoom({
                   projectId={roomId}
                   ref={canvasRef}
                   onSaveStatusChange={onSaveStatusChange}
-                />
+                >
+                  {canvasOverlay}
+                </CollaborativeCanvas>
               </ClientSideSuspense>
             </RoomConnectionGuard>
           </CanvasErrorBoundary>

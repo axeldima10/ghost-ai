@@ -44,6 +44,20 @@ The rule is sound (it comes from interior design and keeps a page calm), but it 
 | 43 | Delight pass (command palette, shortcuts sheet, toasts, onboarding, motion) | 35 |
 | 44 | Accessibility and quality pass | all |
 
+## Phase 2 (decided 2026-12-07)
+
+Order: 45 → 45a → 46 → 47 → 48 → 49, then 44 last so the quality pass covers everything. One spec at a time: each is written just before it is implemented and approved by the user first.
+
+| Spec | Unit | Depends on |
+| ---- | ---- | ---------- |
+| 45 | AI providers: each user connects their own key (Anthropic, OpenAI, Google, OpenAI-compatible such as RodiumAI); required, no free allowance | 41 |
+| 45a | Model picker and effort per prompt (one key, any of its models; Low / Medium / High); connection visible on the home page before the prompt (asked by the user, 2026-12-07) | 45 |
+| 46 | Build pack v1: AGENTS.md (one file, or split into context files) plus feature specs in order, from the canvas and a short questionnaire; HLD only, "To define" where the LLD is missing | 45 |
+| 47 | Play mode and animated export (MP4, GIF) | 43 |
+| 48 | LLD per component, on demand (data model, API, sequence flows), plus "all services"; feeds the build pack | 46 |
+| 49 | Landing page (public, premium) | 34 |
+| 44 | Accessibility and quality pass (moved last) | all |
+
 Suggested batches: **A** 31–33 (foundations) → **B** 34–35 (chrome) → **C** 36–40 (canvas and system design) → **D** 41–42 (AI and content) → **E** 43–44 (polish).
 
 ## References

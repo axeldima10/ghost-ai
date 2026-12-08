@@ -7,6 +7,9 @@ import { EditorNavbar } from "@/components/editor/editor-navbar"
 import { ProjectActionsContext } from "@/components/editor/project-actions-context"
 import { ProjectDialogs } from "@/components/editor/project-dialogs"
 import { ProjectSidebar } from "@/components/editor/project-sidebar"
+import { CommandPaletteButton, HomeCommandPalette } from "@/components/home/home-command-palette"
+import { AiConnectionProvider } from "@/components/shell/ai-connection-provider"
+import { useCommandPaletteShortcut } from "@/components/shell/command-palette"
 import { useProjectActions } from "@/hooks/use-project-actions"
 import { cn } from "@/lib/utils"
 import type { EditorProjects } from "@/types/project"
@@ -35,8 +38,8 @@ function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 /**
- * Projects home chrome: floating navbar and sidebar, plus the shared project
- * actions. The workspace has its own chrome (`WorkspaceShell`).
+ * Projects home chrome: floating navbar and sidebar, the shared project
+ * actions and the command palette (Ctrl/Cmd+K, spec 43). The workspace has its own chrome (`WorkspaceShell`).
  */
 export function EditorShell({
   ownedProjects,
@@ -51,6 +54,8 @@ export function EditorShell({
   const searchRef = useRef<HTMLInputElement>(null)
   const sheetSearchRef = useRef<HTMLInputElement>(null)
   const actions = useProjectActions()
+  const [isPaletteOpen, setIsPaletteOpen] = useState(false)
+  useCommandPaletteShortcut(isPaletteOpen, setIsPaletteOpen)
 
   /** Expands the rail (if needed) and focuses the sidebar's search field. */
   function focusSearch() {
@@ -91,42 +96,51 @@ export function EditorShell({
   }, [])
 
   return (
-    <ProjectActionsContext value={actions}>
-      <div className="flex h-dvh flex-col">
-        <EditorNavbar
-          title={title}
-          onOpenSidebar={() => openSheet(false)}
-          isSidebarOpen={isSheetOpen}
+    <AiConnectionProvider>
+      <ProjectActionsContext value={actions}>
+        <div className="flex h-dvh flex-col">
+          <EditorNavbar
+            title={title}
+            onOpenSidebar={() => openSheet(false)}
+            isSidebarOpen={isSheetOpen}
+            actions={<CommandPaletteButton onOpen={() => setIsPaletteOpen(true)} />}
+          />
+          <ProjectSidebar
+            ownedProjects={ownedProjects}
+            sharedProjects={sharedProjects}
+            isCollapsed={isCollapsed}
+            onCollapsedChange={setIsCollapsed}
+            isSheetOpen={isSheetOpen}
+            onSheetOpenChange={setIsSheetOpen}
+            focusSearchOnOpen={sheetFocusesSearch}
+            searchRef={searchRef}
+            sheetSearchRef={sheetSearchRef}
+            onRequestSearch={focusSearch}
+            onCreateProject={() => {
+              setIsSheetOpen(false)
+              actions.openCreate()
+            }}
+            onRenameProject={actions.openRename}
+            onDeleteProject={actions.openDelete}
+          />
+          <main
+            className={cn(
+              "relative min-h-0 flex-1 transition-[padding] duration-(--duration-slow) ease-out-expo",
+              // Rail: 8px margin + 56px wide; panel: 8px margin + 288px wide.
+              reflowWithSidebar && !isCollapsed ? "lg:pl-[18.5rem]" : "lg:pl-16",
+            )}
+          >
+            {children}
+          </main>
+        </div>
+        <ProjectDialogs actions={actions} />
+        <HomeCommandPalette
+          open={isPaletteOpen}
+          onOpenChange={setIsPaletteOpen}
+          projects={[...ownedProjects, ...sharedProjects]}
+          onNewProject={() => actions.openCreate()}
         />
-        <ProjectSidebar
-          ownedProjects={ownedProjects}
-          sharedProjects={sharedProjects}
-          isCollapsed={isCollapsed}
-          onCollapsedChange={setIsCollapsed}
-          isSheetOpen={isSheetOpen}
-          onSheetOpenChange={setIsSheetOpen}
-          focusSearchOnOpen={sheetFocusesSearch}
-          searchRef={searchRef}
-          sheetSearchRef={sheetSearchRef}
-          onRequestSearch={focusSearch}
-          onCreateProject={() => {
-            setIsSheetOpen(false)
-            actions.openCreate()
-          }}
-          onRenameProject={actions.openRename}
-          onDeleteProject={actions.openDelete}
-        />
-        <main
-          className={cn(
-            "relative min-h-0 flex-1 transition-[padding] duration-(--duration-slow) ease-out-expo",
-            // Rail: 8px margin + 56px wide; panel: 8px margin + 288px wide.
-            reflowWithSidebar && !isCollapsed ? "lg:pl-[18.5rem]" : "lg:pl-16",
-          )}
-        >
-          {children}
-        </main>
-      </div>
-      <ProjectDialogs actions={actions} />
-    </ProjectActionsContext>
+      </ProjectActionsContext>
+    </AiConnectionProvider>
   )
 }

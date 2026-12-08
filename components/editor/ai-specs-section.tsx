@@ -1,33 +1,42 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 
 import { FileText, Loader2, Sparkles } from "lucide-react"
 import { useTranslations } from "next-intl"
 
 import { SpecDownloadButton } from "@/components/editor/spec-download-button"
 import { SpecPreviewDialog } from "@/components/editor/spec-preview-dialog"
+import { useAiConnection } from "@/components/shell/ai-connection-provider"
+import { AiModelMenu } from "@/components/shell/ai-model-menu"
 import { Button } from "@/components/ui/button"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import { useLocalDateFormat } from "@/hooks/use-local-date-format"
 import { useProjectSpecs } from "@/hooks/use-project-specs"
 import type { SpecRun } from "@/hooks/use-spec-run"
 import { specDownloadUrl } from "@/lib/spec-routes"
 import type { ProjectSpecSummary } from "@/types/spec"
 
-interface AiSpecsPanelProps {
+interface AiSpecsSectionProps {
   projectId: string
   /** Owned by the sidebar, so a run is followed across tab switches. */
   specRun: SpecRun
+  /** A spec to open in the preview as soon as it is listed (spec 43). */
+  previewSpecId?: string | null
 }
 
 /**
- * Specs tab: the generate action and the project's generated specs. A spec
- * opens in a preview modal; each one can be downloaded from the list or the
- * modal. The list reloads every time the tab is opened and when a spec run
- * ends.
+ * The Docs tab's "Technical specs" section (spec 46; the Specs tab before):
+ * the generate action and the project's generated specs. A spec opens in a
+ * preview modal; each one can be downloaded from the list or the modal. The
+ * list reloads every time the tab is opened and when a spec run ends.
+ * Without an AI connection the panel shows "Connect your AI" instead of the
+ * generate actions.
  */
-export function AiSpecsPanel({ projectId, specRun }: AiSpecsPanelProps) {
+export function AiSpecsSection({
+  projectId,
+  specRun,
+  previewSpecId = null,
+}: AiSpecsSectionProps) {
   const t = useTranslations("specs")
   const dateFormat = useLocalDateFormat()
   const { specs, isLoading, hasError, reload } = useProjectSpecs(
@@ -35,23 +44,47 @@ export function AiSpecsPanel({ projectId, specRun }: AiSpecsPanelProps) {
     specRun.endedRunId,
   )
   const [selected, setSelected] = useState<ProjectSpecSummary | null>(null)
+  // Without an AI connection, "Connect your AI" replaces Generate (spec 45).
+  const { isDisconnected } = useAiConnection()
   const [isPreviewOpen, setIsPreviewOpen] = useState(false)
+  const generateRef = useRef<HTMLButtonElement>(null)
 
   function openPreview(spec: ProjectSpecSummary) {
     setSelected(spec)
     setIsPreviewOpen(true)
   }
 
+  // "Spec ready — Open": open that spec once the list holds it (once).
+  const [openedPreviewId, setOpenedPreviewId] = useState<string | null>(null)
+  if (previewSpecId && previewSpecId !== openedPreviewId) {
+    const spec = specs.find((item) => item.id === previewSpecId)
+    if (spec) {
+      setOpenedPreviewId(previewSpecId)
+      setSelected(spec)
+      setIsPreviewOpen(true)
+    }
+  }
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
-      <Button
-        className="w-full bg-brand text-on-brand hover:bg-brand/90"
-        disabled={specRun.isRunning}
-        onClick={() => void specRun.start()}
-      >
-        {specRun.isRunning ? <Loader2 className="animate-spin" /> : <Sparkles />}
-        {specRun.isRunning ? t("generating") : t("generate")}
-      </Button>
+    <section aria-labelledby="docs-specs-heading" className="flex flex-col gap-3">
+      <h3 id="docs-specs-heading" className="kicker px-1">
+        {t("sectionTitle")}
+      </h3>
+      {isDisconnected && !specRun.isRunning ? null : (
+        <div className="flex flex-col gap-1">
+          <Button
+            ref={generateRef}
+            className="w-full bg-brand text-on-brand hover:bg-brand/90"
+            disabled={specRun.isRunning}
+            onClick={() => void specRun.start()}
+          >
+            {specRun.isRunning ? <Loader2 className="animate-spin" /> : <Sparkles />}
+            {specRun.isRunning ? t("generating") : t("generate")}
+          </Button>
+          {/* Model and effort of the next spec (spec 45a). */}
+          <AiModelMenu returnFocusRef={generateRef} side="bottom" className="-ml-1" />
+        </div>
+      )}
       {specRun.isRunning && specRun.statusText && (
         <p role="status" className="px-1 text-xs text-ai-text">
           {specRun.statusText}
@@ -63,7 +96,7 @@ export function AiSpecsPanel({ projectId, specRun }: AiSpecsPanelProps) {
         </p>
       )}
 
-      <ScrollArea className="min-h-0 flex-1">
+      <div>
         {hasError ? (
           <div role="alert" className="flex flex-col items-start gap-2 px-1 py-2">
             <p className="text-xs text-error">{t("loadFailed")}</p>
@@ -117,7 +150,7 @@ export function AiSpecsPanel({ projectId, specRun }: AiSpecsPanelProps) {
             ))}
           </ul>
         )}
-      </ScrollArea>
+      </div>
 
       <SpecPreviewDialog
         open={isPreviewOpen}
@@ -128,6 +161,6 @@ export function AiSpecsPanel({ projectId, specRun }: AiSpecsPanelProps) {
         }
         onClose={() => setIsPreviewOpen(false)}
       />
-    </div>
+    </section>
   )
 }

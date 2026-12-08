@@ -1,0 +1,30 @@
+/// A user's own AI provider connection (spec 45): one per user, used for the
+/// runs that user starts. The API key is stored encrypted (AES-256-GCM under
+/// `AI_KEYS_ENCRYPTION_KEY`, `lib/ai-key-crypto.ts`) and never leaves the
+/// server: responses carry `keyHint` only.
+model AiConnection {
+  id           String   @id @default(cuid())
+  /// Clerk user ID of the owner.
+  userId       String   @unique
+  /// `anthropic` | `openai` | `google` | `openai-compatible` (`lib/ai-providers.ts`).
+  provider     String
+  /// The default model: the last one a run used (spec 45a).
+  modelId      String
+  /// OpenAI-compatible only: the model IDs the user saved (at most 20, the
+  /// default among them). Empty for the other providers, whose curated models
+  /// can all be picked.
+  models       String[] @default([])
+  /// The default effort (`low` | `medium` | `high` | `max`); null for Medium
+  /// where the model has it.
+  effort       String?
+  /// OpenAI-compatible only: the HTTPS base URL.
+  baseUrl      String?
+  /// `v1:<iv>:<tag>:<ciphertext>`, base64 parts.
+  encryptedKey String
+  /// The key's last 4 characters.
+  keyHint      String
+  /// When the connection last passed the test.
+  verifiedAt   DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}

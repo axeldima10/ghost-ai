@@ -15,6 +15,9 @@ import { CircleAlert, Ghost, LoaderCircle, SendHorizontal } from "lucide-react"
 import { useTranslations } from "next-intl"
 
 import { useAiActivity } from "@/components/editor/ai-activity"
+import { ConnectAiCard } from "@/components/editor/connect-ai-card"
+import { useAiConnection } from "@/components/shell/ai-connection-provider"
+import { AiModelMenu } from "@/components/shell/ai-model-menu"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -91,6 +94,8 @@ export function AiArchitectPanel({
   const { isRunActive, canStart, start } = designRun
   const currentUserId = useSelf((me) => me.id) ?? null
   const isBusy = isRunActive || isGenerating
+  // Without an AI connection the composer gives way to "Connect your AI" (spec 45).
+  const { isDisconnected } = useAiConnection()
   const [draft, setDraft] = useState("")
   const [isSending, setIsSending] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
@@ -172,66 +177,74 @@ export function AiArchitectPanel({
         )}
       </ScrollArea>
 
-      <form
-        onSubmit={handleSubmit}
-        aria-busy={isBusy || isSending}
-        className="p-3"
-      >
-        {isChatEmpty && !isBusy && (
-          <SuggestionChips onPickPrompt={applyStarterPrompt} />
-        )}
-        <AiStatusStrip
-          status={latest?.status ?? null}
-          isActive={isBusy}
-        />
-        {sendError && (
-          <p
-            role="alert"
-            className="mb-2 flex items-center gap-2 rounded-lg bg-elevated px-2.5 py-1.5 text-xs text-error"
-          >
-            <CircleAlert aria-hidden className="size-3.5 shrink-0" />
-            <span className="line-clamp-2">{sendError}</span>
-          </p>
-        )}
-        <div className="relative">
-          <Textarea
-            ref={inputRef}
-            value={draft}
-            onChange={(event) => {
-              setDraft(event.target.value)
-              setSendError(null)
-            }}
-            onKeyDown={handleKeyDown}
-            disabled={isBusy}
-            rows={1}
-            maxLength={MAX_CHAT_MESSAGE_LENGTH}
-            placeholder={isBusy ? t("placeholderBusy") : t("placeholder")}
-            aria-label={t("inputLabel")}
-            className="max-h-40 min-h-18 resize-none overflow-y-auto rounded-xl bg-elevated pr-14 text-copy-primary [scrollbar-color:var(--border-subtle)_transparent] [scrollbar-width:thin] placeholder:text-copy-faint dark:bg-elevated"
+      {isDisconnected ? (
+        <ConnectAiCard />
+      ) : (
+        <form
+          onSubmit={handleSubmit}
+          aria-busy={isBusy || isSending}
+          className="p-3"
+        >
+          {isChatEmpty && !isBusy && (
+            <SuggestionChips onPickPrompt={applyStarterPrompt} />
+          )}
+          <AiStatusStrip
+            status={latest?.status ?? null}
+            isActive={isBusy}
           />
-          <Button
-            type="submit"
-            size="icon"
-            disabled={sendDisabled}
-            aria-label={
-              isBusy ? t("busy") : isSending ? t("sending") : t("send")
-            }
-            className={cn(
-              "absolute right-3.5 bottom-2 disabled:opacity-40",
-              sendButton,
-            )}
-          >
-            {isBusy || isSending ? (
-              <LoaderCircle aria-hidden className="animate-spin" />
-            ) : (
-              <SendHorizontal />
-            )}
-          </Button>
-        </div>
-        <p className="mt-1.5 text-[0.7rem] text-copy-faint">
-          {t("hint")}
-        </p>
-      </form>
+          {sendError && (
+            <p
+              role="alert"
+              className="mb-2 flex items-center gap-2 rounded-lg bg-elevated px-2.5 py-1.5 text-xs text-error"
+            >
+              <CircleAlert aria-hidden className="size-3.5 shrink-0" />
+              <span className="line-clamp-2">{sendError}</span>
+            </p>
+          )}
+          <div className="relative">
+            <Textarea
+              ref={inputRef}
+              value={draft}
+              onChange={(event) => {
+                setDraft(event.target.value)
+                setSendError(null)
+              }}
+              onKeyDown={handleKeyDown}
+              disabled={isBusy}
+              rows={1}
+              maxLength={MAX_CHAT_MESSAGE_LENGTH}
+              placeholder={isBusy ? t("placeholderBusy") : t("placeholder")}
+              aria-label={t("inputLabel")}
+              className="max-h-40 min-h-18 resize-none overflow-y-auto rounded-xl bg-elevated pr-14 text-copy-primary [scrollbar-color:var(--border-subtle)_transparent] [scrollbar-width:thin] placeholder:text-copy-faint dark:bg-elevated"
+            />
+            <Button
+              type="submit"
+              size="icon"
+              disabled={sendDisabled}
+              aria-label={
+                isBusy ? t("busy") : isSending ? t("sending") : t("send")
+              }
+              className={cn(
+                "absolute right-3.5 bottom-2 disabled:opacity-40",
+                sendButton,
+              )}
+            >
+              {isBusy || isSending ? (
+                <LoaderCircle aria-hidden className="animate-spin" />
+              ) : (
+                <SendHorizontal />
+              )}
+            </Button>
+          </div>
+          <div className="mt-1.5 flex items-start justify-between gap-2">
+            {/* Model and effort of the next run (spec 45a); the composer keeps focus after a pick. */}
+            <AiModelMenu returnFocusRef={inputRef} side="top" className="-ml-2 flex-1" />
+            <p className="shrink-0 pt-1.5 text-right text-[0.7rem] text-copy-faint max-[22rem]:hidden">
+              {t("hint")}
+            </p>
+          </div>
+        </form>
+      )}
     </>
   )
 }

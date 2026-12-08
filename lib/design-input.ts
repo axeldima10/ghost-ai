@@ -1,3 +1,4 @@
+import { aiRunChoiceSchema, type AiRunChoiceRequest } from "@/lib/ai-providers"
 import type { Locale } from "@/lib/i18n/config"
 import { localeSchema } from "@/lib/i18n/locale-schema"
 import { type ParseResult, readJsonObject } from "@/lib/project-input"
@@ -11,6 +12,8 @@ export interface DesignRequestInput {
   projectId: string
   /** Language of the AI's labels and summary. */
   locale: Locale
+  /** The model and effort asked for (spec 45a); checked against the caller's connection. */
+  choice: AiRunChoiceRequest
 }
 
 function nonEmptyString(value: unknown): value is string {
@@ -18,8 +21,9 @@ function nonEmptyString(value: unknown): value is string {
 }
 
 /**
- * Design trigger: `{ prompt, roomId }` required, `projectId` and `locale`
- * optional (`locale` defaults to English). The room ID is the project ID, so
+ * Design trigger: `{ prompt, roomId }` required, `projectId`, `locale`,
+ * `modelId` and `effort` optional (`locale` defaults to English; the model
+ * and effort to the connection's defaults). The room ID is the project ID, so
  * a given `projectId` must match it.
  */
 export async function parseDesignRequestInput(
@@ -32,6 +36,13 @@ export async function parseDesignRequestInput(
   const locale = localeSchema.safeParse(body.value.locale)
   if (!locale.success) {
     return { ok: false, error: "`locale` must be \"en\" or \"fr\"" }
+  }
+  const choice = aiRunChoiceSchema.safeParse({
+    modelId: body.value.modelId,
+    effort: body.value.effort,
+  })
+  if (!choice.success) {
+    return { ok: false, error: "invalid_model" }
   }
   if (!nonEmptyString(prompt)) {
     return { ok: false, error: "`prompt` must be a non-empty string" }
@@ -58,6 +69,7 @@ export async function parseDesignRequestInput(
       roomId,
       projectId: roomId,
       locale: locale.data,
+      choice: choice.data,
     },
   }
 }

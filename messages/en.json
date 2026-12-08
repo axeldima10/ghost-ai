@@ -57,7 +57,11 @@
       "label": "Describe a system",
       "placeholder": "e.g. A URL shortener with analytics, a cache and rate limiting",
       "hint": "Press Enter to create the project. Shift+Enter adds a line.",
+      "hintNotConnected": "Your prompt is kept: connect your AI and the project is created right after.",
+      "connectHint": "Connect your AI to start",
+      "connect": "Connect",
       "submit": "Create and design",
+      "submitConnect": "Connect and create",
       "creating": "Creating your project…",
       "untitledName": "New design",
       "failed": "We couldn't create the project. Please try again."
@@ -518,7 +522,12 @@
           "dots": "Dots",
           "lines": "Lines",
           "none": "None"
-        }
+        },
+        "commandPalette": "Command palette",
+        "exportImage": "Export image…",
+        "snapToGrid": "Snap to grid",
+        "play": "Play the flows",
+        "exportAnimation": "Export animation…"
       },
       "title": {
         "inputLabel": "Project name",
@@ -531,6 +540,45 @@
           "generic": "We couldn't rename the project. Please try again."
         }
       }
+    },
+    "export": {
+      "title": "Export image",
+      "description": "Save the whole diagram as an image, in the current theme.",
+      "format": "Format",
+      "formats": {
+        "png": "PNG",
+        "svg": "SVG"
+      },
+      "transparent": "Transparent background",
+      "export": "Export {format}",
+      "errors": {
+        "empty": "There's nothing on the canvas to export yet.",
+        "failed": "We couldn't create the image. Try again, or try the other format."
+      }
+    },
+    "coachMarks": {
+      "progress": "{step} of {total}",
+      "skip": "Skip",
+      "next": "Next",
+      "done": "Got it",
+      "steps": {
+        "toolbar": {
+          "title": "Draw with the tool bar",
+          "text": "Pick a shape or a connector, then click the canvas. Every tool has a key: R for a rectangle, A to connect."
+        },
+        "library": {
+          "title": "Add real components",
+          "text": "Open the library (K) for load balancers, caches, queues and databases, with their technologies."
+        },
+        "ai": {
+          "title": "Design with Ghost AI",
+          "text": "Describe a system and Ghost AI draws it with you. It can also write the spec."
+        }
+      }
+    },
+    "toasts": {
+      "templateAdded": "Template added",
+      "undo": "Undo"
     }
   },
   "canvas": {
@@ -615,27 +663,38 @@
       "groups": {
         "tools": "Tools",
         "edit": "Edit",
-        "view": "View"
-      },
-      "edit": {
-        "undo": "Undo",
-        "redo": "Redo",
-        "delete": "Delete the selection",
-        "duplicate": "Duplicate the selection",
-        "group": "Group into a zone",
-        "ungroup": "Ungroup a zone"
-      },
-      "view": {
-        "zoomIn": "Zoom in",
-        "zoomOut": "Zoom out",
-        "pan": "Move around the canvas"
+        "view": "View",
+        "ai": "Ghost AI"
       },
       "keys": {
         "ctrl": "Ctrl",
         "shift": "Shift",
         "delete": "Delete",
         "space": "Space",
-        "drag": "drag"
+        "drag": "drag",
+        "mod": "Ctrl",
+        "alt": "Alt",
+        "enter": "Enter"
+      },
+      "actions": {
+        "undo": "Undo",
+        "redo": "Redo",
+        "copy": "Copy the selection",
+        "paste": "Paste",
+        "duplicate": "Duplicate the selection",
+        "group": "Group into a zone",
+        "ungroup": "Ungroup a zone",
+        "delete": "Delete the selection",
+        "commandPalette": "Search commands and components",
+        "shortcuts": "Show keyboard shortcuts",
+        "zoomIn": "Zoom in",
+        "zoomOut": "Zoom out",
+        "snapToGrid": "Snap to grid on or off",
+        "pan": "Move around the canvas",
+        "toggleAi": "Open or close Ghost AI",
+        "sendMessage": "Send your message",
+        "newLine": "New line in your message",
+        "play": "Play the flows"
       }
     },
     "components": {
@@ -863,6 +922,12 @@
     "text": {
       "placeholder": "Type a title",
       "label": "Text"
+    },
+    "emptyHint": {
+      "text": "Describe a system to Ghost AI, pick a template, or press K for components.",
+      "askAi": "Ask Ghost AI",
+      "templates": "Pick a template",
+      "components": "Components"
     }
   },
   "ai": {
@@ -872,8 +937,11 @@
       "working": "Ghost AI is working…",
       "close": "Close Ghost AI",
       "architectTab": "Architect",
-      "specsTab": "Specs",
-      "resize": "Resize the Ghost AI panel"
+      "specsTab": "Docs",
+      "resize": "Resize the Ghost AI panel",
+      "newSpec": "New spec",
+      "aiSettings": "AI settings",
+      "newBuildPack": "New build pack"
     },
     "chat": {
       "emptyTitle": "Design with the AI Architect",
@@ -910,7 +978,9 @@
       "timedOut": "The design took too long and was stopped. Changes made so far stay on the canvas.",
       "failed": "The design failed. Changes made before the error stay on the canvas. Try again.",
       "lostTrack": "We lost track of the design. Its changes keep appearing on the canvas as they're made.",
-      "startFailed": "We couldn't start the design. Try again."
+      "startFailed": "We couldn't start the design. Try again.",
+      "notConnected": "Connect your AI provider in AI settings to run Ghost AI.",
+      "invalidModel": "This model or effort isn't available on your AI connection. Pick another model."
     },
     "tally": {
       "componentsAdded": "{count, plural, one {# component added} other {# components added}}",
@@ -950,9 +1020,27 @@
         "specNotConfigured": "Ghost AI isn't set up correctly, so the spec couldn't be written.",
         "specFailed": "Ghost AI couldn't write the spec.",
         "specSaveFailed": "Ghost AI wrote the spec but couldn't save it. Try again.",
-        "rateLimited": "Ghost AI hit the AI model's rate limit. Try again in a minute."
+        "rateLimited": "Ghost AI hit the AI model's rate limit. Try again in a minute.",
+        "aiNotConnected": "Connect your AI provider in AI settings to run Ghost AI.",
+        "aiKeyRejected": "Your AI provider refused the API key. Check it in AI settings.",
+        "aiNoCredits": "Your AI provider account has no credits or quota left. Add credits with your provider, then try again.",
+        "aiModelNotFound": "Your AI provider doesn't offer this model to your account. Pick another model in the model menu.",
+        "aiNoToolCalls": "This model can't call tools, which Ghost AI needs. Pick another model in the model menu.",
+        "aiUnreachable": "Ghost AI couldn't reach your AI provider. Try again in a moment.",
+        "aiProviderError": "Your AI provider returned an error. Try again in a moment.",
+        "buildPackPlanning": "Planning the features…",
+        "buildPackWriting": "Writing {current} of {total}…",
+        "buildPackSaving": "Saving the build pack…",
+        "buildPackReady": "The build pack is ready.",
+        "buildPackFailed": "Ghost AI couldn't write the build pack."
       },
       "designDoneNoChanges": "Done: no changes were needed."
+    },
+    "toasts": {
+      "specReady": "Spec ready",
+      "openSpec": "Open",
+      "buildPackReady": "Build pack ready",
+      "openBuildPack": "Open"
     }
   },
   "specs": {
@@ -978,9 +1066,307 @@
       "emptyCanvas": "Add components to the canvas before generating a spec.",
       "chatUnreadable": "We couldn't read the AI chat. Try again.",
       "startFailed": "We couldn't start the spec. Try again.",
-      "untracked": "The spec is being written, but its progress can't be shown here. Reopen the Specs tab in a minute to see it.",
+      "untracked": "The spec is being written, but its progress can't be shown here. Reopen the Docs tab in a minute to see it.",
       "lostTrack": "We lost track of the spec. If it finishes, it appears in the list.",
-      "failed": "The spec couldn't be written. Try again."
+      "failed": "The spec couldn't be written. Try again.",
+      "notConnected": "Connect your AI provider in AI settings to generate a spec.",
+      "invalidModel": "This model or effort isn't available on your AI connection. Pick another model."
+    },
+    "sectionTitle": "Technical specs"
+  },
+  "commandPalette": {
+    "title": "Command palette",
+    "open": "Open the command palette",
+    "search": "Search…",
+    "placeholder": "Search for a command or a project…",
+    "placeholderWithAi": "Search, or ask Ghost AI…",
+    "empty": "Nothing matches.",
+    "emptyWithAi": "Nothing matches. Press Enter to ask Ghost AI.",
+    "ask": "Ask Ghost AI: “{text}”",
+    "groups": {
+      "actions": "Actions",
+      "insert": "Insert",
+      "navigate": "Recent projects",
+      "ask": "Ask Ghost AI"
+    },
+    "actions": {
+      "newProject": "New project",
+      "themeDark": "Switch to the dark theme",
+      "themeLight": "Switch to the light theme",
+      "openAi": "Open Ghost AI",
+      "share": "Share this project",
+      "generateSpec": "Generate the spec",
+      "templates": "Browse templates",
+      "styleClean": "Switch to the Clean style",
+      "styleSketch": "Switch to the Sketch style",
+      "snapOn": "Turn on snap to grid",
+      "snapOff": "Turn off snap to grid",
+      "exportImage": "Export as an image",
+      "shortcuts": "Keyboard shortcuts",
+      "aiSettings": "AI settings",
+      "generateBuildPack": "Generate a build pack",
+      "play": "Play the flows",
+      "exportAnimation": "Export an animation (MP4 or GIF)"
+    },
+    "insert": {
+      "zone": "Zone",
+      "note": "Note"
+    },
+    "keywords": {
+      "newProject": "new project create nouveau projet créer",
+      "theme": "theme dark light mode thème sombre clair",
+      "language": "language english french langue anglais français",
+      "openAi": "ai ghost chat assistant ia",
+      "share": "share invite people link partager inviter lien",
+      "generateSpec": "spec specification document generate spécification générer",
+      "templates": "templates starter gallery modèles galerie",
+      "canvasStyle": "style sketch clean hand drawn croquis net",
+      "snapToGrid": "snap grid align magnétisme grille aligner",
+      "exportImage": "export image png svg download exporter télécharger",
+      "shortcuts": "keyboard shortcuts keys help raccourcis clavier touches aide",
+      "zone": "zone group region vpc boundary groupe région frontière",
+      "note": "note sticky decision trade-off risk post-it décision compromis risque",
+      "aiSettings": "ai settings provider api key model connect réglages ia fournisseur clé modèle connecter",
+      "generateBuildPack": "build pack agents agent coding claude codex cursor zip feature specs construire pack",
+      "play": "play flows walkthrough animate request path demo jouer flux parcours animer requête",
+      "exportAnimation": "export animation video mp4 gif movie record exporter animation vidéo film"
+    }
+  },
+  "aiSettings": {
+    "title": "AI settings",
+    "description": "Ghost AI runs on your own AI provider account. Connect it once; your designs and specs use your key.",
+    "menuItem": "AI settings",
+    "provider": "Provider",
+    "compatible": "Compatible",
+    "compatibleHint": "Any service with an OpenAI-compatible API, such as OpenRouter, Groq or RodiumAI.",
+    "model": "Default model",
+    "defaultModelHint": "Used when you haven't picked a model in the menu. The last model you run becomes the default.",
+    "modelIdPlaceholder": "Model ID, for example vendor/model-name",
+    "tested": "Tested",
+    "defaultEffort": "Default effort",
+    "savedModels": "Saved models",
+    "removeModel": "Remove {model}",
+    "baseUrl": "Base URL",
+    "apiKey": "API key",
+    "apiKeyPlaceholder": "Paste your API key",
+    "savedKey": "Using your saved key …{hint}",
+    "getKey": "Get a key on <link>{provider}'s API keys page</link>.",
+    "getKeyCompatible": "Use the API key and base URL your provider gives you.",
+    "privacy": "Your key is encrypted and only used for the runs you start.",
+    "connected": "Connected · {model} · …{hint}",
+    "verified": "Checked {date}",
+    "replaceKey": "Replace key",
+    "remove": "Remove",
+    "confirmRemove": "Remove connection",
+    "removeWarning": "Ghost AI stops working for you until you connect a provider again. Your designs and specs stay.",
+    "testAndSave": "Test and save",
+    "testing": "Testing…",
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Connected. Ghost AI now runs on your key.",
+    "savedDefaults": "Defaults saved.",
+    "errors": {
+      "invalid_input": "Check the fields and try again.",
+      "invalid_base_url": "Enter the full base URL, for example https://api.example.com/v1.",
+      "not_https": "The base URL must start with https://.",
+      "private_host": "Use a public address: Ghost AI runs on our servers and can't reach local or private networks.",
+      "key_required": "Paste your API key to test this connection.",
+      "invalid_model": "This model or effort isn't available on this connection. Pick another one.",
+      "too_many_models": "You can keep up to 20 model IDs. Remove one first.",
+      "invalid_key": "The provider refused this API key. Check that you copied all of it.",
+      "no_credits": "This account has no credits or quota left. Add credits with your provider, then try again.",
+      "rate_limited": "The provider is limiting requests right now. Try again in a minute.",
+      "model_not_found": "The provider doesn't offer this model to your account. Pick another model.",
+      "no_tool_calls": "This model can't call tools, which Ghost AI needs to edit the canvas. Pick another model.",
+      "unreachable": "We couldn't reach the provider. Check the base URL and try again.",
+      "provider_error": "The provider returned an error. Try again in a moment.",
+      "not_configured": "Ghost AI can't store keys right now. Try again later.",
+      "save_failed": "The connection works, but we couldn't save it. Try again.",
+      "network": "We couldn't reach Ghost AI. Check your connection and try again.",
+      "remove_failed": "We couldn't remove the connection. Try again.",
+      "unknown": "Something went wrong. Try again."
+    },
+    "connectCard": {
+      "title": "Connect your AI",
+      "body": "Ghost AI runs on your own AI provider account. Add your API key to design and write specs.",
+      "action": "Connect your AI"
+    }
+  },
+  "aiModelMenu": {
+    "triggerLabel": "Model: {model}, effort: {effort}. Change the model or effort",
+    "triggerLabelNoEffort": "Model: {model}. Change the model",
+    "model": "Model",
+    "effort": "Effort",
+    "effortIfSupported": "Effort, if the model supports it",
+    "efforts": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "max": "Max"
+    },
+    "addModel": "Add a model ID…",
+    "addModelLabel": "Model ID to add to your {provider} connection",
+    "addModelPlaceholder": "vendor/model-name",
+    "add": "Add",
+    "addErrors": {
+      "invalid_model": "Enter a model ID without spaces.",
+      "too_many_models": "You can keep up to 20 model IDs. Remove one in AI settings first.",
+      "network": "We couldn't reach Ghost AI. Check your connection and try again.",
+      "unknown": "We couldn't save this model ID. Try again."
+    }
+  },
+  "buildPacks": {
+    "sectionTitle": "Build packs",
+    "intro": "The files a coding agent needs to build this system, step by step.",
+    "generate": "Generate build pack",
+    "generating": "Writing the build pack…",
+    "listLabel": "Build packs",
+    "loading": "Loading build packs…",
+    "empty": "No build packs yet.",
+    "loadFailed": "We couldn't load the build packs.",
+    "retry": "Try again",
+    "fileCount": "{count, plural, one {# file} other {# files}}",
+    "layouts": {
+      "split": "Split",
+      "single": "Single file"
+    },
+    "preview": "Preview",
+    "previewNamed": "Preview the build pack from {date}",
+    "download": "Download (.zip)",
+    "downloadNamed": "Download {fileName}",
+    "dialog": {
+      "title": "Generate a build pack",
+      "description": "A few questions so the pack fits your project. Only the layout is required; what the canvas or your last pack already answers is filled in.",
+      "generate": "Generate",
+      "counter": "{count} / {max}",
+      "optional": "Optional",
+      "questions": {
+        "purpose": {
+          "label": "What is the product for?",
+          "placeholder": "One or two sentences."
+        },
+        "users": {
+          "label": "Who uses it, and at what scale?",
+          "placeholder": "Users, traffic, data volume…"
+        },
+        "stack": {
+          "label": "Preferred stack",
+          "placeholder": "Frontend and backend languages and frameworks, hosting."
+        },
+        "scope": {
+          "label": "What must the first version include, and what can wait?",
+          "placeholder": "Must have now / later."
+        },
+        "constraints": {
+          "label": "Constraints",
+          "placeholder": "Budget, compliance, deadlines, existing systems."
+        }
+      },
+      "layout": {
+        "label": "Layout",
+        "split": {
+          "title": "Split",
+          "description": "AGENTS.md, context/*.md and context/feature-specs/*.md, like this app's own repository."
+        },
+        "single": {
+          "title": "Single file",
+          "description": "AGENTS.md holding every context section, plus feature-specs/*.md."
+        }
+      }
+    },
+    "previewDialog": {
+      "fallbackTitle": "Build pack",
+      "generatedAt": "Generated {date}",
+      "filesLabel": "Files in this pack",
+      "listLoading": "Loading the files…",
+      "loading": "Loading the file…",
+      "loadFailed": "We couldn't load this file. Try again.",
+      "notFound": "This build pack doesn't exist anymore.",
+      "empty": "This file is empty.",
+      "toDefineHint": "Highlighted lines are decisions still to make."
+    },
+    "run": {
+      "canvasLoading": "The canvas is still loading. Try again in a moment.",
+      "emptyCanvas": "Add components to the canvas before generating a build pack.",
+      "startFailed": "We couldn't start the build pack. Try again.",
+      "untracked": "The build pack is being written, but its progress can't be shown here. Reopen the Docs tab in a few minutes to see it.",
+      "lostTrack": "We lost track of the build pack. If it finishes, it appears in the list.",
+      "failed": "The build pack couldn't be written. Try again.",
+      "notConnected": "Connect your AI provider in AI settings to generate a build pack.",
+      "invalidModel": "This model or effort isn't available on your AI connection. Pick another model.",
+      "invalidAnswers": "Some answers are too long. Shorten them and try again."
+    }
+  },
+  "play": {
+    "button": {
+      "start": "Play the flows",
+      "stop": "Stop playing",
+      "hint": "Play the flows — {key}",
+      "loading": "The canvas is still loading.",
+      "noFlow": "Connect components to see how a request travels through them."
+    },
+    "flowName": "From {name}",
+    "unnamed": "Untitled component",
+    "flows": {
+      "sync": "sync",
+      "async": "async",
+      "stream": "stream",
+      "replication": "replication",
+      "dependency": "dependency"
+    },
+    "caption": {
+      "label": "Flow player",
+      "step": "{number} / {total}",
+      "route": "{source} → {target}",
+      "more": "…and {count, plural, one {# more connection} other {# more connections}}",
+      "reducedMotion": "Motion is reduced: use Next and Previous to go through the steps."
+    },
+    "controls": {
+      "label": "Playback",
+      "previous": "Previous step",
+      "next": "Next step",
+      "play": "Play",
+      "pause": "Pause",
+      "restart": "Start over",
+      "speed": "Playback speed",
+      "speedOption": "{speed}×",
+      "flowPicker": "Flow: {flow}. Choose another flow",
+      "export": "Export as a video or GIF",
+      "exit": "Exit"
+    },
+    "announce": "Step {number} of {total}: {source} to {target}. {action}"
+  },
+  "exportAnimation": {
+    "title": "Export animation",
+    "description": "Save a flow as a video or a GIF to drop into a README, a slide or a chat.",
+    "flow": "Flow",
+    "onlyFlow": "{flow} · {count, plural, one {# step} other {# steps}}",
+    "format": "Format",
+    "formats": {
+      "mp4": "MP4",
+      "gif": "GIF"
+    },
+    "size": "Size",
+    "sizeOption": "{width} × {height}",
+    "theme": "Theme",
+    "themes": {
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "speed": "Speed",
+    "caption": "Show the caption",
+    "local": "Made on your computer. Nothing is uploaded.",
+    "mp4Unavailable": "This browser can't make MP4 videos. GIF still works.",
+    "export": "Export {format}",
+    "preparing": "Preparing the frames…",
+    "progress": "Making your {format}… {percent}%",
+    "progressLabel": "Export progress",
+    "titleCard": "{project} · {flow}",
+    "finalHeading": "{flow} · {count, plural, one {# step} other {# steps}}",
+    "cut": "Cut at {seconds} s: {count, plural, one {# more step} other {# more steps}} not shown.",
+    "errors": {
+      "noFlow": "There's no flow to export yet. Connect components first.",
+      "failed": "We couldn't make the file. Try again, or try the other format."
     }
   }
 }

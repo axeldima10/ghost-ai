@@ -9,17 +9,26 @@
  * Then it extends the first design with a follow-up request and counts the
  * existing nodes that moved (it should be none).
  *
- * Needs LIVEBLOCKS_SECRET_KEY and GOOGLE_GENERATIVE_AI_API_KEY (read from
- * `.env.local` by the npm script). It calls the real model: each prompt
- * costs a few requests (Gemini's free tier allows only a few per minute, so
- * runs are spaced out).
+ * Needs LIVEBLOCKS_SECRET_KEY and the chosen provider's key in the
+ * environment (read from `.env.local` by the npm script): unlike the app's
+ * runs (spec 45: each user's own connection), the eval uses environment
+ * keys. `--provider=anthropic|openai|google|openai-compatible` (default
+ * google) reads ANTHROPIC_API_KEY, OPENAI_API_KEY,
+ * GOOGLE_GENERATIVE_AI_API_KEY, or OPENAI_COMPATIBLE_API_KEY with
+ * OPENAI_COMPATIBLE_BASE_URL; `--model=<id>` picks the model (default: the
+ * provider's first curated model in `lib/ai-providers.ts`; required for
+ * openai-compatible). It calls the real model: each prompt costs a few
+ * requests, so runs are spaced out.
  *
  * Options: `--prompts=1,3` runs only those prompts; `--verbose` prints
  * every tool call; `--no-extend` skips the
  * follow-up; `--keep` keeps the rooms (their IDs are printed).
  */
-import { APICallError, RetryError } from "ai"
+import { mutateFlow } from "@liveblocks/react-flow/node"
+import { APICallError, RetryError, type LanguageModel } from "ai"
 
+import { createLanguageModel } from "@/lib/ai-model"
+import { AI_PROVIDER_INFO, isAiProvider, normalizeBaseUrl, type AiProvider } from "@/lib/ai-providers"
 import { isComponentNode, isNoteNode, isZoneNode } from "@/lib/canvas-nodes"
 import { readHierarchy } from "@/lib/canvas-zones"
 import { boxesOverlap, withLayoutSizes } from "@/lib/design-review"
@@ -63,6 +72,37 @@ function percent(part: number, whole: number): string {
 
 /** `--verbose` prints every tool call and its answer. */
 const verbose = process.argv.includes("--verbose")
+
+/** Environment variable holding each provider's key for the eval. */
+const KEY_VARIABLES: Record<AiProvider, string> = {
+  anthropic: "ANTHROPIC_API_KEY",
+  openai: "OPENAI_API_KEY",
+  google: "GOOGLE_GENERATIVE_AI_API_KEY",
+  "openai-compatible": "OPENAI_COMPATIBLE_API_KEY",
+}
+
+/** The model from `--provider` / `--model` and the environment's key. */
+function evalModel(args: readonly string[]): { model: LanguageModel; label: string } {
+  const option = (name: string) =>
+    args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3)
+  const provider = option("provider") ?? "google"
+  if (!isAiProvider(provider)) {
+    throw new Error(`--provider must be one of: ${Object.keys(AI_PROVIDER_INFO).join(", ")}`)
+  }
+  const modelId = option("model") ?? AI_PROVIDER_INFO[provider].models[0]?.id
+  if (!modelId) throw new Error(`--model is required for ${provider}`)
+  const apiKey = process.env[KEY_VARIABLES[provider]]
+  if (!apiKey) throw new Error(`Set ${KEY_VARIABLES[provider]} to run the eval with ${provider}`)
+  const rawBaseUrl = process.env.OPENAI_COMPATIBLE_BASE_URL
+  if (provider === "openai-compatible" && !rawBaseUrl) {
+    throw new Error("Set OPENAI_COMPATIBLE_BASE_URL to run the eval with openai-compatible")
+  }
+  const baseUrl = provider === "openai-compatible" && rawBaseUrl ? normalizeBaseUrl(rawBaseUrl) : null
+  return {
+    model: createLanguageModel({ provider, modelId, baseUrl, apiKey }),
+    label: `${provider} / ${modelId}`,
+  }
+}
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -121,10 +161,13 @@ function score(
 const MAX_ATTEMPTS = 3
 
 /**
- * Runs the agent, waiting and retrying (on a reset room) when the model
- * answers 429 (rate limit) or 503 (overloaded).
+ * Runs the agent, waiting and retrying when the model answers 429 (rate
+ * limit) or 503 (overloaded). Each retry starts from the canvas the first
+ * attempt saw (empty for a new design, the design itself for a follow-up),
+ * undoing whatever the failed attempt wrote.
  */
-async function designOnce(prompt: string, roomId: string): Promise<{ result: DesignRunResult; seconds: number }> {
+async function designOnce(prompt: string, roomId: string, model: LanguageModel): Promise<{ result: DesignRunResult; seconds: number }> {
+  const baseline = await readCanvas(roomId)
   for (let attempt = 1; ; attempt++) {
     const started = Date.now()
     let steps = 0
@@ -136,6 +179,7 @@ async function designOnce(prompt: string, roomId: string): Promise<{ result: Des
         locale: "en",
         canvas,
         presence: { moveTo: async () => {} },
+        model,
         onStepEnd: (tally, calls) => {
           steps += 1
           console.log(`  step ${steps} (${Math.round((Date.now() - started) / 1000)} s): ${JSON.stringify(tally)}`)
@@ -152,17 +196,24 @@ async function designOnce(prompt: string, roomId: string): Promise<{ result: Des
       const busy =
         APICallError.isInstance(cause) && (cause.statusCode === 429 || cause.statusCode === 503)
       if (!busy || attempt >= MAX_ATTEMPTS) throw error
-      console.log(`  model busy (${APICallError.isInstance(cause) ? cause.statusCode : "?"}); resetting the room, waiting 60 s and retrying`)
-      await resetRoom(roomId)
+      console.log(`  model busy (${APICallError.isInstance(cause) ? cause.statusCode : "?"}); restoring the room, waiting 60 s and retrying`)
+      await restoreRoom(roomId, baseline)
       await sleep(60_000)
     }
   }
 }
 
-async function resetRoom(roomId: string): Promise<void> {
-  const liveblocks = getTaskLiveblocks()
-  await liveblocks.deleteRoom(roomId)
-  await liveblocks.createRoom(roomId, { defaultAccesses: [] })
+/** Puts the room's canvas back to `baseline`, dropping everything else. */
+async function restoreRoom(
+  roomId: string,
+  baseline: { nodes: CanvasNode[]; edges: CanvasEdge[] },
+): Promise<void> {
+  await mutateFlow<CanvasNode, CanvasEdge>({ client: getTaskLiveblocks(), roomId }, (flow) => {
+    flow.removeEdges(flow.edges.map((edge) => edge.id))
+    flow.removeNodes(flow.nodes.map((node) => node.id))
+    flow.addNodes(baseline.nodes)
+    flow.addEdges(baseline.edges)
+  })
 }
 
 function printScorecards(cards: readonly Scorecard[]): void {
@@ -188,6 +239,8 @@ async function main(): Promise<void> {
     ? only.slice("--prompts=".length).split(",").map((n) => Number(n) - 1)
     : REFERENCE_PROMPTS.map((_, index) => index)
 
+  const { model, label } = evalModel(args)
+  console.log(`Model: ${label}`)
   const liveblocks = getTaskLiveblocks()
   const stamp = Date.now()
   const cards: Scorecard[] = []
@@ -201,7 +254,7 @@ async function main(): Promise<void> {
       await liveblocks.createRoom(roomId, { defaultAccesses: [] })
       if (position > 0) await sleep(PAUSE_MS)
       console.log(`${name}: "${prompt}" (room ${roomId})`)
-      const { result, seconds } = await designOnce(prompt, roomId)
+      const { result, seconds } = await designOnce(prompt, roomId, model)
       const canvas = await readCanvas(roomId)
       const card = score(name, canvas, result, seconds)
       cards.push(card)
@@ -217,7 +270,7 @@ async function main(): Promise<void> {
       const before = await readCanvas(roomId)
       const positions = readHierarchy(before.nodes).absolute
       console.log(`\nExtending ${REFERENCE_PROMPTS[chosen[0]][0]}: "${FOLLOW_UP}"`)
-      const { result } = await designOnce(FOLLOW_UP, roomId)
+      const { result } = await designOnce(FOLLOW_UP, roomId, model)
       const after = await readCanvas(roomId)
       const now = readHierarchy(after.nodes).absolute
       const moved = before.nodes.filter((node) => {

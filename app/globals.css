@@ -15,8 +15,10 @@
 
 /* Two themes: light ("mist", `:root`) and dark ("graphite", `.dark` on
    <html>). The theme script in the root layout sets the class before the
-   first paint (see lib/theme.ts). */
-@custom-variant dark (&:where(.dark, .dark *));
+   first paint (see lib/theme.ts). `.theme-light` scopes the light tokens to
+   a subtree inside a dark page (the animated export renders its off-screen
+   copy of the diagram in either theme, spec 47). */
+@custom-variant dark (&:where(.dark, .dark *):not(:where(.theme-light, .theme-light *)));
 
 /* ------------------------------------------------------------------ */
 /* Project palette (see context/ui-context.md)                         */
@@ -25,7 +27,8 @@
 /* buttons (30), one accent, Ghost violet, for the main call to        */
 /* action, selection, focus and AI (10). Brand and AI share the accent.*/
 /* ------------------------------------------------------------------ */
-:root {
+:root,
+.theme-light {
   color-scheme: light;
 
   /* Surfaces */
@@ -134,6 +137,8 @@
   --duration-fast: 120ms;
   --duration-base: 200ms;
   --duration-slow: 320ms;
+  /* A new connection drawing itself (spec 43). */
+  --duration-draw: 250ms;
 
   /* shadcn/ui semantic tokens, mapped onto the project palette. Primary
      buttons are ink; the accent is applied in app code (`bg-brand`). */
@@ -633,6 +638,126 @@
   pointer-events: none;
 }
 
+/* ------------------------------------------------------------------ */
+/* Delight pass (spec 43)                                              */
+/* ------------------------------------------------------------------ */
+
+/* Components the AI adds scale in from 0.96 with a soft violet glow that
+   fades, so the AI's work is visible. On the node's content, not React
+   Flow's wrapper, whose transform places the node. */
+@keyframes ai-arrival {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+
+@keyframes ai-arrival-glow {
+  from {
+    filter: drop-shadow(0 0 12px color-mix(in srgb, var(--accent-ai) 70%, transparent));
+  }
+  to {
+    filter: drop-shadow(0 0 0 transparent);
+  }
+}
+
+.react-flow__node.ai-arrival > * {
+  animation:
+    ai-arrival var(--duration-slow) var(--ease-spring) both,
+    ai-arrival-glow 400ms var(--ease-out-expo) both;
+}
+
+/* Floating islands and panels enter with a short spring. */
+@keyframes island-in {
+  from {
+    opacity: 0;
+    scale: 0.97;
+  }
+}
+
+.island-enter {
+  animation: island-in var(--duration-slow) var(--ease-spring) both;
+}
+
+/* One pulse on a badge that just appeared (the Specs tab's new spec). */
+@keyframes badge-pulse {
+  0% {
+    scale: 0.6;
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent-ai) 60%, transparent);
+  }
+  60% {
+    scale: 1.25;
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent-ai) 0%, transparent);
+  }
+  100% {
+    scale: 1;
+  }
+}
+
+.badge-pulse {
+  animation: badge-pulse 400ms var(--ease-spring) 1 both;
+}
+
+/* While the canvas is exported as an image: no hover halo, no transition
+   caught halfway. */
+[data-exporting] {
+  --canvas-halo: transparent;
+}
+
+[data-exporting] * {
+  transition: none !important;
+}
+
+/* Play mode (spec 47): read-only canvas, the current step lit, the rest
+   dimmed to 35 %, components visited earlier half-lit. The current
+   connection is drawn in the accent, a little thicker. */
+[data-playing] .react-flow__node,
+[data-playing] .react-flow__edge,
+[data-playing] .react-flow__edgelabel-renderer * {
+  pointer-events: none !important;
+}
+
+.react-flow__node.play-dim,
+.react-flow__node.play-visited,
+.react-flow__node.play-lit,
+[data-play] {
+  transition: opacity var(--duration-base) var(--ease-out-expo);
+}
+
+.react-flow__node.play-dim,
+[data-play="dim"] {
+  opacity: 0.35 !important;
+}
+
+.react-flow__node.play-visited {
+  opacity: 0.7 !important;
+}
+
+.react-flow__node.play-lit,
+[data-play="current"] {
+  opacity: 1 !important;
+}
+
+[data-play="current"] {
+  --canvas-edge: var(--accent-primary);
+}
+
+[data-play="current"] .react-flow__edge-path,
+[data-play="current"] .edge-line {
+  stroke-width: 2.5px !important;
+}
+
+/* Hints that fade in (empty canvas, coach marks). */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.fade-in {
+  animation: fade-in var(--duration-slow) var(--ease-out-expo) both;
+}
+
 /* Theme switch: a circular reveal from the toggle (View Transitions API).
    The animation itself is started from lib/theme.ts. */
 ::view-transition-old(root),
@@ -683,7 +808,11 @@
   .story-edge,
   .ai-glow,
   .message-enter,
-  .edge-flow {
+  .edge-flow,
+  .island-enter,
+  .badge-pulse,
+  .fade-in,
+  .react-flow__node.ai-arrival > * {
     animation: none !important;
   }
   /* A still accent line instead of the sweep. */

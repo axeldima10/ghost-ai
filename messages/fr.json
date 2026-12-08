@@ -57,7 +57,11 @@
       "label": "Décrire un système",
       "placeholder": "ex. Un raccourcisseur d'URL avec statistiques, un cache et une limite de débit",
       "hint": "Appuyez sur Entrée pour créer le projet. Maj+Entrée ajoute une ligne.",
+      "hintNotConnected": "Votre description est gardée : connectez votre IA et le projet est créé juste après.",
+      "connectHint": "Connectez votre IA pour commencer",
+      "connect": "Connecter",
       "submit": "Créer et concevoir",
+      "submitConnect": "Connecter et créer",
       "creating": "Création de votre projet…",
       "untitledName": "Nouvelle conception",
       "failed": "Impossible de créer le projet. Veuillez réessayer."
@@ -518,7 +522,12 @@
           "dots": "Points",
           "lines": "Lignes",
           "none": "Aucune"
-        }
+        },
+        "commandPalette": "Palette de commandes",
+        "exportImage": "Exporter en image…",
+        "snapToGrid": "Magnétisme de la grille",
+        "play": "Jouer les flux",
+        "exportAnimation": "Exporter une animation…"
       },
       "title": {
         "inputLabel": "Nom du projet",
@@ -531,6 +540,45 @@
           "generic": "Impossible de renommer le projet. Réessayez."
         }
       }
+    },
+    "export": {
+      "title": "Exporter en image",
+      "description": "Enregistrez tout le diagramme en image, dans le thème actuel.",
+      "format": "Format",
+      "formats": {
+        "png": "PNG",
+        "svg": "SVG"
+      },
+      "transparent": "Fond transparent",
+      "export": "Exporter en {format}",
+      "errors": {
+        "empty": "Il n'y a encore rien à exporter sur le canevas.",
+        "failed": "Nous n'avons pas pu créer l'image. Réessayez, ou essayez l'autre format."
+      }
+    },
+    "coachMarks": {
+      "progress": "{step} sur {total}",
+      "skip": "Passer",
+      "next": "Suivant",
+      "done": "Compris",
+      "steps": {
+        "toolbar": {
+          "title": "Dessinez avec la barre d'outils",
+          "text": "Choisissez une forme ou un connecteur, puis cliquez sur le canevas. Chaque outil a sa touche : R pour un rectangle, A pour relier."
+        },
+        "library": {
+          "title": "Ajoutez de vrais composants",
+          "text": "Ouvrez la bibliothèque (K) pour les load balancers, caches, files de messages et bases de données, avec leurs technologies."
+        },
+        "ai": {
+          "title": "Concevez avec Ghost AI",
+          "text": "Décrivez un système et Ghost AI le dessine avec vous. Il peut aussi écrire la spécification."
+        }
+      }
+    },
+    "toasts": {
+      "templateAdded": "Modèle ajouté",
+      "undo": "Annuler"
     }
   },
   "canvas": {
@@ -615,27 +663,38 @@
       "groups": {
         "tools": "Outils",
         "edit": "Édition",
-        "view": "Affichage"
-      },
-      "edit": {
-        "undo": "Annuler",
-        "redo": "Rétablir",
-        "delete": "Supprimer la sélection",
-        "duplicate": "Dupliquer la sélection",
-        "group": "Grouper dans une zone",
-        "ungroup": "Dégrouper une zone"
-      },
-      "view": {
-        "zoomIn": "Zoom avant",
-        "zoomOut": "Zoom arrière",
-        "pan": "Se déplacer dans le canevas"
+        "view": "Affichage",
+        "ai": "Ghost AI"
       },
       "keys": {
         "ctrl": "Ctrl",
         "shift": "Maj",
         "delete": "Suppr",
         "space": "Espace",
-        "drag": "glisser"
+        "drag": "glisser",
+        "mod": "Ctrl",
+        "alt": "Alt",
+        "enter": "Entrée"
+      },
+      "actions": {
+        "undo": "Annuler",
+        "redo": "Rétablir",
+        "copy": "Copier la sélection",
+        "paste": "Coller",
+        "duplicate": "Dupliquer la sélection",
+        "group": "Grouper dans une zone",
+        "ungroup": "Dégrouper une zone",
+        "delete": "Supprimer la sélection",
+        "commandPalette": "Chercher une commande ou un composant",
+        "shortcuts": "Afficher les raccourcis clavier",
+        "zoomIn": "Zoom avant",
+        "zoomOut": "Zoom arrière",
+        "snapToGrid": "Activer ou désactiver le magnétisme",
+        "pan": "Se déplacer dans le canevas",
+        "toggleAi": "Ouvrir ou fermer Ghost AI",
+        "sendMessage": "Envoyer votre message",
+        "newLine": "Aller à la ligne dans votre message",
+        "play": "Jouer les flux"
       }
     },
     "components": {
@@ -863,6 +922,12 @@
     "text": {
       "placeholder": "Saisissez un titre",
       "label": "Texte"
+    },
+    "emptyHint": {
+      "text": "Décrivez un système à Ghost AI, choisissez un modèle ou appuyez sur K pour les composants.",
+      "askAi": "Demander à Ghost AI",
+      "templates": "Choisir un modèle",
+      "components": "Composants"
     }
   },
   "ai": {
@@ -872,8 +937,11 @@
       "working": "Ghost AI travaille…",
       "close": "Fermer Ghost AI",
       "architectTab": "Architecte",
-      "specsTab": "Spécifications",
-      "resize": "Redimensionner le panneau Ghost AI"
+      "specsTab": "Docs",
+      "resize": "Redimensionner le panneau Ghost AI",
+      "newSpec": "Nouvelle spécification",
+      "aiSettings": "Réglages IA",
+      "newBuildPack": "Nouveau pack de build"
     },
     "chat": {
       "emptyTitle": "Concevez avec l'architecte IA",
@@ -910,7 +978,9 @@
       "timedOut": "La conception a pris trop de temps et a été arrêtée. Les modifications déjà faites restent sur le canevas.",
       "failed": "La conception a échoué. Les modifications faites avant l'erreur restent sur le canevas. Réessayez.",
       "lostTrack": "Nous avons perdu le suivi de la conception. Ses modifications continuent d'apparaître sur le canevas.",
-      "startFailed": "Impossible de lancer la conception. Réessayez."
+      "startFailed": "Impossible de lancer la conception. Réessayez.",
+      "notConnected": "Connectez votre fournisseur d'IA dans les réglages IA pour utiliser Ghost AI.",
+      "invalidModel": "Ce modèle ou cet effort n'est pas disponible sur votre connexion IA. Choisissez un autre modèle."
     },
     "tally": {
       "componentsAdded": "{count, plural, one {# composant ajouté} other {# composants ajoutés}}",
@@ -950,9 +1020,27 @@
         "specNotConfigured": "Ghost AI n'est pas configuré correctement : la spécification n'a pas pu être rédigée.",
         "specFailed": "Ghost AI n'a pas pu rédiger la spécification.",
         "specSaveFailed": "Ghost AI a rédigé la spécification mais n'a pas pu l'enregistrer. Réessayez.",
-        "rateLimited": "Ghost AI a atteint la limite de requêtes du modèle d'IA. Réessayez dans une minute."
+        "rateLimited": "Ghost AI a atteint la limite de requêtes du modèle d'IA. Réessayez dans une minute.",
+        "aiNotConnected": "Connectez votre fournisseur d'IA dans les réglages IA pour utiliser Ghost AI.",
+        "aiKeyRejected": "Votre fournisseur d'IA a refusé la clé d'API. Vérifiez-la dans les réglages IA.",
+        "aiNoCredits": "Votre compte chez le fournisseur d'IA n'a plus de crédits ni de quota. Ajoutez des crédits, puis réessayez.",
+        "aiModelNotFound": "Votre fournisseur d'IA ne propose pas ce modèle à votre compte. Choisissez un autre modèle dans le menu des modèles.",
+        "aiNoToolCalls": "Ce modèle ne sait pas appeler d'outils, ce dont Ghost AI a besoin. Choisissez un autre modèle dans le menu des modèles.",
+        "aiUnreachable": "Ghost AI n'a pas pu joindre votre fournisseur d'IA. Réessayez dans un instant.",
+        "aiProviderError": "Votre fournisseur d'IA a renvoyé une erreur. Réessayez dans un instant.",
+        "buildPackPlanning": "Planification des fonctionnalités…",
+        "buildPackWriting": "Rédaction {current} sur {total}…",
+        "buildPackSaving": "Enregistrement du pack de build…",
+        "buildPackReady": "Le pack de build est prêt.",
+        "buildPackFailed": "Ghost AI n'a pas pu rédiger le pack de build."
       },
       "designDoneNoChanges": "Terminé : aucune modification n'était nécessaire."
+    },
+    "toasts": {
+      "specReady": "Spécification prête",
+      "openSpec": "Ouvrir",
+      "buildPackReady": "Pack de build prêt",
+      "openBuildPack": "Ouvrir"
     }
   },
   "specs": {
@@ -978,9 +1066,307 @@
       "emptyCanvas": "Ajoutez des composants au canevas avant de générer une spécification.",
       "chatUnreadable": "Impossible de lire la discussion avec l'IA. Réessayez.",
       "startFailed": "Impossible de lancer la spécification. Réessayez.",
-      "untracked": "La spécification est en cours de rédaction, mais sa progression ne peut pas s'afficher ici. Rouvrez l'onglet Spécifications dans une minute pour la voir.",
+      "untracked": "La spécification est en cours de rédaction, mais sa progression ne peut pas s'afficher ici. Rouvrez l'onglet Docs dans une minute pour la voir.",
       "lostTrack": "Nous avons perdu le suivi de la spécification. Si elle se termine, elle apparaîtra dans la liste.",
-      "failed": "La spécification n'a pas pu être rédigée. Réessayez."
+      "failed": "La spécification n'a pas pu être rédigée. Réessayez.",
+      "notConnected": "Connectez votre fournisseur d'IA dans les réglages IA pour générer une spécification.",
+      "invalidModel": "Ce modèle ou cet effort n'est pas disponible sur votre connexion IA. Choisissez un autre modèle."
+    },
+    "sectionTitle": "Spécifications techniques"
+  },
+  "commandPalette": {
+    "title": "Palette de commandes",
+    "open": "Ouvrir la palette de commandes",
+    "search": "Rechercher…",
+    "placeholder": "Cherchez une commande ou un projet…",
+    "placeholderWithAi": "Cherchez, ou demandez à Ghost AI…",
+    "empty": "Aucun résultat.",
+    "emptyWithAi": "Aucun résultat. Appuyez sur Entrée pour demander à Ghost AI.",
+    "ask": "Demander à Ghost AI : « {text} »",
+    "groups": {
+      "actions": "Actions",
+      "insert": "Insérer",
+      "navigate": "Projets récents",
+      "ask": "Demander à Ghost AI"
+    },
+    "actions": {
+      "newProject": "Nouveau projet",
+      "themeDark": "Passer au thème sombre",
+      "themeLight": "Passer au thème clair",
+      "openAi": "Ouvrir Ghost AI",
+      "share": "Partager ce projet",
+      "generateSpec": "Générer la spécification",
+      "templates": "Parcourir les modèles",
+      "styleClean": "Passer au style Épuré",
+      "styleSketch": "Passer au style Croquis",
+      "snapOn": "Activer le magnétisme",
+      "snapOff": "Désactiver le magnétisme",
+      "exportImage": "Exporter en image",
+      "shortcuts": "Raccourcis clavier",
+      "aiSettings": "Réglages IA",
+      "generateBuildPack": "Générer un pack de build",
+      "play": "Jouer les flux",
+      "exportAnimation": "Exporter une animation (MP4 ou GIF)"
+    },
+    "insert": {
+      "zone": "Zone",
+      "note": "Note"
+    },
+    "keywords": {
+      "newProject": "nouveau projet créer new project create",
+      "theme": "thème sombre clair mode theme dark light",
+      "language": "langue anglais français language english french",
+      "openAi": "ia ghost chat assistant ai",
+      "share": "partager inviter lien share invite people link",
+      "generateSpec": "spécification générer document spec specification generate",
+      "templates": "modèles galerie templates starter gallery",
+      "canvasStyle": "style croquis épuré dessiné sketch clean hand drawn",
+      "snapToGrid": "magnétisme grille aligner snap grid align",
+      "exportImage": "exporter image png svg télécharger export download",
+      "shortcuts": "raccourcis clavier touches aide keyboard shortcuts keys help",
+      "zone": "zone groupe région frontière group region vpc boundary",
+      "note": "note post-it décision compromis risque sticky decision trade-off risk",
+      "aiSettings": "ai settings provider api key model connect réglages ia fournisseur clé modèle connecter",
+      "generateBuildPack": "pack build construire agents agent claude codex cursor zip fonctionnalités spécifications build pack",
+      "play": "play flows walkthrough animate request path demo jouer flux parcours animer requête",
+      "exportAnimation": "export animation video mp4 gif movie record exporter animation vidéo film"
+    }
+  },
+  "aiSettings": {
+    "title": "Réglages IA",
+    "description": "Ghost AI fonctionne avec votre propre compte chez un fournisseur d'IA. Connectez-le une fois : vos conceptions et spécifications utilisent votre clé.",
+    "menuItem": "Réglages IA",
+    "provider": "Fournisseur",
+    "compatible": "Compatible",
+    "compatibleHint": "Tout service avec une API compatible OpenAI, comme OpenRouter, Groq ou RodiumAI.",
+    "model": "Modèle par défaut",
+    "defaultModelHint": "Utilisé quand vous n'avez pas choisi de modèle dans le menu. Le dernier modèle utilisé devient celui par défaut.",
+    "modelIdPlaceholder": "ID du modèle, par exemple fournisseur/nom-du-modele",
+    "tested": "Testé",
+    "defaultEffort": "Effort par défaut",
+    "savedModels": "Modèles enregistrés",
+    "removeModel": "Supprimer {model}",
+    "baseUrl": "URL de base",
+    "apiKey": "Clé d'API",
+    "apiKeyPlaceholder": "Collez votre clé d'API",
+    "savedKey": "Clé enregistrée utilisée : …{hint}",
+    "getKey": "Obtenez une clé sur <link>la page des clés d'API de {provider}</link>.",
+    "getKeyCompatible": "Utilisez la clé d'API et l'URL de base fournies par votre fournisseur.",
+    "privacy": "Votre clé est chiffrée et ne sert qu'aux exécutions que vous lancez.",
+    "connected": "Connecté · {model} · …{hint}",
+    "verified": "Vérifié {date}",
+    "replaceKey": "Remplacer la clé",
+    "remove": "Retirer",
+    "confirmRemove": "Retirer la connexion",
+    "removeWarning": "Ghost AI ne fonctionnera plus pour vous tant que vous n'aurez pas connecté un fournisseur. Vos conceptions et spécifications sont conservées.",
+    "testAndSave": "Tester et enregistrer",
+    "testing": "Test en cours…",
+    "save": "Enregistrer",
+    "saving": "Enregistrement…",
+    "saved": "Connecté. Ghost AI utilise désormais votre clé.",
+    "savedDefaults": "Valeurs par défaut enregistrées.",
+    "errors": {
+      "invalid_input": "Vérifiez les champs et réessayez.",
+      "invalid_base_url": "Saisissez l'URL de base complète, par exemple https://api.example.com/v1.",
+      "not_https": "L'URL de base doit commencer par https://.",
+      "private_host": "Utilisez une adresse publique : Ghost AI s'exécute sur nos serveurs et ne peut pas joindre un réseau local ou privé.",
+      "key_required": "Collez votre clé d'API pour tester cette connexion.",
+      "invalid_model": "Ce modèle ou cet effort n'est pas disponible sur cette connexion. Choisissez-en un autre.",
+      "too_many_models": "Vous pouvez garder jusqu'à 20 ID de modèle. Supprimez-en un d'abord.",
+      "invalid_key": "Le fournisseur a refusé cette clé d'API. Vérifiez que vous l'avez copiée en entier.",
+      "no_credits": "Ce compte n'a plus de crédits ni de quota. Ajoutez des crédits chez votre fournisseur, puis réessayez.",
+      "rate_limited": "Le fournisseur limite les requêtes en ce moment. Réessayez dans une minute.",
+      "model_not_found": "Le fournisseur ne propose pas ce modèle à votre compte. Choisissez un autre modèle.",
+      "no_tool_calls": "Ce modèle ne sait pas appeler d'outils, ce dont Ghost AI a besoin pour modifier le canevas. Choisissez un autre modèle.",
+      "unreachable": "Impossible de joindre le fournisseur. Vérifiez l'URL de base et réessayez.",
+      "provider_error": "Le fournisseur a renvoyé une erreur. Réessayez dans un instant.",
+      "not_configured": "Ghost AI ne peut pas enregistrer de clés pour le moment. Réessayez plus tard.",
+      "save_failed": "La connexion fonctionne, mais nous n'avons pas pu l'enregistrer. Réessayez.",
+      "network": "Impossible de joindre Ghost AI. Vérifiez votre connexion et réessayez.",
+      "remove_failed": "Impossible de retirer la connexion. Réessayez.",
+      "unknown": "Une erreur s'est produite. Réessayez."
+    },
+    "connectCard": {
+      "title": "Connectez votre IA",
+      "body": "Ghost AI fonctionne avec votre propre compte chez un fournisseur d'IA. Ajoutez votre clé d'API pour concevoir et rédiger des spécifications.",
+      "action": "Connecter votre IA"
+    }
+  },
+  "aiModelMenu": {
+    "triggerLabel": "Modèle : {model}, effort : {effort}. Changer de modèle ou d'effort",
+    "triggerLabelNoEffort": "Modèle : {model}. Changer de modèle",
+    "model": "Modèle",
+    "effort": "Effort",
+    "effortIfSupported": "Effort, si le modèle le prend en charge",
+    "efforts": {
+      "low": "Faible",
+      "medium": "Moyen",
+      "high": "Élevé",
+      "max": "Max"
+    },
+    "addModel": "Ajouter un ID de modèle…",
+    "addModelLabel": "ID du modèle à ajouter à votre connexion {provider}",
+    "addModelPlaceholder": "fournisseur/nom-du-modele",
+    "add": "Ajouter",
+    "addErrors": {
+      "invalid_model": "Saisissez un ID de modèle sans espaces.",
+      "too_many_models": "Vous pouvez garder jusqu'à 20 ID de modèle. Supprimez-en un dans les réglages IA d'abord.",
+      "network": "Impossible de joindre Ghost AI. Vérifiez votre connexion et réessayez.",
+      "unknown": "Impossible d'enregistrer cet ID de modèle. Réessayez."
+    }
+  },
+  "buildPacks": {
+    "sectionTitle": "Packs de build",
+    "intro": "Les fichiers dont un agent de code a besoin pour construire ce système, étape par étape.",
+    "generate": "Générer un pack de build",
+    "generating": "Rédaction du pack de build…",
+    "listLabel": "Packs de build",
+    "loading": "Chargement des packs de build…",
+    "empty": "Aucun pack de build pour l'instant.",
+    "loadFailed": "Impossible de charger les packs de build.",
+    "retry": "Réessayer",
+    "fileCount": "{count, plural, one {# fichier} other {# fichiers}}",
+    "layouts": {
+      "split": "Découpé",
+      "single": "Fichier unique"
+    },
+    "preview": "Aperçu",
+    "previewNamed": "Aperçu du pack de build du {date}",
+    "download": "Télécharger (.zip)",
+    "downloadNamed": "Télécharger {fileName}",
+    "dialog": {
+      "title": "Générer un pack de build",
+      "description": "Quelques questions pour adapter le pack à votre projet. Seule la disposition est obligatoire ; ce que le canevas ou votre dernier pack indique déjà est prérempli.",
+      "generate": "Générer",
+      "counter": "{count} / {max}",
+      "optional": "Facultatif",
+      "questions": {
+        "purpose": {
+          "label": "À quoi sert le produit ?",
+          "placeholder": "Une ou deux phrases."
+        },
+        "users": {
+          "label": "Qui l'utilise, et à quelle échelle ?",
+          "placeholder": "Utilisateurs, trafic, volume de données…"
+        },
+        "stack": {
+          "label": "Stack souhaitée",
+          "placeholder": "Langages et frameworks frontend et backend, hébergement."
+        },
+        "scope": {
+          "label": "Que doit contenir la première version, et qu'est-ce qui peut attendre ?",
+          "placeholder": "Indispensable maintenant / plus tard."
+        },
+        "constraints": {
+          "label": "Contraintes",
+          "placeholder": "Budget, conformité, échéances, systèmes existants."
+        }
+      },
+      "layout": {
+        "label": "Disposition",
+        "split": {
+          "title": "Découpé",
+          "description": "AGENTS.md, context/*.md et context/feature-specs/*.md, comme le dépôt de cette application."
+        },
+        "single": {
+          "title": "Fichier unique",
+          "description": "AGENTS.md avec toutes les sections de contexte, plus feature-specs/*.md."
+        }
+      }
+    },
+    "previewDialog": {
+      "fallbackTitle": "Pack de build",
+      "generatedAt": "Généré {date}",
+      "filesLabel": "Fichiers du pack",
+      "listLoading": "Chargement des fichiers…",
+      "loading": "Chargement du fichier…",
+      "loadFailed": "Impossible de charger ce fichier. Réessayez.",
+      "notFound": "Ce pack de build n'existe plus.",
+      "empty": "Ce fichier est vide.",
+      "toDefineHint": "Les lignes surlignées sont des décisions encore à prendre."
+    },
+    "run": {
+      "canvasLoading": "Le canevas est encore en cours de chargement. Réessayez dans un instant.",
+      "emptyCanvas": "Ajoutez des composants au canevas avant de générer un pack de build.",
+      "startFailed": "Impossible de lancer le pack de build. Réessayez.",
+      "untracked": "Le pack de build est en cours de rédaction, mais sa progression ne peut pas s'afficher ici. Rouvrez l'onglet Docs dans quelques minutes pour le voir.",
+      "lostTrack": "Nous avons perdu le suivi du pack de build. S'il se termine, il apparaîtra dans la liste.",
+      "failed": "Le pack de build n'a pas pu être rédigé. Réessayez.",
+      "notConnected": "Connectez votre fournisseur d'IA dans les réglages IA pour générer un pack de build.",
+      "invalidModel": "Ce modèle ou cet effort n'est pas disponible sur votre connexion IA. Choisissez un autre modèle.",
+      "invalidAnswers": "Certaines réponses sont trop longues. Raccourcissez-les et réessayez."
+    }
+  },
+  "play": {
+    "button": {
+      "start": "Jouer les flux",
+      "stop": "Arrêter la lecture",
+      "hint": "Jouer les flux — {key}",
+      "loading": "Le canevas est encore en cours de chargement.",
+      "noFlow": "Reliez des composants pour voir comment une requête les traverse."
+    },
+    "flowName": "Depuis {name}",
+    "unnamed": "Composant sans nom",
+    "flows": {
+      "sync": "synchrone",
+      "async": "asynchrone",
+      "stream": "flux continu",
+      "replication": "réplication",
+      "dependency": "dépendance"
+    },
+    "caption": {
+      "label": "Lecteur de flux",
+      "step": "{number} / {total}",
+      "route": "{source} → {target}",
+      "more": "…et {count, plural, one {# autre connexion} other {# autres connexions}}",
+      "reducedMotion": "Animations réduites : utilisez Suivant et Précédent pour parcourir les étapes."
+    },
+    "controls": {
+      "label": "Lecture",
+      "previous": "Étape précédente",
+      "next": "Étape suivante",
+      "play": "Lire",
+      "pause": "Pause",
+      "restart": "Recommencer",
+      "speed": "Vitesse de lecture",
+      "speedOption": "{speed}×",
+      "flowPicker": "Flux : {flow}. Choisir un autre flux",
+      "export": "Exporter en vidéo ou en GIF",
+      "exit": "Quitter"
+    },
+    "announce": "Étape {number} sur {total} : de {source} à {target}. {action}"
+  },
+  "exportAnimation": {
+    "title": "Exporter une animation",
+    "description": "Enregistrez un flux en vidéo ou en GIF, à glisser dans un README, une présentation ou une discussion.",
+    "flow": "Flux",
+    "onlyFlow": "{flow} · {count, plural, one {# étape} other {# étapes}}",
+    "format": "Format",
+    "formats": {
+      "mp4": "MP4",
+      "gif": "GIF"
+    },
+    "size": "Taille",
+    "sizeOption": "{width} × {height}",
+    "theme": "Thème",
+    "themes": {
+      "light": "Clair",
+      "dark": "Sombre"
+    },
+    "speed": "Vitesse",
+    "caption": "Afficher la légende",
+    "local": "Créé sur votre ordinateur. Rien n'est envoyé.",
+    "mp4Unavailable": "Ce navigateur ne sait pas créer de vidéos MP4. Le GIF reste disponible.",
+    "export": "Exporter en {format}",
+    "preparing": "Préparation des images…",
+    "progress": "Création de votre {format}… {percent} %",
+    "progressLabel": "Progression de l'export",
+    "titleCard": "{project} · {flow}",
+    "finalHeading": "{flow} · {count, plural, one {# étape} other {# étapes}}",
+    "cut": "Coupé à {seconds} s : {count, plural, one {# étape non montrée} other {# étapes non montrées}}.",
+    "errors": {
+      "noFlow": "Il n'y a pas encore de flux à exporter. Reliez d'abord des composants.",
+      "failed": "Nous n'avons pas pu créer le fichier. Réessayez, ou essayez l'autre format."
     }
   }
 }

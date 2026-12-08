@@ -4,9 +4,15 @@
 // Kept in sessionStorage for this tab only, keyed by project ID, and removed
 // as soon as the workspace uses it. Nothing is stored on the server.
 
+import { aiModelIdSchema, isAiEffort, type AiRunChoice } from "@/lib/ai-providers"
+
 /** What the workspace should do first in a project created from the home. */
 export type PendingStart =
-  | { kind: "prompt"; prompt: string }
+  /**
+   * `choice`: the model and effort picked on the home (spec 45a), sent with
+   * the first design run; the server checks it like any other.
+   */
+  | { kind: "prompt"; prompt: string; choice?: AiRunChoice }
   | { kind: "template"; templateId: string }
 
 const KEY_PREFIX = "ghost-pending-start:"
@@ -55,6 +61,15 @@ export function subscribePendingStart(listener: () => void): () => void {
   }
 }
 
+/** A stored choice, or nothing when it is not one (the defaults then apply). */
+function parseChoice(value: unknown): { choice?: AiRunChoice } {
+  if (typeof value !== "object" || value === null) return {}
+  const { modelId, effort } = value as Record<string, unknown>
+  const id = aiModelIdSchema.safeParse(modelId)
+  if (!id.success || !(effort === null || isAiEffort(effort))) return {}
+  return { choice: { modelId: id.data, effort } }
+}
+
 /** Parses a stored value; anything unexpected counts as nothing pending. */
 export function parsePendingStart(raw: string | null): PendingStart | null {
   if (!raw) return null
@@ -67,7 +82,7 @@ export function parsePendingStart(raw: string | null): PendingStart | null {
       typeof record.prompt === "string" &&
       record.prompt.trim() !== ""
     ) {
-      return { kind: "prompt", prompt: record.prompt }
+      return { kind: "prompt", prompt: record.prompt, ...parseChoice(record.choice) }
     }
     if (record.kind === "template" && typeof record.templateId === "string") {
       return { kind: "template", templateId: record.templateId }

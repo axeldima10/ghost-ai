@@ -41,6 +41,20 @@ export const AI_STATUS_CODES = [
   "specFailed",
   "specSaveFailed",
   "rateLimited",
+  // Spec 46: build pack runs (run metadata; `buildPackWriting` has `done` and `total`).
+  "buildPackPlanning",
+  "buildPackWriting",
+  "buildPackSaving",
+  "buildPackReady",
+  "buildPackFailed",
+  // Spec 45: why a run on the starter's own AI connection failed.
+  "aiNotConnected",
+  "aiKeyRejected",
+  "aiNoCredits",
+  "aiModelNotFound",
+  "aiNoToolCalls",
+  "aiUnreachable",
+  "aiProviderError",
 ] as const
 
 export type AiStatusCode = (typeof AI_STATUS_CODES)[number]

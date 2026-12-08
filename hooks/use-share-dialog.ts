@@ -1,8 +1,9 @@
 "use client"
 
-import { useEffect, useRef, useState, type FormEvent } from "react"
+import { useState, type FormEvent } from "react"
 
 import { useTranslations } from "next-intl"
+import { toast } from "sonner"
 
 import {
   requestApi,
@@ -14,9 +15,6 @@ import {
 } from "@/lib/collaborator-response"
 import { workspacePath } from "@/lib/editor-routes"
 import type { Collaborator } from "@/types/collaborator"
-
-/** How long the copy-link button shows that the link was copied. */
-const COPIED_FEEDBACK_MS = 2000
 
 export interface ShareDialog {
   isOpen: boolean
@@ -30,7 +28,6 @@ export interface ShareDialog {
   isInviting: boolean
   /** Collaborator whose removal is in flight. */
   removingId: string | null
-  copied: boolean
   setEmail: (email: string) => void
   open: () => void
   close: () => void
@@ -41,7 +38,8 @@ export interface ShareDialog {
 
 /**
  * Share dialog state: loads collaborators when opened, invites and removes
- * them (owner only, enforced by the API too) and copies the workspace link.
+ * them (owner only, enforced by the API too) and copies the workspace link
+ * ("Link copied" toast).
  */
 export function useShareDialog(
   projectId: string,
@@ -56,10 +54,6 @@ export function useShareDialog(
   const [email, setEmail] = useState("")
   const [isInviting, setIsInviting] = useState(false)
   const [removingId, setRemovingId] = useState<string | null>(null)
-  const [copied, setCopied] = useState(false)
-  const copiedTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
-
-  useEffect(() => () => clearTimeout(copiedTimer.current), [])
 
   /** Human wording for a failed request, in the current language. */
   function errorMessage(caught: unknown): string {
@@ -158,9 +152,8 @@ export function useShareDialog(
       setError(t("share.errors.copyFailed"))
       return
     }
-    setCopied(true)
-    clearTimeout(copiedTimer.current)
-    copiedTimer.current = setTimeout(() => setCopied(false), COPIED_FEEDBACK_MS)
+    // Confirmed with a toast (spec 43).
+    toast(t("share.copied"))
   }
 
   return {
@@ -172,7 +165,6 @@ export function useShareDialog(
     email,
     isInviting,
     removingId,
-    copied,
     setEmail,
     open,
     close,

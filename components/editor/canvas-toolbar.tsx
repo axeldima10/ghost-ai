@@ -79,6 +79,8 @@ interface CanvasToolbarProps {
   tools: CanvasToolState
   /** Undo / redo, shown in the bar on small screens only (bottom bar). */
   history: CanvasHistory
+  /** Slides the bar away (play mode, spec 47). */
+  hidden?: boolean
 }
 
 /**
@@ -87,7 +89,7 @@ interface CanvasToolbarProps {
  * name and shortcuts in a tooltip; shape tools can also be dragged onto the
  * canvas.
  */
-export function CanvasToolbar({ tools, history }: CanvasToolbarProps) {
+export function CanvasToolbar({ tools, history, hidden = false }: CanvasToolbarProps) {
   const t = useTranslations("canvas.tools")
   const tControls = useTranslations("canvas.controls")
   // Drag previews must already be in the DOM when the drag starts.
@@ -113,7 +115,12 @@ export function CanvasToolbar({ tools, history }: CanvasToolbarProps) {
       <div
         role="toolbar"
         aria-label={t("label")}
-        className="glass absolute z-30 flex items-center gap-0.5 overflow-x-auto rounded-2xl p-1 [scrollbar-width:none] max-md:inset-x-3 max-md:bottom-16 md:top-3 md:left-1/2 md:-translate-x-1/2"
+        data-coach="toolbar"
+        inert={hidden}
+        className={cn(
+          "glass island-enter absolute z-30 flex items-center gap-0.5 overflow-x-auto rounded-2xl p-1 transition-[opacity,translate] duration-(--duration-slow) ease-out-expo [scrollbar-width:none] max-md:inset-x-3 max-md:bottom-16 md:top-3 md:left-1/2 md:-translate-x-1/2",
+          hidden && "pointer-events-none opacity-0 max-md:translate-y-16 md:-translate-y-16",
+        )}
       >
         {TOOL_GROUPS.map((group, index) => (
           <Fragment key={group[0]}>
@@ -233,6 +240,7 @@ function ToolButton({ tool, isActive, onSelect, onDragStart }: ToolButtonProps) 
             aria-pressed={available ? isActive : undefined}
             aria-disabled={available ? undefined : true}
             onClick={available ? onSelect : undefined}
+            data-coach={tool.id === "library" ? "library" : undefined}
             draggable={onDragStart !== undefined}
             onDragStart={onDragStart}
             className={cn(buttonClass, onDragStart && "active:cursor-grabbing")}

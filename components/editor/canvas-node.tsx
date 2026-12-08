@@ -155,6 +155,7 @@ export function CanvasNodeView({
       {selected && !editing ? (
         <div
           aria-hidden
+          data-export-ignore
           className="pointer-events-none absolute rounded-[3px] border-[1.5px] border-brand"
           style={{ inset: -SELECTION_OFFSET }}
         />

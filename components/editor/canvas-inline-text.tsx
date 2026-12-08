@@ -161,6 +161,7 @@ export function SelectionOutline({ className }: { className?: string }) {
   return (
     <div
       aria-hidden
+      data-export-ignore
       className={cn(
         "pointer-events-none absolute -inset-1 rounded-[3px] border-[1.5px] border-brand",
         className,

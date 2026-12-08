@@ -2,6 +2,7 @@ import type { ComponentPropsWithoutRef, ElementType } from "react"
 import Markdown, { type Components, type ExtraProps } from "react-markdown"
 import remarkGfm from "remark-gfm"
 
+import { isToDefineText } from "@/lib/build-pack-plan"
 import { cn } from "@/lib/utils"
 
 /**
@@ -75,11 +76,66 @@ const components: Components = {
   td: styled("td", "border border-surface-border px-2 py-1.5 align-top"),
 }
 
+/** The text of a rendered element (hast), for the "To define" check. */
+function textOf(node: ExtraProps["node"]): string {
+  if (!node) return ""
+  let text = ""
+  const visit = (child: { type: string; value?: string; children?: unknown[] }) => {
+    if (child.type === "text") text += child.value ?? ""
+    for (const grandchild of child.children ?? []) {
+      visit(grandchild as { type: string; value?: string; children?: unknown[] })
+    }
+  }
+  visit(node as unknown as { type: string; children?: unknown[] })
+  return text
+}
+
+/** Marks a "To define" line (spec 46) with the warning tint. */
+const toDefineClass = "rounded-md bg-warning/15 px-1.5 py-0.5 text-copy-primary ring-1 ring-warning/30"
+
+/**
+ * Paragraphs and list items that start with "To define:" (or "À définir :")
+ * get `toDefineClass`, for build pack previews.
+ */
+function highlighted(Tag: "p" | "li", classes: string) {
+  function HighlightedElement({
+    node,
+    className,
+    ...props
+  }: ComponentPropsWithoutRef<typeof Tag> & ExtraProps) {
+    const isToDefine = isToDefineText(textOf(node))
+    const Element = Tag as ElementType
+    return (
+      <Element
+        className={cn(classes, isToDefine && toDefineClass, className)}
+        data-to-define={isToDefine ? "" : undefined}
+        {...props}
+      />
+    )
+  }
+  return HighlightedElement
+}
+
+const buildPackComponents: Components = {
+  ...components,
+  p: highlighted("p", "my-3 leading-relaxed"),
+  li: highlighted("li", "leading-relaxed"),
+}
+
+interface SpecMarkdownProps {
+  markdown: string
+  /** Highlight "To define" lines (build pack previews, spec 46). */
+  highlightToDefine?: boolean
+}
+
 /** A generated spec rendered as Markdown (GitHub-flavored: tables, task lists). */
-export function SpecMarkdown({ markdown }: { markdown: string }) {
+export function SpecMarkdown({ markdown, highlightToDefine = false }: SpecMarkdownProps) {
   return (
     <div className="text-sm text-copy-secondary">
-      <Markdown remarkPlugins={[remarkGfm]} components={components}>
+      <Markdown
+        remarkPlugins={[remarkGfm]}
+        components={highlightToDefine ? buildPackComponents : components}
+      >
         {markdown}
       </Markdown>
     </div>

@@ -151,13 +151,20 @@ export function reviewDesign(
     const children = childrenOf.get(zone.id) ?? []
     if (children.length === 0 || !involved(zone.id)) continue
     const boxes = children.map(boxOf)
-    const left = Math.min(...boxes.map((box) => box.position.x)) - ZONE_PADDING
-    const top = Math.min(...boxes.map((box) => box.position.y)) - ZONE_PADDING - ZONE_TITLE_SPACE
-    const right = Math.max(...boxes.map((box) => box.position.x + (box.width ?? 0))) + ZONE_PADDING
-    const bottom = Math.max(...boxes.map((box) => box.position.y + (box.height ?? 0))) + ZONE_PADDING
-    const needed = { position: { x: left, y: top }, width: right - left, height: bottom - top }
+    const minX = Math.min(...boxes.map((box) => box.position.x))
+    const minY = Math.min(...boxes.map((box) => box.position.y))
+    const maxX = Math.max(...boxes.map((box) => box.position.x + (box.width ?? 0)))
+    const maxY = Math.max(...boxes.map((box) => box.position.y + (box.height ?? 0)))
     const current = boxOf(zone.id)
-    if (contains(current, needed)) continue
+    // Children inside the zone (even flush with its edge) need no growth:
+    // padding only applies once the zone has to grow anyway, so it never
+    // pushes a zone into an item outside it.
+    const held = { position: { x: minX, y: minY }, width: maxX - minX, height: maxY - minY }
+    if (contains(current, held)) continue
+    const left = minX - ZONE_PADDING
+    const top = minY - ZONE_PADDING - ZONE_TITLE_SPACE
+    const right = maxX + ZONE_PADDING
+    const bottom = maxY + ZONE_PADDING
     const x = Math.min(current.position.x, left)
     const y = Math.min(current.position.y, top)
     absolute.set(zone.id, { x, y })
