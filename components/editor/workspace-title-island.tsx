@@ -18,7 +18,8 @@ import {
   PenLine,
   Clapperboard,
   Pencil,
-  Play,
+  GraduationCap,
+  Route,
   Shapes,
   Sun,
 } from "lucide-react"
@@ -45,12 +46,15 @@ import { useTheme } from "@/hooks/use-theme"
 import {
   CANVAS_GRIDS,
   CANVAS_STYLES,
+  DEFAULT_FONT_CHOICES,
   isCanvasGrid,
   isCanvasStyle,
+  isDefaultFontChoice,
   setCanvasPreference,
   type CanvasGrid,
   type CanvasStyle,
 } from "@/lib/canvas-preferences"
+import { FONT_CLASS } from "@/lib/canvas-fonts"
 import { EDITOR_HOME_PATH } from "@/lib/editor-routes"
 import { shortcutKeys } from "@/lib/shortcuts"
 import {
@@ -91,10 +95,14 @@ interface WorkspaceTitleIslandProps {
   onOpenPalette: () => void
   /** Opens the image export (spec 43). */
   onExport: () => void
-  /** Plays the flows (spec 47). */
+  /** Plays a request path (spec 47). */
   onPlay: () => void
   /** Whether there is a flow to play now. */
   canPlay: boolean
+  /** Starts the lesson (spec 47a). */
+  onLesson: () => void
+  /** Whether the canvas has a lesson now. */
+  canLesson: boolean
   /** Opens the animated export (spec 47). */
   onExportAnimation: () => void
   className?: string
@@ -117,6 +125,8 @@ export function WorkspaceTitleIsland({
   onExport,
   onPlay,
   canPlay,
+  onLesson,
+  canLesson,
   onExportAnimation,
   className,
 }: WorkspaceTitleIslandProps) {
@@ -230,10 +240,14 @@ export function WorkspaceTitleIsland({
               {t("menu.commandPalette")}
               <ShortcutKeys keys={shortcutKeys("commandPalette")} className="ml-auto pl-4" />
             </DropdownMenuItem>
+            <DropdownMenuItem onClick={onLesson} disabled={!canLesson} className={menuItemClass}>
+              <GraduationCap />
+              {t("menu.lesson")}
+              <ShortcutKeys keys={shortcutKeys("lesson")} className="ml-auto pl-4" />
+            </DropdownMenuItem>
             <DropdownMenuItem onClick={onPlay} disabled={!canPlay} className={menuItemClass}>
-              <Play />
+              <Route />
               {t("menu.play")}
-              <ShortcutKeys keys={shortcutKeys("play")} className="ml-auto pl-4" />
             </DropdownMenuItem>
             <DropdownMenuItem onClick={onExport} className={menuItemClass}>
               <Download />
@@ -267,6 +281,33 @@ export function WorkspaceTitleIsland({
                     </DropdownMenuRadioItem>
                   )
                 })}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuLabel className="kicker px-2 py-1">
+                {t("menu.defaultFont.label")}
+              </DropdownMenuLabel>
+              <DropdownMenuRadioGroup
+                value={canvasPreferences.font}
+                onValueChange={(value) => {
+                  if (isDefaultFontChoice(value)) setCanvasPreference("font", value)
+                }}
+              >
+                {DEFAULT_FONT_CHOICES.map((option) => (
+                  <DropdownMenuRadioItem key={option} value={option} className={menuItemClass}>
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "w-4 text-center text-xs leading-none",
+                        option === "auto" ? "text-copy-muted" : FONT_CLASS[option],
+                      )}
+                    >
+                      Aa
+                    </span>
+                    {t(`menu.defaultFont.${option}`)}
+                  </DropdownMenuRadioItem>
+                ))}
               </DropdownMenuRadioGroup>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />

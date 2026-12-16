@@ -38,8 +38,10 @@ export interface KeyboardShortcutsOptions {
   onToggleAi?: () => void
   /** Shift+S: snap to grid on or off (spec 43). */
   onToggleSnap?: () => void
-  /** `P`: plays the flows (spec 47). */
+  /** `P`: opens the play menu, lesson or request path (specs 47 and 47a). */
   onPlay?: () => void
+  /** `L`: starts the lesson (spec 47a). */
+  onLesson?: () => void
   /**
    * False while the canvas is read-only (play mode, spec 47): no shortcut is
    * handled here then; play mode has its own keys.
@@ -142,6 +144,11 @@ export function useKeyboardShortcuts(options: KeyboardShortcutsOptions) {
       if (matchesShortcut(event, "play")) {
         event.preventDefault()
         current.onPlay?.()
+        return
+      }
+      if (matchesShortcut(event, "lesson")) {
+        event.preventDefault()
+        current.onLesson?.()
         return
       }
       if (matchesShortcut(event, "toggleAi")) {

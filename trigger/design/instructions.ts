@@ -26,6 +26,7 @@ Layout:
 - A zone is drawn around its nodes with padding, so it needs room: leave one empty column between the nodes of two different zones, and between a zone's nodes and nodes outside it (one empty row when zones are stacked). Zones must not overlap; the zone tool refuses one that would.
 - Positions you give are applied as given (snapped to ${SNAP_STEP} units) unless the spot is taken, so do not make cosmetic adjustments afterwards. Notes find free space by themselves.
 - Keep default sizes unless a label needs more room.
+- Connection ends are automatic: they face the other component and spread along a shared side, and paths go around components. Leave sourceAnchor and targetAnchor out; set one only when the final review reports connections drawn on top of each other. Leave fonts out unless the user asks for one.
 
 Kinds, shapes and colors:
 - Give every system component its kind: it sets the standard shape, color, size and icon, so leave shape and color out. A kind already has its category's color; keep it unless the user asks otherwise.

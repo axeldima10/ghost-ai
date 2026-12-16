@@ -1,4 +1,6 @@
 import type { NodeBox } from "@/lib/canvas-edges"
+import { geometryEdgeOf, geometryNodeOf } from "@/lib/canvas-geometry"
+import { layoutEdges, overlappingEdges } from "@/lib/edge-geometry"
 import { findFreePosition, type Point } from "@/lib/canvas-layout"
 import {
   DEFAULT_NOTE_WIDTH,
@@ -19,7 +21,8 @@ import type { CanvasEdge, CanvasNode } from "@/types/canvas"
 /**
  * The design agent's final pass (spec 41), checked with code rather than by
  * the model: no connection without an action label, no item overlapping
- * another, no item outside its zone. What can be fixed is fixed here
+ * another, no item outside its zone, no two connections drawn on top of each
+ * other (spec 50). What can be fixed is fixed here
  * (overlapping items move to the nearest free spot, zones grow around what
  * they hold); what cannot is counted so the run's summary lists it. Only
  * what the run touched is checked: people's own content is left alone.
@@ -33,6 +36,8 @@ export interface DesignIssues {
   overlaps: number
   /** Zones overlapping another zone, or covering an item that is not in them. */
   zoneConflicts: number
+  /** Pairs of connections that run on top of each other (spec 50). */
+  overlappingLines: number
 }
 
 export interface DesignReview {
@@ -243,17 +248,43 @@ export function reviewDesign(
     )
   }
 
+  // Lines drawn as the canvas draws them, on the fixed positions.
+  let overlappingLines = 0
+  const layout = layoutEdges(
+    nodes.map((node) => {
+      const box = boxOf(node.id)
+      return geometryNodeOf(node.id, node.type, node.data, {
+        ...box.position,
+        width: box.width ?? 0,
+        height: box.height ?? 0,
+      })
+    }),
+    edges.map(geometryEdgeOf),
+  )
+  const edgeById = new Map(edges.map((edge) => [edge.id, edge]))
+  const endsOf = (id: string) => {
+    const edge = edgeById.get(id)!
+    const from = byId.get(edge.source)
+    const to = byId.get(edge.target)
+    return `${from ? nameOf(from) : `"${edge.source}"`} → ${to ? nameOf(to) : `"${edge.target}"`}`
+  }
+  for (const [one, two] of overlappingEdges(layout)) {
+    if (!touched.edges.has(one) && !touched.edges.has(two)) continue
+    overlappingLines += 1
+    details.push(`the connections ${endsOf(one)} and ${endsOf(two)} are drawn on top of each other`)
+  }
+
   return {
     nodes: fixedNodes,
     changed,
     moved: [...moved],
     fixed: { overlaps: fixedOverlaps, zonesGrown: grown.size },
-    issues: { unlabeledEdges, overlaps, zoneConflicts },
+    issues: { unlabeledEdges, overlaps, zoneConflicts, overlappingLines },
     details,
   }
 }
 
 /** Whether a review left something unfixed. */
 export function hasDesignIssues(issues: DesignIssues): boolean {
-  return issues.unlabeledEdges + issues.overlaps + issues.zoneConflicts > 0
+  return issues.unlabeledEdges + issues.overlaps + issues.zoneConflicts + issues.overlappingLines > 0
 }

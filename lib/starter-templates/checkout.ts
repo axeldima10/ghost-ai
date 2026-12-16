@@ -16,15 +16,15 @@ export const checkout = defineTemplate(
   {
     components: [
       component("storefront", "web-app", [0, 1], { tech: "nextjs" }),
-      component("identity", "auth-provider", [0, -0.75], { tech: "clerk" }),
+      component("identity", "auth-provider", [1.5, -1.75], { tech: "clerk" }),
       component("gateway", "api-gateway", [1.5, 1], { tech: "kong" }),
       component("orderService", "service", [3, 1], { tech: "spring-boot" }),
       component("orderDb", "sql-database", [3, 2.75], { tech: "postgresql" }),
       component("sagaCommands", "message-queue", [4.5, 0], { tech: "rabbitmq" }),
-      component("orderEvents", "event-stream", [4.5, 2], { tech: "kafka" }),
+      component("orderEvents", "event-stream", [7.5, 1], { tech: "kafka" }),
       component("paymentService", "service", [6, 0], { tech: "go" }),
       component("inventoryService", "service", [6, 2], { tech: "java" }),
-      component("inventoryDb", "sql-database", [7.5, 2], { tech: "postgresql" }),
+      component("inventoryDb", "sql-database", [6, 3.5], { tech: "postgresql" }),
       component("stripe", "payment-provider", [9, 0], { tech: "stripe" }),
     ],
     links: [
@@ -60,7 +60,7 @@ export const checkout = defineTemplate(
     ],
     notes: [
       note("sagaNote", "decision", [0, 2.5]),
-      note("idempotencyRiskNote", "risk", [6, 3.5]),
+      note("idempotencyRiskNote", "risk", [9, 2.5]),
       note("pendingNote", "tradeoff", [9, 1]),
     ],
   },

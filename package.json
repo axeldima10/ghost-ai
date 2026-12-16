@@ -64,6 +64,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@iconify-json/logos": "^1.2.21",
     "@tailwindcss/turbopack": "4.3.3",
     "@trigger.dev/build": "4.9.3",
     "@types/node": "^20",
@@ -72,6 +73,7 @@
     "eslint": "^10",
     "eslint-config-next": "16.5.0",
     "prisma": "^7.10.1",
+    "svgo": "^4.1.0",
     "tailwindcss": "4.3.3",
     "trigger.dev": "4.9.3",
     "typescript": "^5"

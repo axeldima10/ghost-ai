@@ -128,6 +128,11 @@ export function AiModelMenu({
                     <span className={cn("min-w-0 flex-1 truncate", !curated && "font-mono text-xs")}>
                       {curated?.name ?? id}
                     </span>
+                    {curated?.recommended && (
+                      <span className="rounded-full bg-brand/12 px-1.5 py-0.5 text-[0.65rem] font-semibold text-brand-ink">
+                        {tSettings("recommended")}
+                      </span>
+                    )}
                     {curated?.tested && (
                       <span className="rounded-full bg-success-soft px-1.5 py-0.5 text-[0.65rem] font-semibold text-success">
                         {tSettings("tested")}
@@ -137,6 +142,11 @@ export function AiModelMenu({
                 )
               })}
             </DropdownMenuRadioGroup>
+            {!isCompatible && (
+              <p className="px-2 pt-1 pb-1.5 text-xs whitespace-normal text-copy-muted">
+                {tSettings("recommendedHint")}
+              </p>
+            )}
             {isCompatible && modelIds.length < MAX_SAVED_AI_MODELS && (
               <DropdownMenuItem onClick={startAdding} className={itemClass}>
                 <Plus aria-hidden />

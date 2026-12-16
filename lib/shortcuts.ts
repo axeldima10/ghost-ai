@@ -69,6 +69,7 @@ export const SHORTCUTS = [
   { id: "zoomOut", group: "view", combos: [{ key: "-" }] },
   { id: "snapToGrid", group: "view", combos: [{ shift: true, key: "s" }] },
   { id: "play", group: "view", combos: [{ key: "p" }] },
+  { id: "lesson", group: "view", combos: [{ key: "l" }] },
   {
     id: "pan",
     group: "view",

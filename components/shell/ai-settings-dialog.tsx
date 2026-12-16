@@ -21,6 +21,7 @@ import {
   aiModelName,
   connectionModelIds,
   fallbackEffort,
+  recommendedModelOf,
   type AiConnectionView,
   type AiEffort,
   type AiProvider,
@@ -122,7 +123,7 @@ function AiSettingsForm({ connection, isLoading, api, onConnected, onCancel }: A
   const dates = useLocalDateFormat()
   const [provider, setProvider] = useState<AiProvider>(connection?.provider ?? "anthropic")
   const [modelId, setModelId] = useState(
-    connection?.modelId ?? AI_PROVIDER_INFO.anthropic.models[0]?.id ?? "",
+    connection?.modelId ?? recommendedModelOf("anthropic")?.id ?? "",
   )
   const [effort, setEffort] = useState<AiEffort | null>(connection?.effort ?? null)
   const [baseUrl, setBaseUrl] = useState(connection?.baseUrl ?? "")
@@ -170,9 +171,10 @@ function AiSettingsForm({ connection, isLoading, api, onConnected, onCancel }: A
     setProvider(next)
     setFailure(null)
     setJustSaved(null)
-    const models = AI_PROVIDER_INFO[next].models
+    // A saved connection keeps its model; a new one starts on the
+    // provider's recommended model (spec 45b).
     setModelId(
-      connection?.provider === next ? connection.modelId : (models[0]?.id ?? ""),
+      connection?.provider === next ? connection.modelId : (recommendedModelOf(next)?.id ?? ""),
     )
     setEffort(connection?.provider === next ? connection.effort : null)
     if (next === "openai-compatible") setBaseUrl(connection?.baseUrl ?? "")
@@ -445,6 +447,11 @@ function AiSettingsForm({ connection, isLoading, api, onConnected, onCancel }: A
                 <span className="min-w-0 flex-1 truncate font-medium" title={model.id}>
                   {model.name}
                 </span>
+                {model.recommended && (
+                  <span className="rounded-full bg-brand/12 px-1.5 py-0.5 text-[0.65rem] font-semibold text-brand-ink">
+                    {t("recommended")}
+                  </span>
+                )}
                 {model.tested && (
                   <span className="rounded-full bg-success-soft px-1.5 py-0.5 text-[0.65rem] font-semibold text-success">
                     {t("tested")}
@@ -453,6 +460,7 @@ function AiSettingsForm({ connection, isLoading, api, onConnected, onCancel }: A
               </label>
             ))}
           </div>
+          <p className="text-xs text-copy-muted">{t("recommendedHint")}</p>
           {connection && <p className="text-xs text-copy-muted">{t("defaultModelHint")}</p>}
         </div>
       )}

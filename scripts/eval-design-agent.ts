@@ -151,6 +151,7 @@ function score(
         issues.unlabeledEdges && `${issues.unlabeledEdges} unlabeled`,
         issues.overlaps && `${issues.overlaps} overlaps`,
         issues.zoneConflicts && `${issues.zoneConflicts} zone conflicts`,
+        issues.overlappingLines && `${issues.overlappingLines} overlapping lines`,
       ]
         .filter(Boolean)
         .join(", ") || "none",

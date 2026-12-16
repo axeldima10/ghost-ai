@@ -3,10 +3,13 @@ import { useMemo, type CSSProperties, type ReactNode } from "react"
 import type { CanvasStyle } from "@/lib/canvas-preferences"
 import { nodePalette } from "@/lib/node-colors"
 import { sketchShapePaths } from "@/lib/sketch-paths"
+import { fontClassOf } from "@/lib/canvas-fonts"
+import { iconTileSize } from "@/lib/node-appearance"
 import { cn } from "@/lib/utils"
 import {
   DEFAULT_NODE_DISPLAY,
   DEFAULT_NODE_TEXT_SIZE,
+  type CanvasFont,
   type NodeColor,
   type NodeDisplay,
   type NodeShape,
@@ -92,19 +95,7 @@ const STROKE_WIDTH = 1.5
 /** Dash pattern of a dashed outline (external services), in pixels. */
 const DASH_ARRAY = "6 4"
 
-/** Smallest and largest icon tile (icon display), in pixels. */
-const ICON_TILE_MIN = 32
-const ICON_TILE_MAX = 112
-
-/**
- * Side of the icon tile of a node shown as an icon (37a): the node's
- * width, or half its height (the rest holds two lines of label and the
- * subtitle), within 32–112px.
- */
-export function iconTileSize(width = 144, height = 144): number {
-  const side = Math.min(width, height * 0.5)
-  return Math.round(Math.min(ICON_TILE_MAX, Math.max(ICON_TILE_MIN, side)))
-}
+export { iconTileSize }
 
 /** Selector of the padded box the label lives in; `NodeLabel` measures it. */
 export const LABEL_BOX_SELECTOR = "[data-label-box]"
@@ -141,6 +132,8 @@ export interface NodeShapeViewProps {
   status?: NodeStatus
   /** Label size; medium by default. */
   textSize?: NodeTextSize
+  /** Font family (spec 50); the variant's when absent. */
+  font?: CanvasFont
   className?: string
   /** The label. */
   children?: ReactNode
@@ -168,6 +161,7 @@ export function NodeShapeView({
   subtitle,
   status,
   textSize = DEFAULT_NODE_TEXT_SIZE,
+  font,
   className,
   children,
 }: NodeShapeViewProps) {
@@ -187,6 +181,7 @@ export function NodeShapeView({
         subtitle={subtitle}
         status={status}
         textSize={textSize}
+        font={font}
         className={className}
       >
         {children}
@@ -202,7 +197,7 @@ export function NodeShapeView({
       // label size resolve against this box. Nodes always have a size.
       className={cn(
         "relative size-full text-center leading-snug @container-size",
-        variant === "sketch" ? "font-sketch" : "font-sans",
+        fontClassOf(font, variant),
         className,
       )}
       style={{ color: palette.text }}
@@ -297,6 +292,7 @@ function IconDisplay({
   subtitle,
   status,
   textSize = DEFAULT_NODE_TEXT_SIZE,
+  font,
   className,
   children,
 }: Omit<NodeShapeViewProps, "shape" | "display" | "iconPlacement">) {
@@ -310,7 +306,7 @@ function IconDisplay({
       data-variant={isSketch ? "sketch" : "clean"}
       className={cn(
         "relative flex size-full flex-col items-center text-center leading-snug @container-size",
-        variant === "sketch" ? "font-sketch" : "font-sans",
+        fontClassOf(font, variant),
         className,
       )}
       style={{ color: palette.text }}

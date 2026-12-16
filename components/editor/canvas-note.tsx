@@ -17,6 +17,7 @@ import {
 import { useCanvasPreferences } from "@/hooks/use-canvas-preferences"
 import { isNoteTone, MIN_TEXT_WIDTH } from "@/lib/canvas-nodes"
 import { noteColors } from "@/lib/note-tones"
+import { fontClassOf } from "@/lib/canvas-fonts"
 import { cn } from "@/lib/utils"
 import {
   DEFAULT_NOTE_TONE,
@@ -58,7 +59,7 @@ export function CanvasNoteView({ id, data, selected }: NodeProps<NoteNode>) {
     <div
       className={cn(
         "relative w-full rounded-md border px-3 pt-2 pb-3 shadow-card",
-        canvasStyle === "sketch" ? "font-sketch" : "font-sans",
+        fontClassOf(data.font, canvasStyle),
       )}
       style={{ background: colors.fill, borderColor: colors.stroke, color: colors.text }}
       onDoubleClick={(event) => {

@@ -30,6 +30,7 @@ import { useAppendCanvas } from "@/hooks/use-append-canvas"
 import { useCanvasAutosave, type SaveStatus } from "@/hooks/use-canvas-autosave"
 import { usePlayModeContext } from "@/hooks/use-play-mode"
 import { computeFlows } from "@/lib/canvas-flows"
+import { hasLesson } from "@/lib/lessons"
 import type { FlowCaptureSource } from "@/lib/flow-video-capture"
 import { useReplaceCanvas } from "@/hooks/use-replace-canvas"
 import type { CanvasExportOptions } from "@/lib/canvas-export"
@@ -165,15 +166,19 @@ export function CollaborativeCanvas({
     onSaveStatusChange?.(isCheckingSavedCanvas ? null : saveStatus)
   }, [onSaveStatusChange, isCheckingSavedCanvas, saveStatus])
 
-  // Whether there is a flow to play, for the Play button.
-  const playable = useMemo(
+  // What there is to play, for the Play button: a request path, a lesson.
+  const hasFlow = useMemo(
     () => !isCheckingSavedCanvas && computeFlows(nodes, edges).length > 0,
     [isCheckingSavedCanvas, nodes, edges],
   )
-  const setPlayable = play?.setPlayable
+  const hasLessonToPlay = useMemo(
+    () => !isCheckingSavedCanvas && hasLesson(nodes, edges),
+    [isCheckingSavedCanvas, nodes, edges],
+  )
+  const setAvailability = play?.setAvailability
   useEffect(() => {
-    setPlayable?.(playable)
-  }, [setPlayable, playable])
+    setAvailability?.({ flows: hasFlow, lessons: hasLessonToPlay })
+  }, [setAvailability, hasFlow, hasLessonToPlay])
 
   // IDs of an imported template's nodes still waiting to reach the rendered
   // flow. Fitting before they arrive would frame the previous canvas.

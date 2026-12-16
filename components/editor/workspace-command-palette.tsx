@@ -10,7 +10,8 @@ import {
   Magnet,
   PackagePlus,
   PenLine,
-  Play,
+  GraduationCap,
+  Route,
   Share2,
   Shapes,
   Sparkles,
@@ -50,10 +51,14 @@ export interface WorkspacePaletteActions {
   onOpenTemplates: () => void
   onOpenShortcuts: () => void
   onExport: () => void
-  /** Plays the flows (spec 47). */
+  /** Plays a request path (spec 47). */
   onPlay: () => void
   /** Whether there is a flow to play now; the action is left out otherwise. */
   canPlay: boolean
+  /** Starts the lesson (spec 47a). */
+  onLesson: () => void
+  /** Whether the canvas has a lesson now; the action is left out otherwise. */
+  canLesson: boolean
   /** Opens the animated export (spec 47). */
   onExportAnimation: () => void
   onPlaceComponent: (placement: ComponentPlacement) => void
@@ -100,7 +105,6 @@ export function WorkspaceCommandPalette({
         <ComponentIcon
           kind={item.kind.id}
           tech={item.type === "tech" ? item.tech.id : undefined}
-          brand
         />
       ),
       onSelect: () => actions.onPlaceComponent(placementOf(item)),
@@ -171,14 +175,25 @@ export function WorkspaceCommandPalette({
           icon: <Download className="size-4" />,
           onSelect: actions.onExport,
         },
+        ...(actions.canLesson
+          ? [
+              {
+                id: "action:lesson",
+                label: t("actions.lesson"),
+                keywords: keywords("lesson"),
+                icon: <GraduationCap className="size-4" />,
+                shortcut: shortcutKeys("lesson"),
+                onSelect: actions.onLesson,
+              },
+            ]
+          : []),
         ...(actions.canPlay
           ? [
               {
                 id: "action:play",
                 label: t("actions.play"),
                 keywords: keywords("play"),
-                icon: <Play className="size-4" />,
-                shortcut: shortcutKeys("play"),
+                icon: <Route className="size-4" />,
                 onSelect: actions.onPlay,
               },
             ]

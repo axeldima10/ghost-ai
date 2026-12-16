@@ -22,6 +22,7 @@ import { useCanvasPreferences } from "@/hooks/use-canvas-preferences"
 import { isNetworkZone, isZoneKind, MIN_ZONE_SIZE } from "@/lib/canvas-nodes"
 import { nodeColorOf, nodePalette } from "@/lib/node-colors"
 import { sketchShapePaths } from "@/lib/sketch-paths"
+import { fontClassOf } from "@/lib/canvas-fonts"
 import { cn } from "@/lib/utils"
 import {
   DEFAULT_ZONE_KIND,
@@ -131,7 +132,7 @@ export function CanvasZoneView({ id, data, selected, width, height }: NodeProps<
       <div
         className={cn(
           "pointer-events-auto absolute top-2 left-2 flex max-w-[calc(100%-1rem)] items-center gap-1.5 rounded-lg px-2 py-1",
-          canvasStyle === "sketch" ? "font-sketch" : "font-sans",
+          fontClassOf(data.font, canvasStyle),
         )}
         style={{ background: palette.fill, color: palette.text }}
         onDoubleClick={(event) => {

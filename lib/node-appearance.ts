@@ -75,3 +75,17 @@ export function nodeDisplayOf(
 export function isNodeLocked(data: object | undefined): boolean {
   return (data as Pick<CanvasNodeData, "locked"> | undefined)?.locked === true
 }
+
+/** Smallest and largest icon tile (icon display), in pixels. */
+const ICON_TILE_MIN = 32
+const ICON_TILE_MAX = 112
+
+/**
+ * Side of the icon tile of a node shown as an icon (37a): the node's
+ * width, or half its height (the rest holds two lines of label and the
+ * subtitle), within 32–112px.
+ */
+export function iconTileSize(width = 144, height = 144): number {
+  const side = Math.min(width, height * 0.5)
+  return Math.round(Math.min(ICON_TILE_MAX, Math.max(ICON_TILE_MIN, side)))
+}

@@ -19,11 +19,11 @@ export const urlShortener = defineTemplate(
       component("loadBalancer", "load-balancer", [1.5, 1], { tech: "aws-alb" }),
       component("shortenApi", "service", [3, 0], { tech: "nodejs" }),
       component("redirectApi", "service", [3, 2], { tech: "go" }),
-      component("idGenerator", "service", [4.5, 0], { detail: true }),
-      component("urlCache", "cache", [4.5, 2], { tech: "redis" }),
-      component("urlStore", "nosql-database", [6, 2], { tech: "dynamodb" }),
-      component("clickEvents", "event-stream", [3, 4], { tech: "kafka" }),
-      component("analytics", "data-warehouse", [4.5, 4], { tech: "clickhouse" }),
+      component("idGenerator", "service", [4.5, -1], { detail: true }),
+      component("urlCache", "cache", [4.5, 3], { tech: "redis" }),
+      component("urlStore", "nosql-database", [6, 1], { tech: "dynamodb" }),
+      component("clickEvents", "event-stream", [3, 4.5], { tech: "kafka" }),
+      component("analytics", "data-warehouse", [4.5, 4.5], { tech: "clickhouse" }),
     ],
     links: [
       { source: "browser", target: "loadBalancer", label: "sendsRequests", flow: "sync", protocol: "https" },
@@ -47,7 +47,7 @@ export const urlShortener = defineTemplate(
     ],
     notes: [
       note("splitPathsNote", "decision", [0, 2.75]),
-      note("idRangesNote", "tradeoff", [6, -2.5]),
+      note("idRangesNote", "tradeoff", [7.75, -1]),
     ],
   },
 )

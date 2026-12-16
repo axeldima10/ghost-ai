@@ -21,6 +21,7 @@ import {
   displayBox,
   restackLayers,
   reversedEdge,
+  reversedEdgeData,
   withNodeDisplay,
   withNodeLocked,
 } from "@/lib/selection-edits"
@@ -28,6 +29,7 @@ import type {
   ArrowHead,
   CanvasEdge,
   CanvasEdgeData,
+  CanvasFont,
   CanvasNode,
   CanvasNodeData,
   CanvasNoteData,
@@ -79,6 +81,11 @@ export interface SelectionActions {
   setEdgeArrowhead: (end: "start" | "end", head: ArrowHead) => void
   /** Swaps source and target of the selected edges. */
   reverseEdges: () => void
+  /**
+   * Sets the font of every selected item with text (spec 50): unlocked
+   * components, zones, notes, free text and connections.
+   */
+  setFont: (font: CanvasFont) => void
   /**
    * Shows the selected, unlocked components as their shape or as an icon
    * (37a), resizing each one around its center; plain shapes stay.
@@ -198,9 +205,16 @@ export function useSelectionActions({
           arrowheads: { ...edgeArrowheadsOf(edgeDataOf(edges[0])), [end]: head },
         })
       },
+      setFont(font) {
+        for (const node of editableNodes(selectedNodes())) {
+          if (node.data.font === font) continue
+          reactFlow.updateNodeData(node.id, { ...node.data, font }, { replace: true })
+        }
+        updateEdges((data) => (data.font === font ? data : { ...data, font }))
+      },
       reverseEdges() {
         for (const edge of selectedEdges()) {
-          reactFlow.updateEdge(edge.id, reversedEdge(edge))
+          reactFlow.updateEdge(edge.id, { ...reversedEdge(edge), data: reversedEdgeData(edgeDataOf(edge)) })
         }
       },
       setDisplay(display) {

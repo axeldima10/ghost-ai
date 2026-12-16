@@ -105,6 +105,7 @@ function describeIssues(issues: DesignIssues): string {
     [issues.unlabeledEdges, "connection(s) without an action"],
     [issues.overlaps, "overlap(s)"],
     [issues.zoneConflicts, "zone conflict(s)"],
+    [issues.overlappingLines, "pair(s) of connections drawn on top of each other"],
   ]
   return parts
     .filter(([count]) => count > 0)

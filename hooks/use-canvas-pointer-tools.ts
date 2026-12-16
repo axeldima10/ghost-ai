@@ -12,10 +12,10 @@ import type {
 
 import {
   createCanvasEdge,
-  facingSides,
   isValidCanvasConnection,
   type NodeBox,
 } from "@/lib/canvas-edges"
+import { dropAnchor } from "@/lib/edge-geometry"
 import {
   createNoteNode,
   createTextNode,
@@ -264,13 +264,23 @@ export function useCanvasPointerTools({
         if (!target) return
         const connection = { source: sourceId, target: target.id }
         if (!isValidCanvasConnection(connection)) return
-        const [sourceHandle, targetHandle] = facingSides(box, boxOf(target))
+        // Automatic ends (spec 50), unless dropped on the target's outline.
+        const targetBox = boxOf(target)
+        const targetAnchor = dropAnchor(
+          { ...targetBox.position, width: targetBox.width ?? 0, height: targetBox.height ?? 0 },
+          reactFlow.screenToFlowPosition({ x: up.clientX, y: up.clientY }),
+          up.altKey,
+        )
         onEdgesChange([
           {
             type: "add",
             item: createCanvasEdge(
-              { ...connection, sourceHandle, targetHandle },
-              { style: getConnectorStyle(), sourceKind: source.data.kind },
+              { ...connection, sourceHandle: null, targetHandle: null },
+              {
+                style: getConnectorStyle(),
+                sourceKind: source.data.kind,
+                ...(targetAnchor && { targetAnchor }),
+              },
             ),
           },
         ])

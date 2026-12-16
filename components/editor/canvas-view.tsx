@@ -43,6 +43,7 @@ import {
   EDGE_COLOR,
   EDGE_STROKE_WIDTH,
 } from "@/components/editor/canvas-edge"
+import { EdgeLabelPlacementProvider } from "@/components/editor/edge-label-placement"
 import { EdgeMarkerDefs } from "@/components/editor/edge-markers"
 import { useAiActivity } from "@/components/editor/ai-activity"
 import { AlignmentGuides } from "@/components/editor/alignment-guides"
@@ -114,6 +115,7 @@ import {
 import { noteColors } from "@/lib/note-tones"
 import { getConnectorStyle } from "@/lib/connector-defaults"
 import { edgeRoutingOf } from "@/lib/edge-style"
+import { dropAnchor } from "@/lib/edge-geometry"
 import { setCanvasPreference, type CanvasGrid } from "@/lib/canvas-preferences"
 import { renderCanvasImage, type CanvasExportOptions } from "@/lib/canvas-export"
 import type { FlowCaptureSource } from "@/lib/flow-video-capture"
@@ -335,12 +337,20 @@ function forRendering(
 }
 
 /**
- * During play (spec 47): the current step's two components lit, those
- * visited earlier half-lit, everything else dimmed.
+ * During play (specs 47 and 47a): only what the step has reached is shown;
+ * what appears at this step animates in (`play-fresh`, or
+ * `play-fresh-again` after "Replay this step", so the animation restarts).
+ * On a request path the current step's two components are lit and those
+ * reached earlier half-lit.
  */
-function playClassOf(play: PlayHighlight, id: string): string {
-  if (play.lit.has(id)) return "play-lit"
-  return play.visited.has(id) ? "play-visited" : "play-dim"
+function playClassOf(play: PlayHighlight, id: string): string | undefined {
+  if (!play.shown.has(id)) return "play-hidden"
+  const classes: string[] = []
+  if (play.fresh.has(id)) classes.push(play.replay % 2 === 0 ? "play-fresh" : "play-fresh-again")
+  if (play.kind === "path") {
+    classes.push(play.lit.has(id) ? "play-lit" : play.visited.has(id) ? "play-visited" : "")
+  }
+  return classes.filter(Boolean).join(" ") || undefined
 }
 
 const RENDER_FLAGS = ["draggable", "deletable", "style", "className"] as const
@@ -419,7 +429,9 @@ const DROP_TYPES = [SHAPE_DRAG_MIME, COMPONENT_DRAG_MIME, ZONE_DRAG_MIME]
 export function CanvasView(props: CanvasViewProps) {
   return (
     <ReactFlowProvider>
-      <CanvasSurface {...props} />
+      <EdgeLabelPlacementProvider>
+        <CanvasSurface {...props} />
+      </EdgeLabelPlacementProvider>
     </ReactFlowProvider>
   )
 }
@@ -445,7 +457,7 @@ function CanvasSurface({
     () => playHighlightOf(play),
     // Only what is lit matters here, not the clock or the controls.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [play?.session, play?.flow, play?.step, play?.stepIndex],
+    [play?.session, play?.flow, play?.lesson, play?.step, play?.stepIndex, play?.replayCount],
   )
   const nodes = useMemo(
     () => forRendering(storedNodes, arrivals.aiNodeIds, playHighlight),
@@ -542,8 +554,9 @@ function CanvasSurface({
     const viewport = surface?.querySelector<HTMLElement>(".react-flow__viewport")
     if (!surface || !viewport) return null
     const boxes = new Map<string, VideoBox>()
+    // Every element but zones: components, and the notes and shapes a lesson shows (spec 47c).
     for (const node of reactFlow.getNodes()) {
-      if (!isComponentNode(node)) continue
+      if (isZoneNode(node)) continue
       const internal = reactFlow.getInternalNode(node.id)
       if (!internal) continue
       boxes.set(node.id, {
@@ -558,7 +571,33 @@ function CanvasSurface({
       const path = edge.querySelector<SVGPathElement>(".react-flow__edge-path")
       if (id && path) paths.set(id, path)
     })
-    return { viewport, boxes, paths }
+    // Zones with the elements inside them, at any depth (spec 47b).
+    const nodes = reactFlow.getNodes()
+    const parentOf = new Map(nodes.map((node) => [node.id, node.parentId]))
+    const zones = new Map<string, { box: VideoBox; members: string[] }>()
+    for (const node of nodes) {
+      if (!isZoneNode(node)) continue
+      const internal = reactFlow.getInternalNode(node.id)
+      if (!internal) continue
+      zones.set(node.id, {
+        box: {
+          ...internal.internals.positionAbsolute,
+          width: internal.measured.width ?? node.width ?? 0,
+          height: internal.measured.height ?? node.height ?? 0,
+        },
+        members: [],
+      })
+    }
+    for (const id of boxes.keys()) {
+      let parent = parentOf.get(id)
+      const seen = new Set<string>()
+      while (parent && !seen.has(parent)) {
+        seen.add(parent)
+        zones.get(parent)?.members.push(id)
+        parent = parentOf.get(parent)
+      }
+    }
+    return { viewport, boxes, paths, zones }
   }
 
   useImperativeHandle(ref, () => ({
@@ -582,7 +621,8 @@ function CanvasSurface({
     onShowShortcuts: commands?.openShortcuts,
     onToggleAi: commands?.toggleAi,
     onToggleSnap: () => setCanvasPreference("snap", !snap),
-    onPlay: commands?.startPlay,
+    onPlay: commands?.openPlayMenu,
+    onLesson: commands?.startLesson,
     enabled: !isPlaying,
     onEscape: () => {
       if (tools.isLibraryOpen) tools.closeLibrary()
@@ -600,14 +640,52 @@ function CanvasSurface({
     if (moved) onEdgesChange([{ type: "replace", id: edge.id, item: moved }])
   }
 
+  // Where the pointer is while a connection is dragged from a handle, so
+  // the drop point can fix the target end (spec 50).
+  const connectPointer = useRef<{ x: number; y: number; alt: boolean } | null>(null)
+  function handleConnectStart() {
+    const follow = (event: PointerEvent) => {
+      connectPointer.current = { x: event.clientX, y: event.clientY, alt: event.altKey }
+    }
+    const stop = () => {
+      window.removeEventListener("pointermove", follow)
+      window.removeEventListener("pointerup", stop, true)
+      // The drop is read in `handleConnect`, which runs during this pointerup.
+      setTimeout(() => {
+        connectPointer.current = null
+      })
+    }
+    window.addEventListener("pointermove", follow)
+    window.addEventListener("pointerup", stop, true)
+  }
+
+  // A connection dragged from a handle: both ends automatic (spec 50),
+  // except a target dropped on its outline, fixed there.
   function handleConnect(connection: Connection) {
     if (!isValidCanvasConnection(connection)) return
     const source = reactFlow.getNode(connection.source)
     const sourceKind = source && isComponentNode(source) ? source.data.kind : undefined
+    const target = reactFlow.getInternalNode(connection.target)
+    const pointer = connectPointer.current
+    const targetAnchor =
+      target && pointer
+        ? dropAnchor(
+            {
+              ...target.internals.positionAbsolute,
+              width: target.measured.width ?? 0,
+              height: target.measured.height ?? 0,
+            },
+            screenToFlowPosition({ x: pointer.x, y: pointer.y }),
+            pointer.alt,
+          )
+        : null
     onEdgesChange([
       {
         type: "add",
-        item: createCanvasEdge(connection, { style: getConnectorStyle(), sourceKind }),
+        item: createCanvasEdge(
+          { ...connection, sourceHandle: null, targetHandle: null },
+          { style: getConnectorStyle(), sourceKind, ...(targetAnchor && { targetAnchor }) },
+        ),
       },
     ])
   }
@@ -786,7 +864,7 @@ function CanvasSurface({
   return (
     <div
       ref={surfaceRef}
-      data-playing={isPlaying ? "" : undefined}
+      data-playing={isPlaying ? (play?.session?.kind ?? "") : undefined}
       className={cn("relative size-full", !isPlaying && cursorFor(tools.tool))}
       onDragOver={handleDragOver}
       onDrop={handleDrop}
@@ -802,6 +880,7 @@ function CanvasSurface({
         defaultEdgeOptions={DEFAULT_EDGE_OPTIONS}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
+        onConnectStart={handleConnectStart}
         onConnect={handleConnect}
         onReconnect={handleReconnect}
         reconnectRadius={EDGE_END_HANDLE_RADIUS}
@@ -833,16 +912,19 @@ function CanvasSurface({
           <EdgeMarkerDefs />
         </ViewportPortal>
         <AlignmentGuides guides={guides.guides} />
-        <MiniMap<CanvasNode>
-          nodeColor={miniMapFill}
-          nodeStrokeColor={miniMapStroke}
-          nodeStrokeWidth={2}
-          nodeBorderRadius={4}
-          maskColor="color-mix(in srgb, var(--bg-base) 60%, transparent)"
-          // Bottom-right, beside the help button; hidden on narrow screens.
-          position="bottom-right"
-          className="glass island-enter m-0! right-[4.25rem]! bottom-3! overflow-hidden rounded-2xl max-lg:hidden"
-        />
+        {/* Hidden while playing: it would show what the step has not reached. */}
+        {!isPlaying && (
+          <MiniMap<CanvasNode>
+            nodeColor={miniMapFill}
+            nodeStrokeColor={miniMapStroke}
+            nodeStrokeWidth={2}
+            nodeBorderRadius={4}
+            maskColor="color-mix(in srgb, var(--bg-base) 60%, transparent)"
+            // Bottom-right, beside the help button; hidden on narrow screens.
+            position="bottom-right"
+            className="glass island-enter m-0! right-[4.25rem]! bottom-3! overflow-hidden rounded-2xl max-lg:hidden"
+          />
+        )}
       </ReactFlow>
       </NewEdgesContext>
       </PlayHighlightContext>
@@ -867,17 +949,20 @@ function CanvasSurface({
         onPlaceZone={placeZone}
       />
       <ZoneDeleteDialog request={zoneDelete} />
-      {commands && <ShortcutsHelpButton onOpen={commands.openShortcuts} />}
-      <CanvasControls
-        onZoomIn={() => void reactFlow.zoomIn(ZOOM_ANIMATION)}
-        onZoomOut={() => void reactFlow.zoomOut(ZOOM_ANIMATION)}
-        onZoomReset={() => void reactFlow.zoomTo(1, ZOOM_ANIMATION)}
-        onFitView={fitView}
-        onUndo={history.undo}
-        onRedo={history.redo}
-        canUndo={history.canUndo && !isPlaying}
-        canRedo={history.canRedo && !isPlaying}
-      />
+      {commands && !isPlaying && <ShortcutsHelpButton onOpen={commands.openShortcuts} />}
+      {/* Play has its own panels at the bottom; wheel and pinch still zoom. */}
+      {!isPlaying && (
+        <CanvasControls
+          onZoomIn={() => void reactFlow.zoomIn(ZOOM_ANIMATION)}
+          onZoomOut={() => void reactFlow.zoomOut(ZOOM_ANIMATION)}
+          onZoomReset={() => void reactFlow.zoomTo(1, ZOOM_ANIMATION)}
+          onFitView={fitView}
+          onUndo={history.undo}
+          onRedo={history.redo}
+          canUndo={history.canUndo}
+          canRedo={history.canRedo}
+        />
+      )}
     </div>
   )
 }

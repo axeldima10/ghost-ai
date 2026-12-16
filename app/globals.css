@@ -35,6 +35,8 @@
   --bg-base: #eef2f4;
   --bg-surface: #fbfcfd;
   --bg-elevated: #ffffff;
+  /* Spec 48: behind full-color logos too dark for the dark node fills (none in light). */
+  --logo-badge: transparent;
   --bg-subtle: #e3e8ec;
 
   /* Borders: `default` hairlines, `subtle` is the stronger outline. */
@@ -182,6 +184,7 @@
   --bg-base: #0b0d12;
   --bg-surface: #12151c;
   --bg-elevated: #181c24;
+  --logo-badge: #e9ecf1;
   --bg-subtle: #1f242e;
 
   --border-default: #ffffff14;
@@ -270,11 +273,13 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  /* A generic family last: never a serif, even where Geist is missing (an
+     exported image, a failed font download). */
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   /* Canvas Sketch mode; the variable is set by the workspace only. */
-  --font-sketch: var(--font-excalifont), var(--font-geist-sans), cursive;
-  --font-heading: var(--font-geist-sans);
+  --font-sketch: var(--font-excalifont), var(--font-geist-sans), ui-sans-serif, sans-serif;
+  --font-heading: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
 
   /* Do not name a color `base`: it collides with the text-base font size.
      Project utilities: bg-page, bg-surface, text-copy-primary,
@@ -632,10 +637,19 @@
   animation: edge-flow 1.6s linear infinite;
 }
 
-/* Reattaching connections (spec 39a): only the selected connection's ends
-   can be grabbed, so a drag near an unselected end never moves it. */
-.react-flow__edge:not(.selected) .react-flow__edgeupdater {
-  pointer-events: none;
+/* Connection labels sit on their line (38a): above every edge, which React
+   Flow lifts to its nodes' level (1 inside a zone), and above unselected
+   nodes, but under a selected or dragged one (lifted by 1000). The layer
+   itself takes no pointer events. */
+.react-flow__edgelabel-renderer {
+  z-index: 999;
+}
+
+/* Reattaching connections (spec 39a, spec 50): ends are dragged with the
+   handles `CanvasEdgeView` draws on the real ends; React Flow's own grab
+   areas sit on its handle positions, so they are hidden. */
+.react-flow__edge .react-flow__edgeupdater {
+  display: none;
 }
 
 /* ------------------------------------------------------------------ */
@@ -708,25 +722,29 @@
   transition: none !important;
 }
 
-/* Play mode (spec 47): read-only canvas, the current step lit, the rest
-   dimmed to 35 %, components visited earlier half-lit. The current
-   connection is drawn in the accent, a little thicker. */
+/* Play mode (specs 47 and 47a): read-only canvas that builds as it goes.
+   Only what the step has reached is shown; what appears at this step fades
+   and scales in with an accent halo that stays until the next step. On a
+   request path, components reached earlier stay at 70 %; the travelled
+   connection (or a lesson step's route) is drawn in the accent, a little
+   thicker. */
 [data-playing] .react-flow__node,
 [data-playing] .react-flow__edge,
 [data-playing] .react-flow__edgelabel-renderer * {
   pointer-events: none !important;
 }
 
-.react-flow__node.play-dim,
 .react-flow__node.play-visited,
 .react-flow__node.play-lit,
 [data-play] {
   transition: opacity var(--duration-base) var(--ease-out-expo);
 }
 
-.react-flow__node.play-dim,
-[data-play="dim"] {
-  opacity: 0.35 !important;
+.react-flow__node.play-hidden,
+[data-play="hidden"] {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
 }
 
 .react-flow__node.play-visited {
@@ -734,16 +752,45 @@
 }
 
 .react-flow__node.play-lit,
-[data-play="current"] {
+[data-play="current"],
+[data-play="fresh"] {
   opacity: 1 !important;
 }
 
-[data-play="current"] {
+@keyframes play-appear {
+  from {
+    opacity: 0;
+    scale: 0.9;
+  }
+}
+
+.react-flow__node.play-fresh > *,
+.react-flow__node.play-fresh-again > * {
+  animation: play-appear var(--duration-slow) var(--ease-spring) both;
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--accent-primary) 45%, transparent));
+}
+
+/* The same animation under a second name, so "Replay this step" restarts it. */
+.react-flow__node.play-fresh-again > * {
+  animation-name: play-appear-again;
+}
+
+@keyframes play-appear-again {
+  from {
+    opacity: 0;
+    scale: 0.9;
+  }
+}
+
+[data-play="current"],
+[data-play="fresh"] {
   --canvas-edge: var(--accent-primary);
 }
 
 [data-play="current"] .react-flow__edge-path,
-[data-play="current"] .edge-line {
+[data-play="current"] .edge-line,
+[data-play="fresh"] .react-flow__edge-path,
+[data-play="fresh"] .edge-line {
   stroke-width: 2.5px !important;
 }
 
@@ -812,7 +859,9 @@
   .island-enter,
   .badge-pulse,
   .fade-in,
-  .react-flow__node.ai-arrival > * {
+  .react-flow__node.ai-arrival > *,
+  .react-flow__node.play-fresh > *,
+  .react-flow__node.play-fresh-again > * {
     animation: none !important;
   }
   /* A still accent line instead of the sweep. */
@@ -837,4 +886,42 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Spec 47b: on a request path the caption says what travels; connection labels stay out of the way. */
+[data-playing="path"] .react-flow__edgelabel-renderer [data-play] {
+  display: none;
+}
+
+/*
+ * Spec 48: the kind icons (`components/editor/kind-icons`). Drawn on a 48
+ * grid with 3-unit strokes; `--ki-ink` (set by `ComponentIcon`, the palette
+ * stroke) colors the outline, tones are that color at 22% over the fill and
+ * highlights are the page color. Outline mode (Sketch) drops tones and
+ * highlights so the icon matches the hand-drawn shapes.
+ */
+.ki .ki-o,
+.ki .ki-t,
+.ki .ki-h {
+  stroke: var(--ki-ink, currentColor);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ki .ki-o {
+  fill: none;
+}
+.ki .ki-t {
+  fill: color-mix(in srgb, var(--ki-ink, currentColor) 22%, transparent);
+}
+.ki .ki-h {
+  fill: var(--bg-page);
+}
+.ki .ki-f {
+  fill: var(--ki-ink, currentColor);
+  stroke: none;
+}
+.ki[data-outline] .ki-t,
+.ki[data-outline] .ki-h {
+  fill: none;
 }

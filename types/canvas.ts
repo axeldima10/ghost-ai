@@ -164,6 +164,15 @@ export const CANVAS_NODE_TYPES = [
 export const CANVAS_EDGE_TYPE = "canvasEdge"
 
 /**
+ * Font families an element can use (spec 50), as in Excalidraw: hand-drawn
+ * (Excalifont), normal (Geist) and code (Geist Mono). Without one, an
+ * element follows the canvas style: Sketch is `hand`, Clean is `normal`.
+ */
+export const CANVAS_FONTS = ["hand", "normal", "code"] as const
+
+export type CanvasFont = (typeof CANVAS_FONTS)[number]
+
+/**
  * Data carried by a canvas node. A `type` alias, not an interface: it is
  * synced through Liveblocks Storage, which needs JSON-compatible types.
  */
@@ -196,6 +205,8 @@ export type CanvasNodeData = {
    * unlocked (since 39). Stored only when true.
    */
   locked?: boolean
+  /** Font family; follows the canvas style when absent (since 50). */
+  font?: CanvasFont
 }
 
 /** A component: a shape, possibly a system component with a kind. */
@@ -239,6 +250,8 @@ export type CanvasZoneData = {
   zoneKind: ZoneKind
   /** A palette name; the zone is drawn in a very light tint of it. */
   color: NodeColor
+  /** Font of the title; follows the canvas style when absent (since 50). */
+  font?: CanvasFont
 }
 
 export type ZoneNode = Node<CanvasZoneData, typeof CANVAS_ZONE_TYPE>
@@ -260,6 +273,8 @@ export const MAX_NOTE_TEXT_LENGTH = 500
 export type CanvasNoteData = {
   text: string
   tone: NoteTone
+  /** Font family; follows the canvas style when absent (since 50). */
+  font?: CanvasFont
 }
 
 export type NoteNode = Node<CanvasNoteData, typeof CANVAS_NOTE_TYPE>
@@ -267,6 +282,8 @@ export type NoteNode = Node<CanvasNoteData, typeof CANVAS_NOTE_TYPE>
 /** Data carried by free text. A `type` alias for Liveblocks Storage. */
 export type CanvasTextData = {
   text: string
+  /** Font family; follows the canvas style when absent (since 50). */
+  font?: CanvasFont
 }
 
 export type TextNode = Node<CanvasTextData, typeof CANVAS_TEXT_TYPE>
@@ -318,6 +335,41 @@ export type EdgeArrowheads = {
 /** Longest `protocol` an edge may hold (a preset ID or free text). */
 export const MAX_EDGE_PROTOCOL_LENGTH = 24
 
+/** A side of a node's box, which is also the ID of its connection handle. */
+export const EDGE_SIDES = ["top", "right", "bottom", "left"] as const
+
+export type EdgeSide = (typeof EDGE_SIDES)[number]
+
+/**
+ * A fixed connection end (spec 50): a point on a node's outline, given as
+ * the side of its box and a position along that side (0 = start, 1 = end,
+ * left to right or top to bottom). Ends without one are automatic.
+ */
+export type EdgeAnchor = {
+  side: EdgeSide
+  at: number
+}
+
+/**
+ * A path the user shaped (spec 50), relative to the midpoint of the two
+ * ends so it keeps its shape when they move. Elbow: the first inner segment
+ * sits `value` away on `axis` (`x` for a vertical segment, `y` for a
+ * horizontal one). Curved: the curve passes through midpoint + (x, y).
+ */
+export type EdgeBend =
+  | { axis: "x" | "y"; value: number }
+  | { axis: "xy"; x: number; y: number }
+
+/**
+ * Where the user put a label (spec 50): `at` along the path (0 to 1, by
+ * length) and `offset` from that point, in canvas units; (0, 0) on the line.
+ * Labels without one are placed automatically (spec 38a).
+ */
+export type EdgeLabelPosition = {
+  at: number
+  offset: { x: number; y: number }
+}
+
 /** Longest `note` an edge may hold. */
 export const MAX_EDGE_NOTE_LENGTH = 32
 
@@ -348,6 +400,15 @@ export type CanvasEdgeData = {
    * `MAX_EDGE_NOTE_LENGTH` characters.
    */
   note?: string
+  /** Fixed ends on the outlines; automatic when absent (since 50). */
+  sourceAnchor?: EdgeAnchor
+  targetAnchor?: EdgeAnchor
+  /** The path as the user shaped it (since 50). */
+  bend?: EdgeBend
+  /** The label as the user placed it (since 50). */
+  labelPosition?: EdgeLabelPosition
+  /** Font of the label; follows the canvas style when absent (since 50). */
+  font?: CanvasFont
 }
 
 export type CanvasEdge = Edge<CanvasEdgeData, typeof CANVAS_EDGE_TYPE>

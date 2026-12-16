@@ -1,11 +1,13 @@
 import type { Connection, Node } from "@xyflow/react"
 
+import { newElementFont } from "@/lib/canvas-fonts"
 import type { ConnectorStyle } from "@/lib/connector-defaults"
 import {
   CANVAS_EDGE_TYPE,
   type CanvasEdge,
   type CanvasEdgeData,
   type ComponentKind,
+  type EdgeAnchor,
 } from "@/types/canvas"
 
 let edgeCounter = 0
@@ -28,15 +30,19 @@ export interface NewEdgeOptions {
   style?: ConnectorStyle
   /** Kind of the node the connection starts from. */
   sourceKind?: ComponentKind
+  /** Where the connection was dropped on the target's outline (spec 50). */
+  targetAnchor?: EdgeAnchor
 }
 
 /**
  * The data of a new edge: an empty action label, the last used routing,
  * stroke and arrowheads, and `async` when it starts from a queue or stream.
  */
-export function newEdgeData({ style, sourceKind }: NewEdgeOptions = {}): CanvasEdgeData {
+export function newEdgeData({ style, sourceKind, targetAnchor }: NewEdgeOptions = {}): CanvasEdgeData {
   return {
     label: "",
+    ...(targetAnchor && { targetAnchor }),
+    ...newElementFont(),
     ...(sourceKind && ASYNC_SOURCE_KINDS.includes(sourceKind) && { flow: "async" as const }),
     ...(style?.routing && { routing: style.routing }),
     ...(style?.stroke && { stroke: style.stroke }),
