@@ -16,14 +16,14 @@ export const videoStreaming = defineTemplate(
     components: [
       component("creatorStudio", "web-app", [0, -1.25], { tech: "react" }),
       component("uploadApi", "service", [1.5, 0], { tech: "nodejs" }),
-      component("rawUploads", "object-storage", [3, 0], { tech: "s3" }),
+      component("rawUploads", "object-storage", [3, -1.25], { tech: "s3" }),
       component("transcodeJobs", "message-queue", [4.5, 0], { tech: "sqs" }),
       component("transcoders", "worker", [6, 0], { detail: true }),
       component("segments", "object-storage", [6, 1.75], { tech: "s3" }),
-      component("metadataDb", "sql-database", [3, 1.75], { tech: "postgresql" }),
+      component("metadataDb", "sql-database", [5.25, 1.75], { tech: "postgresql" }),
       component("videoApi", "service", [1.5, 2], { tech: "nodejs" }),
       component("viewerApp", "mobile-app", [0, 3.5], { tech: "android" }),
-      component("cdn", "cdn", [4.5, 3.5], { tech: "cloudfront" }),
+      component("cdn", "cdn", [6, 3.5], { tech: "cloudfront" }),
     ],
     links: [
       { source: "creatorStudio", target: "uploadApi", label: "asksUploadUrl", flow: "sync", protocol: "https" },
@@ -48,7 +48,7 @@ export const videoStreaming = defineTemplate(
       },
     ],
     notes: [
-      note("directUploadNote", "decision", [3, -2.5]),
+      note("directUploadNote", "decision", [3, -3.5]),
       note("transcodeOnceNote", "tradeoff", [8, 0]),
       note("assumptionsNote", "info", [8, 2.5]),
     ],

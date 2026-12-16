@@ -21,7 +21,7 @@ import { NodeShapeView } from "@/components/editor/node-shape"
 import { useCanvasPreferences } from "@/hooks/use-canvas-preferences"
 import { MIN_NODE_SIZE } from "@/lib/canvas-shapes"
 import { isNodeLocked, nodeDisplayOf } from "@/lib/node-appearance"
-import { nodeColorOf } from "@/lib/node-colors"
+import { nodeColorOf, nodePalette } from "@/lib/node-colors"
 import { isComponentKind } from "@/lib/node-details"
 import { componentKindOf } from "@/lib/system-components"
 import { technologyName } from "@/lib/technologies"
@@ -164,6 +164,7 @@ export function CanvasNodeView({
         shape={data.shape}
         color={color}
         variant={canvasStyle}
+        font={data.font}
         dashed={kind?.dashed}
         sketchId={id}
         width={width}
@@ -171,7 +172,12 @@ export function CanvasNodeView({
         display={display}
         icon={
           kind ? (
-            <ComponentIcon kind={kind.id} tech={data.tech} brand={canvasStyle === "clean"} />
+            <ComponentIcon
+              kind={kind.id}
+              tech={data.tech}
+              variant={canvasStyle === "sketch" ? "mono" : "color"}
+              ink={nodePalette(color).stroke}
+            />
           ) : undefined
         }
         iconPlacement={isWide ? "left" : "top"}

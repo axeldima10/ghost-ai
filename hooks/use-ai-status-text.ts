@@ -31,6 +31,7 @@ const ISSUE_PARTS = [
   ["unlabeledEdges", "unlabeledEdges"],
   ["overlaps", "overlaps"],
   ["zoneConflicts", "zoneConflicts"],
+  ["overlappingLines", "overlappingLines"],
 ] as const
 
 /**

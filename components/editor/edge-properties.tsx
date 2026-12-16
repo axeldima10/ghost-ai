@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowLeftRight, Trash2 } from "lucide-react"
+import { ArrowLeftRight, RotateCcw, Spline, Trash2 } from "lucide-react"
 import { useTranslations } from "next-intl"
 
 import {
@@ -36,6 +36,7 @@ import {
   MAX_EDGE_PROTOCOL_LENGTH,
   type ArrowHead,
   type CanvasEdge,
+  type CanvasEdgeData,
   type EdgeFlow,
 } from "@/types/canvas"
 
@@ -50,6 +51,13 @@ const MAX_ACTION_LENGTH = 80
  * step. Routing, stroke and arrowheads picked here become the user's
  * defaults for new connections (spec 38).
  */
+/** `data` without one optional field. */
+function omitField<K extends keyof CanvasEdgeData>(data: CanvasEdgeData, key: K): CanvasEdgeData {
+  const next = { ...data }
+  delete next[key]
+  return next
+}
+
 export function EdgeProperties({
   edges,
   actions,
@@ -211,6 +219,20 @@ export function EdgeProperties({
             label={t("arrowheads.swap")}
             icon={<ArrowLeftRight className="size-4" />}
             onClick={actions.reverseEdges}
+          />
+          <PropertyButton
+            label={t("actions.resetLabel")}
+            icon={<RotateCcw className="size-4" />}
+            disabled={!edges.some((edge) => edge.data?.labelPosition)}
+            onClick={() => actions.updateEdges((item) => omitField(item, "labelPosition"))}
+          />
+          <PropertyButton
+            label={t("actions.resetPath")}
+            icon={<Spline className="size-4" />}
+            disabled={!edges.some((edge) => edge.data?.bend || edge.data?.sourceAnchor || edge.data?.targetAnchor)}
+            onClick={() =>
+              actions.updateEdges((item) => omitField(omitField(omitField(item, "bend"), "sourceAnchor"), "targetAnchor"))
+            }
           />
           <PropertyButton
             label={t("actions.delete")}

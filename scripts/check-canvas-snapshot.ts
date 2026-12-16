@@ -60,8 +60,42 @@ import { readFileSync } from "node:fs"
 
 import { alignToNeighbors } from "@/lib/alignment-guides"
 import { computeFlows, flowSlug, MAX_FLOW_STEPS, type FlowEdge, type FlowNode } from "@/lib/canvas-flows"
+import { playHighlightOf, type PlayMode } from "@/hooks/use-play-mode"
+import {
+  ADDITIONS_STEP_ID,
+  findLessons,
+  learnedAt,
+  lessonFrameAt,
+  MAX_CARD_LINES,
+  MAX_LESSON_METRICS,
+  MAX_LESSON_STEPS,
+  metricAt,
+  MIN_LESSON_METRICS,
+  MIN_LESSON_STEPS,
+  TEMPLATE_LESSONS,
+  TEMPLATE_SCENARIOS,
+  findScenarioFlows,
+  playableFlows,
+  MAX_SCENARIO_HOPS,
+  MIN_SCENARIO_HOPS,
+  SCENARIO_READ_MS,
+} from "@/lib/lessons"
 import { packetProgress, stepDurationMs, STEP_TRAVEL_MS } from "@/lib/flow-timing"
-import { MAX_VIDEO_SECONDS, gifDelayMs, videoTimeline } from "@/lib/flow-video"
+import { MAX_VIDEO_SECONDS, VIDEO_SPEEDS, gifDelayMs } from "@/lib/flow-video"
+import {
+  exportIdOfFlow,
+  exportSources,
+  LESSON_MAX_MS,
+  LESSON_MIN_MS,
+  lessonReadMs,
+  loopPeriodMs,
+  storyFromFlows,
+  storyFromLesson,
+  storyTimeline,
+  STORY_END_SECONDS,
+  STORY_INTERLUDE_SECONDS,
+  STORY_TITLE_SECONDS,
+} from "@/lib/story"
 import { videoFileName } from "@/lib/flow-video-capture"
 import { copySelection, pastedItems, readClipboard } from "@/lib/canvas-clipboard"
 import { commandScore } from "@/lib/command-search"
@@ -97,6 +131,31 @@ import {
   isEdgeAnimated,
 } from "@/lib/edge-style"
 import { sketchEdgePath } from "@/lib/sketch-paths"
+import { geometryEdgeOf, geometryNodesOf } from "@/components/editor/use-edge-geometry"
+import {
+  anchorAt,
+  bendThrough,
+  dropAnchor,
+  END_GAP,
+  labelPositionAt,
+  labelPositionPoint,
+  layoutEdges,
+  outlinePoint,
+  type GeometryEdge,
+  type GeometryNode,
+} from "@/lib/edge-geometry"
+import { getBezierPath, getSmoothStepPath, getStraightPath, Position } from "@xyflow/react"
+import {
+  EDGE_LABEL_MAX_WIDTH,
+  labelBox,
+  pathPoints,
+  placeLabels,
+  placeLabelsAround,
+  segmentHitsBox,
+  zoneTitleBox,
+  type Box as LayoutBox,
+  type LabelInput,
+} from "@/lib/edge-label-layout"
 import {
   createComponentNode,
   parseComponentPlacement,
@@ -110,6 +169,7 @@ import {
   displayBox,
   restackLayers,
   reversedEdge,
+  reversedEdgeData,
   sharedValue,
   withEdgeNote,
   withEdgeProtocol,
@@ -128,7 +188,9 @@ import { iconTileSize } from "@/components/editor/node-shape"
 import { sketchShapePaths } from "@/lib/sketch-paths"
 import { specRequestSchema } from "@/lib/spec-input"
 import { COMPONENT_CATALOG, componentKindOf } from "@/lib/system-components"
-import { findTechnology, TECHNOLOGIES } from "@/lib/technologies"
+import { CLOUD_PROVIDERS, findTechnology, TECHNOLOGIES } from "@/lib/technologies"
+import { TECH_ICON_SOURCES, TECH_ICONS } from "@/lib/generated/tech-icons"
+import { KIND_ICON_DRAWINGS } from "@/components/editor/kind-icons"
 import { describeCanvasForSpec, SPEC_SECTIONS, specInstructions } from "@/trigger/spec/instructions"
 import {
   applyDesignReview,
@@ -139,7 +201,9 @@ import {
   type FlowWriter,
 } from "@/trigger/design/canvas-tools"
 import { designInstructions } from "@/trigger/design/instructions"
-import { estimateNoteHeight } from "@/lib/canvas-nodes"
+import { createNoteNode, createTextNode, estimateNoteHeight, isZoneNode } from "@/lib/canvas-nodes"
+import { fontClassOf, resolvedFont } from "@/lib/canvas-fonts"
+import { getCanvasPreferences, setCanvasPreference } from "@/lib/canvas-preferences"
 import { boxesOverlap, hasDesignIssues, reviewDesign, withLayoutSizes } from "@/lib/design-review"
 import {
   adoptionOf,
@@ -531,6 +595,74 @@ check("only CC0 logos are used", () => {
     const license = tech.logo?.license
     assert.ok(!license || license.type === "CC0-1.0", `${tech.id}: ${license?.type}`)
   }
+})
+
+check("every component kind has its illustrated icon (spec 48)", () => {
+  for (const kind of COMPONENT_CATALOG) {
+    assert.ok(KIND_ICON_DRAWINGS[kind.id], `${kind.id}: no icon`)
+  }
+  assert.equal(Object.keys(KIND_ICON_DRAWINGS).length, COMPONENT_CATALOG.length)
+})
+
+check("technology icons come from an allowed source (spec 48)", () => {
+  for (const [id, icon] of Object.entries(TECH_ICONS)) {
+    const tech = findTechnology(id)
+    assert.ok(tech, `${id}: icon of no technology`)
+    assert.ok(icon.source in TECH_ICON_SOURCES, `${id}: source ${icon.source}`)
+    // A cloud service shows its vendor's official icon; anything else a CC0 logo.
+    assert.equal(icon.source, tech.provider ?? "svg-logos", id)
+  }
+  for (const tech of TECHNOLOGIES) {
+    if (tech.provider) assert.ok(TECH_ICONS[tech.id], `${tech.id}: cloud service without its icon`)
+  }
+  assert.ok(readFileSync("THIRD_PARTY_NOTICES.md", "utf8").includes("Azure Public Service Icons"))
+})
+
+check("technology icons are safe and their IDs unique (spec 48)", () => {
+  const seen = new Map<string, string>()
+  for (const [id, icon] of Object.entries(TECH_ICONS)) {
+    assert.ok(!/<script|<foreignObject|<image|<style|\son[a-z]+=|class=|href="(?!#)|url\((?!#)/i.test(icon.body), `${id}: unsafe or unscoped markup`)
+    assert.match(icon.viewBox, /^[\d.\s-]+$/, id)
+    const own = new Set<string>()
+    for (const [, svgId] of icon.body.matchAll(/\sid="([^"]+)"/g)) {
+      assert.ok(svgId.startsWith(`ti-${id}-`), `${id}: id ${svgId} not prefixed`)
+      assert.ok(!seen.has(svgId), `${svgId} in ${id} and ${seen.get(svgId)}`)
+      seen.set(svgId, id)
+      own.add(svgId)
+    }
+    for (const [, ref] of icon.body.matchAll(/(?:url\(#|href="#)([^)"]+)/g)) {
+      assert.ok(own.has(ref), `${id}: reference to ${ref} outside the icon`)
+    }
+  }
+})
+
+check("logo badges read on the dark theme (spec 48)", () => {
+  const css = readFileSync("app/globals.css", "utf8")
+  const dark = css.slice(css.indexOf(".dark {"))
+  const badge = dark.match(/--logo-badge:\s*(#[0-9a-f]{6})/i)?.[1]
+  assert.ok(badge, "--logo-badge in the dark theme")
+  assert.ok(contrastRatio(badge, "#2a2e34") >= 3, "the badge stands out from the dark node fill")
+  const badged = Object.entries(TECH_ICONS).filter(([, icon]) => icon.badge)
+  assert.ok(badged.length > 0)
+  for (const [id, icon] of badged) {
+    const colors = [...icon.body.matchAll(/(?:fill|stop-color)="(#[0-9a-f]{6})"/gi)].map((m) => m[1])
+    assert.ok(colors.some((color) => contrastRatio(color, badge) >= 3), `${id}: no color reads on the badge`)
+  }
+})
+
+check("cloud services are searchable by provider and name (spec 48)", () => {
+  const ids = (query: string) => searchLibrary(query).map((item) => item.id)
+  for (const provider of CLOUD_PROVIDERS) {
+    const services = TECHNOLOGIES.filter((tech) => tech.provider === provider)
+    assert.ok(services.length >= 10, provider)
+    const query = { aws: "aws", azure: "azure", gcp: "gcp" }[provider]
+    for (const tech of services) assert.ok(ids(query).includes(`tech:${tech.id}`), `${query}: ${tech.id}`)
+  }
+  assert.ok(ids("google cloud").includes("tech:gke"))
+  assert.equal(ids("cosmos")[0], "tech:cosmos-db")
+  assert.equal(ids("gke")[0], "tech:gke")
+  assert.equal(ids("fargate")[0], "tech:ecs-fargate")
+  for (const tech of TECHNOLOGIES) assert.ok(componentKindOf(tech.kind), tech.id)
 })
 
 check("library search finds English, French and technology names", () => {
@@ -1343,6 +1475,25 @@ const touchedOnly = (nodes: string[] = [], edges: string[] = []) => ({
   edges: new Set(edges),
 })
 
+check("design review reports connections drawn on top of each other (spec 50)", () => {
+  const nodes: CanvasNode2[] = [box("hub", 0, 0), box("up", 500, -240), box("down", 500, 240)]
+  const link = (id: string, target: string, handles: boolean): CanvasEdge => ({
+    id,
+    type: CANVAS_EDGE_TYPE,
+    source: "hub",
+    target,
+    ...(handles ? { sourceHandle: "right", targetHandle: "left" } : { sourceHandle: null, targetHandle: null }),
+    data: { label: "calls" },
+  })
+  // Two old edges from the same handle share their first stretch.
+  const shared = reviewDesign(nodes, [link("a", "up", true), link("b", "down", true)], touchedOnly([], ["a"]))
+  assert.equal(shared.issues.overlappingLines, 1)
+  assert.match(shared.details.join("\n"), /drawn on top of each other/)
+  assert.equal(reviewDesign(nodes, [link("a", "up", true), link("b", "down", true)], touchedOnly()).issues.overlappingLines, 0)
+  // Automatic ends spread, so the same two connections are fine.
+  assert.equal(reviewDesign(nodes, [link("a", "up", false), link("b", "down", false)], touchedOnly([], ["a", "b"])).issues.overlappingLines, 0)
+})
+
 check("design review moves the run's overlapping items, never locked or older ones", () => {
   const nodes: CanvasNode2[] = [box("old", 0, 0), box("new", 20, 20)]
   const review = reviewDesign(nodes, [], touchedOnly(["new"]))
@@ -1601,7 +1752,7 @@ checkAsync("design review applies its fixes through the writer", async () => {
   const { write } = designTools(flow)
   const outcome = await applyDesignReview("check", touchedOnly(["new"], ["e"]), write)
   assert.equal(outcome.fixed.overlaps, 1)
-  assert.deepEqual(outcome.issues, { unlabeledEdges: 1, overlaps: 0, zoneConflicts: 0 })
+  assert.deepEqual(outcome.issues, { unlabeledEdges: 1, overlaps: 0, zoneConflicts: 0, overlappingLines: 0 })
   assert.ok(!boxesOverlap(flow.getNode("new") as CanvasNode2, flow.getNode("old") as CanvasNode2))
 })
 
@@ -1950,7 +2101,7 @@ check("flows: every template plays every reachable connection once; URL shortene
   assert.equal(computeFlows(chat.nodes, chat.edges).length, 2, "two clients, two flows")
 })
 
-check("flow timing: 1.4 s a step at 1×, two-way 2.3 s; GIF cut at 20 s, MP4 at 60 s; file names", () => {
+check("flow timing: 1.4 s a step at 1×, two-way 2.3 s, +2 s to read a scenario hop; video timeline (3 s title, 4 s end, 1.8 s between chapters, GIF 60 s, MP4 180 s, 0.5×); file names", () => {
   assert.equal(stepDurationMs({ twoWay: false }), 1400)
   assert.equal(stepDurationMs({ twoWay: true }), 2300)
   assert.equal(STEP_TRAVEL_MS, 900)
@@ -1959,16 +2110,38 @@ check("flow timing: 1.4 s a step at 1×, two-way 2.3 s; GIF cut at 20 s, MP4 at 
   assert.equal(packetProgress(motion, 900), 1)
   assert.equal(packetProgress({ ...motion, reversed: true }, 900), 0)
   assert.equal(packetProgress({ ...motion, twoWay: true }, 1800), 0, "back where it started")
-  const steps = Array.from({ length: 40 }, () => ({ twoWay: false }))
-  const gif = videoTimeline(steps, 1, MAX_VIDEO_SECONDS.gif)
-  assert.ok(gif.total <= 20 + 1e-9)
-  assert.equal(gif.starts.length, 12, "(20 − 1 − 1.5) / 1.4")
-  assert.equal(gif.cut, 28)
-  assert.equal(gif.starts[0], 1, "after the 1 s title card")
-  const fast = videoTimeline(steps, 2, MAX_VIDEO_SECONDS.mp4)
+  assert.deepEqual([STORY_TITLE_SECONDS, STORY_END_SECONDS, STORY_INTERLUDE_SECONDS], [3, 4, 1.8])
+  assert.deepEqual(MAX_VIDEO_SECONDS, { mp4: 180, gif: 60 })
+  const steps = Array.from({ length: 40 }, () => ({ chapter: 0, durationMs: 1400 }))
+  const gif = storyTimeline({ steps }, 1, MAX_VIDEO_SECONDS.gif)
+  assert.ok(gif.total <= 60 + 1e-9)
+  assert.equal(gif.steps.length, 37, "(60 − 3 − 4) / 1.4")
+  assert.equal(gif.cut, 3)
+  assert.equal(gif.steps[0].start, 3, "after the 3 s title card")
+  assert.equal(gif.end.end, gif.total)
+  const fast = storyTimeline({ steps }, 2, MAX_VIDEO_SECONDS.mp4)
   assert.equal(fast.cut, 0)
-  assert.ok(Math.abs(fast.total - (1 + 40 * 0.7 + 1.5)) < 1e-9)
-  assert.ok(videoTimeline(steps, 1, MAX_VIDEO_SECONDS.mp4).total <= 60 + 1e-9)
+  assert.ok(Math.abs(fast.total - (3 + 40 * 0.7 + 4)) < 1e-9, "the title and end are not sped up")
+  assert.deepEqual([...VIDEO_SPEEDS], [0.5, 1, 2])
+  assert.equal(stepDurationMs({ twoWay: false, readMs: SCENARIO_READ_MS }), 3400)
+  const hops = Array.from({ length: 10 }, () => ({ chapter: 0, durationMs: stepDurationMs({ twoWay: false, readMs: SCENARIO_READ_MS }) }))
+  const slow = storyTimeline({ steps: hops }, 0.5, MAX_VIDEO_SECONDS.mp4)
+  assert.equal(slow.cut, 0, "a 10-hop scenario fits at 0.5×")
+  assert.ok(Math.abs(slow.total - (3 + 10 * 6.8 + 4)) < 1e-9)
+  assert.ok(Math.abs(slow.steps[1].start - slow.steps[0].start - 6.8) < 1e-9)
+  // Two chapters: a card between them, not sped up.
+  const chapters = [...hops.slice(0, 8), ...hops.slice(0, 8).map((hop) => ({ ...hop, chapter: 1 }))]
+  const story = storyTimeline({ steps: chapters }, 1, MAX_VIDEO_SECONDS.mp4)
+  assert.equal(story.interludes.length, 1)
+  assert.equal(story.interludes[0].chapter, 1)
+  assert.ok(Math.abs(story.interludes[0].start - (3 + 8 * 3.4)) < 1e-9)
+  assert.equal(story.steps[8].start, story.interludes[0].end)
+  assert.ok(Math.abs(story.total - (3 + 16 * 3.4 + 1.8 + 4)) < 1e-9)
+  // Cut in the first chapter: no card for a chapter that is not shown.
+  const short = storyTimeline({ steps: chapters }, 1, 3 + 4 + 3 * 3.4 + 0.01)
+  assert.equal(short.steps.length, 3)
+  assert.equal(short.interludes.length, 0)
+  assert.equal(short.cut, 13)
   const gifMs = Array.from({ length: 300 }, (_, frame) => gifDelayMs(frame, 15)).reduce((a, b) => a + b, 0)
   assert.equal(gifMs, 20000, "GIF delays add up to the real time at 15 fps")
   const date = new Date(2026, 11, 7)
@@ -1979,6 +2152,790 @@ check("flow timing: 1.4 s a step at 1×, two-way 2.3 s; GIF cut at 20 s, MP4 at 
   assert.ok(matchesShortcut({ key: "p", metaKey: false, ctrlKey: false, shiftKey: false, altKey: false }, "play"))
   assert.ok(!matchesShortcut({ key: "p", metaKey: false, ctrlKey: true, shiftKey: false, altKey: false }, "play"))
 })
+
+// Lesson mode (spec 47a)
+
+function messageAt(messages: unknown, path: string): unknown {
+  return path.split(".").reduce<unknown>(
+    (value, key) => (value && typeof value === "object" ? (value as Record<string, unknown>)[key] : undefined),
+    messages,
+  )
+}
+
+check("every template has a lesson that adds each element exactly once", () => {
+  assert.equal(TEMPLATE_LESSONS.length, CANVAS_TEMPLATES.length)
+  for (const template of CANVAS_TEMPLATES) {
+    const lesson = TEMPLATE_LESSONS.find((item) => item.templateId === template.id)
+    assert.ok(lesson, `${template.id} has no lesson`)
+    const { steps } = lesson
+    assert.ok(steps.length >= MIN_LESSON_STEPS && steps.length <= MAX_LESSON_STEPS, `${template.id}: ${steps.length} steps`)
+    assert.equal(steps[0].tag, "brief", `${template.id} starts with the brief`)
+    assert.equal(steps.at(-1)?.tag, "recap", `${template.id} ends with the recap`)
+    assert.equal(steps.filter((step) => step.tag === "recap").length, 1)
+    assert.equal(new Set(steps.map((step) => step.id)).size, steps.length, `${template.id}: step IDs are unique`)
+    assert.ok(steps.every((step) => step.id !== ADDITIONS_STEP_ID))
+    assert.ok(
+      lesson.metrics.length >= MIN_LESSON_METRICS && lesson.metrics.length <= MAX_LESSON_METRICS,
+      `${template.id}: ${lesson.metrics.length} metrics`,
+    )
+    const added = steps.flatMap((step) => step.adds)
+    assert.equal(new Set(added).size, added.length, `${template.id}: an element is added twice`)
+    assert.deepEqual(
+      [...added].sort(),
+      template.nodes.map((node) => node.id).sort(),
+      `${template.id}: every element appears in one step`,
+    )
+    const edgeIds = new Set(template.edges.map((edge) => edge.id))
+    for (const step of steps) {
+      for (const id of [...(step.connections ?? []), ...(step.path ?? [])]) {
+        assert.ok(edgeIds.has(id), `${template.id}.${step.id}: no connection ${id}`)
+      }
+      for (const metric of step.metrics ?? []) {
+        assert.ok(lesson.metrics.includes(metric), `${template.id}.${step.id}: unknown metric ${metric}`)
+      }
+    }
+    for (const metric of lesson.metrics) {
+      assert.ok(steps.some((step) => step.metrics?.includes(metric)), `${template.id}: ${metric} never set`)
+    }
+    // Zones may come after what they hold: the network step draws the VPC around parts already there.
+  }
+})
+
+check("every lesson text exists in English and French", () => {
+  for (const messages of [enMessages, frMessages]) {
+    for (const lesson of TEMPLATE_LESSONS) {
+      const base = `lessons.${lesson.messageKey}`
+      for (const metric of lesson.metrics) {
+        assert.equal(typeof messageAt(messages, `${base}.metrics.${metric}`), "string", `${base}.metrics.${metric}`)
+      }
+      for (const step of lesson.steps) {
+        const key = `${base}.steps.${step.id}`
+        const needed = ["name", "title", "body"]
+        if (step.keyIdea) needed.push("keyIdea")
+        if (step.watchOut) needed.push("watchOut")
+        if (step.card) needed.push("cardTitle", "card")
+        for (const metric of step.metrics ?? []) needed.push(`metrics.${metric}`)
+        for (const field of needed) {
+          const value = messageAt(messages, `${key}.${field}`)
+          assert.ok(typeof value === "string" && value.trim().length > 0, `${key}.${field}`)
+        }
+        if (step.card) {
+          const lines = (messageAt(messages, `${key}.card`) as string).split("\n")
+          assert.ok(lines.length <= MAX_CARD_LINES, `${key}.card has ${lines.length} lines`)
+        }
+      }
+    }
+    for (const kind of COMPONENT_KINDS) {
+      assert.equal(typeof messageAt(messages, `canvas.components.roles.${kind}`), "string", `role of ${kind}`)
+    }
+  }
+})
+
+check("a lesson finds its template by import prefix, whatever was deleted or added", () => {
+  const template = CANVAS_TEMPLATES.find((item) => item.id === TEMPLATE_LESSONS[0].templateId)!
+  const def = TEMPLATE_LESSONS[0]
+  const copy = instantiateTemplate(template)
+  const [lesson] = findLessons(copy.nodes, copy.edges)
+  assert.ok(lesson)
+  assert.equal(lesson.def, def)
+  assert.equal(lesson.steps.length, def.steps.length, "no additions, nothing skipped")
+  const all = lesson.steps.flatMap((step) => [...step.nodes, ...step.edges])
+  assert.equal(new Set(all).size, all.length, "each element appears once")
+  assert.equal(all.length, copy.nodes.length + copy.edges.length, "and all of them")
+  // An edge appears once both its ends are shown.
+  lesson.steps.forEach((step, index) => {
+    const frame = lessonFrameAt(lesson, index)
+    for (const edgeId of step.edges) {
+      const edge = copy.edges.find((item) => item.id === edgeId)!
+      assert.ok(frame.shown.has(edge.source) && frame.shown.has(edge.target), edgeId)
+    }
+  })
+  assert.deepEqual([...learnedAt(lesson, lesson.steps.length - 1)].sort(), [1, 2, 3])
+
+  // Nothing to learn from plain canvases or half-deleted imports.
+  assert.equal(findLessons([{ id: "a" }, { id: "b" }], [{ id: "e", source: "a", target: "b" }]).length, 0)
+  const components = copy.nodes.filter((node) => node.type === CANVAS_NODE_TYPE)
+  const kept = Math.ceil(components.length / 2) - 1
+  const removed = new Set(components.slice(kept).map((node) => node.id))
+  assert.equal(findLessons(copy.nodes.filter((node) => !removed.has(node.id)), copy.edges).length, 0)
+
+  // A step whose only element was deleted is skipped.
+  const lone = def.steps.find((step) => step.adds.length === 1 && !step.connections?.length)
+  if (lone) {
+    const gone = copy.nodes.find((node) => node.id.endsWith(`-${lone.adds[0]}`))!
+    const without = findLessons(
+      copy.nodes.filter((node) => node.id !== gone.id),
+      copy.edges.filter((edge) => edge.source !== gone.id && edge.target !== gone.id),
+    )[0]
+    assert.ok(without && !without.steps.some((step) => step.id === lone.id), `${lone.id} skipped`)
+  }
+
+  // Additions: linked or inside a lesson zone; others stay hidden.
+  const anchor = components[0]
+  const zone = copy.nodes.find((node) => node.type === CANVAS_ZONE_TYPE)
+  const extra = [
+    { id: "mine-linked" },
+    { id: "mine-alone" },
+    ...(zone ? [{ id: "mine-zoned", parentId: zone.id }] : []),
+  ]
+  const withExtra = findLessons(
+    [...copy.nodes, ...extra],
+    [...copy.edges, { id: "mine-edge", source: anchor.id, target: "mine-linked" }],
+  )[0]
+  const additions = withExtra.steps.find((step) => step.id === ADDITIONS_STEP_ID)
+  assert.ok(additions)
+  assert.equal(withExtra.steps.at(-1)?.tag, "recap", "additions come before the recap")
+  assert.deepEqual(additions.nodes.sort(), (zone ? ["mine-linked", "mine-zoned"] : ["mine-linked"]).sort())
+  assert.ok(additions.edges.includes("mine-edge"))
+  assert.ok(!withExtra.steps.some((step) => step.nodes.includes("mine-alone")))
+
+  // Two imports, two lessons; neither claims the other's elements.
+  const other = instantiateTemplate(template)
+  const second = CANVAS_TEMPLATES.find((item) => item.id === TEMPLATE_LESSONS[1].templateId)!
+  const third = instantiateTemplate(second)
+  const link = { id: "cross", source: copy.nodes[0].id, target: third.nodes[0].id }
+  const many = findLessons(
+    [...copy.nodes, ...other.nodes, ...third.nodes],
+    [...copy.edges, ...other.edges, ...third.edges, link],
+  )
+  assert.equal(many.length, 3)
+  assert.deepEqual(many.filter((item) => item.def === def).map((item) => [item.ordinal, item.ofTemplate]), [[1, 2], [2, 2]])
+  assert.ok(many.every((item) => !item.steps.some((step) => step.id === ADDITIONS_STEP_ID)))
+})
+
+check("metrics keep their last value and strike the one a step changed", () => {
+  const template = CANVAS_TEMPLATES.find((item) => item.id === TEMPLATE_LESSONS[0].templateId)!
+  const copy = instantiateTemplate(template)
+  const [lesson] = findLessons(copy.nodes, copy.edges)
+  for (const metric of lesson.def.metrics) {
+    let last: string | null = null
+    lesson.steps.forEach((step, index) => {
+      const at = metricAt(lesson, index, metric)
+      const sets = step.def?.metrics?.includes(metric) ?? false
+      assert.equal(at.changed, sets)
+      assert.equal(at.previousStepId, sets ? last : null)
+      if (sets) last = step.id
+      assert.equal(at.stepId, last)
+    })
+  }
+})
+
+check("the request path shows only what it has reached", () => {
+  const template = CANVAS_TEMPLATES.find((item) => item.id === TEMPLATE_LESSONS[0].templateId)!
+  const { nodes, edges } = instantiateTemplate(template)
+  const [flow] = computeFlows(nodes, edges)
+  assert.ok(flow && flow.steps.length > 1)
+  const session = { kind: "path" as const, nodes, edges, flows: [flow], lessons: [] }
+  const frames = flow.steps.map((step, stepIndex) =>
+    playHighlightOf({ session, flow, step, stepIndex, replayCount: 0 } as unknown as PlayMode)!,
+  )
+  frames.forEach((frame, index) => {
+    const step = flow.steps[index]
+    assert.ok(frame.shown.has(step.source) && frame.shown.has(step.target) && frame.shown.has(step.edgeId))
+    assert.ok(frame.fresh.has(step.edgeId))
+    for (const later of flow.steps.slice(index + 1)) {
+      assert.ok(!frame.shown.has(later.edgeId), `${later.edgeId} hidden at step ${index + 1}`)
+    }
+    if (index > 0) {
+      const before = frames[index - 1]
+      for (const id of before.shown) assert.ok(frame.shown.has(id), "nothing disappears going forward")
+      for (const id of frame.fresh) assert.ok(!before.shown.has(id), "fresh means new")
+    }
+  })
+  const reached = new Set(flow.steps.flatMap((step) => [step.source, step.target]))
+  const unreached = nodes.filter((node) => node.type === CANVAS_NODE_TYPE && !reached.has(node.id))
+  for (const node of unreached) assert.ok(!frames.at(-1)!.shown.has(node.id), `${node.id} never shown`)
+  assert.ok(matchesShortcut({ key: "l", metaKey: false, ctrlKey: false, shiftKey: false, altKey: false }, "lesson"))
+})
+
+// Concrete requests (spec 47b)
+
+check("every template has scenarios whose hops chain through its connections", () => {
+  assert.equal(TEMPLATE_SCENARIOS.length, CANVAS_TEMPLATES.length)
+  for (const template of CANVAS_TEMPLATES) {
+    const source = TEMPLATE_SCENARIOS.find((item) => item.templateId === template.id)
+    assert.ok(source, `${template.id} has no scenario`)
+    assert.ok(source.scenarios.length >= 1 && source.scenarios.length <= 2)
+    const edges = new Map(template.edges.map((edge) => [edge.id, edge]))
+    for (const scenario of source.scenarios) {
+      const { hops } = scenario
+      assert.ok(hops.length >= MIN_SCENARIO_HOPS && hops.length <= MAX_SCENARIO_HOPS, `${scenario.id}: ${hops.length} hops`)
+      const reached = new Set<string>()
+      hops.forEach((hop, index) => {
+        const edge = edges.get(hop.edge)
+        assert.ok(edge, `${template.id}.${scenario.id}: no connection ${hop.edge}`)
+        const from = hop.back ? edge.target : edge.source
+        const to = hop.back ? edge.source : edge.target
+        if (index > 0) assert.ok(reached.has(from), `${template.id}.${scenario.id} hop ${index + 1} starts at ${from}, not reached yet`)
+        reached.add(from)
+        reached.add(to)
+      })
+    }
+  }
+})
+
+check("every scenario text and role exists in English and French", () => {
+  for (const messages of [enMessages, frMessages]) {
+    for (const source of TEMPLATE_SCENARIOS) {
+      const base = `scenarios.${source.messageKey}`
+      const template = CANVAS_TEMPLATES.find((item) => item.id === source.templateId)!
+      const reached = new Set<string>()
+      for (const scenario of source.scenarios) {
+        const name = messageAt(messages, `${base}.${scenario.id}.name`)
+        assert.ok(typeof name === "string" && name.length > 0, `${base}.${scenario.id}.name`)
+        scenario.hops.forEach((hop, index) => {
+          for (const field of ["message", "explain"]) {
+            const value = messageAt(messages, `${base}.${scenario.id}.hops.${index + 1}.${field}`)
+            assert.ok(typeof value === "string" && value.trim().length > 0, `${base}.${scenario.id}.hops.${index + 1}.${field}`)
+          }
+          const edge = template.edges.find((item) => item.id === hop.edge)!
+          reached.add(edge.source)
+          reached.add(edge.target)
+        })
+        assert.equal(messageAt(messages, `${base}.${scenario.id}.hops.${scenario.hops.length + 1}`), undefined, "no extra hop text")
+      }
+      for (const id of reached) {
+        assert.equal(typeof messageAt(messages, `${base}.roles.${id}`), "string", `${base}.roles.${id}`)
+      }
+    }
+  }
+})
+
+check("scenarios come first on an import, and drop when a hop's connection is deleted", () => {
+  const template = CANVAS_TEMPLATES.find((item) => item.id === "url-shortener")!
+  const { nodes, edges } = instantiateTemplate(template)
+  const flows = playableFlows(nodes, edges)
+  assert.deepEqual(flows.map((flow) => flow.scenario?.scenarioId), ["createLink", "openLink"], "writing first, no computed flow from a template")
+  const open = flows[1]
+  assert.equal(open.entryId, nodes.find((node) => node.id.endsWith("-browser"))!.id)
+  assert.ok(open.steps.every((step) => step.readMs === SCENARIO_READ_MS))
+  const back = open.steps.find((step) => step.back)!
+  const edge = edges.find((item) => item.id === back.edgeId)!
+  assert.equal(back.source, edge.target, "a response travels its connection back")
+  assert.ok(back.reversed)
+  assert.equal(open.scenario?.locals[back.target], edge.source.split("-").at(-1))
+  // A deleted connection drops the scenarios that travel it.
+  const cache = edges.find((item) => item.id.endsWith("redirectApi->urlCache"))!
+  const without = findScenarioFlows(nodes, edges.filter((item) => item !== cache))
+  assert.deepEqual(without.map((flow) => flow.scenario?.scenarioId), ["createLink"])
+  // A user's own diagram next to it keeps its computed flow.
+  const own = [
+    { id: "a", type: CANVAS_NODE_TYPE, position: { x: 0, y: 2000 }, data: { label: "Client", kind: "web-app" } },
+    { id: "b", type: CANVAS_NODE_TYPE, position: { x: 300, y: 2000 }, data: { label: "API", kind: "service" } },
+  ] as unknown as typeof nodes
+  const mixed = playableFlows([...nodes, ...own], [...edges, { id: "ab", source: "a", target: "b", data: { label: "calls" } } as (typeof edges)[number]])
+  assert.equal(mixed.length, 3)
+  assert.equal(mixed[2].entryId, "a")
+  // Two imports, unique flow IDs.
+  const second = instantiateTemplate(template)
+  const twice = playableFlows([...nodes, ...second.nodes], [...edges, ...second.edges])
+  assert.equal(new Set(twice.map((flow) => flow.id)).size, 4)
+})
+
+// Story videos (spec 47c)
+
+check("one person per two-scenario template: both scenario names name them, in English and French", () => {
+  for (const messages of [enMessages, frMessages]) {
+    for (const source of TEMPLATE_SCENARIOS) {
+      if (source.scenarios.length < 2) continue
+      const people = source.scenarios.map(
+        (scenario) => new Set(String(messageAt(messages, `scenarios.${source.messageKey}.${scenario.id}.name`)).match(/\p{Lu}\p{Ll}+/gu) ?? []),
+      )
+      const shared = [...people[0]].filter((name) => people.slice(1).every((other) => other.has(name)))
+      assert.ok(shared.length > 0, `${source.messageKey}: one person in every scenario name`)
+    }
+  }
+})
+
+check("a story: the scenarios of an import as chapters, writing first; what is reached stays shown; zones come with their members", () => {
+  const template = CANVAS_TEMPLATES.find((item) => item.id === "url-shortener")!
+  const { nodes, edges } = instantiateTemplate(template)
+  const flows = playableFlows(nodes, edges)
+  const lessons = findLessons(nodes, edges)
+  const sources = exportSources(flows, lessons)
+  assert.deepEqual(sources.map((source) => source.kind), ["story", "lesson"], "stories first, then lessons; no computed path")
+  const [story] = sources
+  assert.ok(story.kind === "story")
+  assert.deepEqual(story.flows.map((flow) => flow.scenario?.scenarioId), ["createLink", "openLink"])
+  assert.ok(flows.every((flow) => exportIdOfFlow(flow) === story.id), "play mode opens the export on its story")
+  const parentOf = new Map(nodes.map((node) => [node.id, node.parentId]))
+  const built = storyFromFlows("story", story.flows, parentOf)
+  assert.equal(built.chapters.length, 2)
+  assert.equal(built.chapters[1].first, story.flows[0].steps.length)
+  assert.equal(built.steps.length, story.flows[0].steps.length + story.flows[1].steps.length)
+  built.steps.forEach((step, index) => {
+    const shown = new Set(step.shown)
+    const before = new Set(index > 0 ? built.steps[index - 1].shown : [])
+    for (const id of before) assert.ok(shown.has(id), `step ${index + 1}: ${id} stays shown`)
+    for (const id of step.fresh) assert.ok(!before.has(id) && shown.has(id), "fresh means new")
+    assert.equal(step.active.length, 1)
+    assert.ok(shown.has(step.active[0].edgeId))
+    assert.equal(step.loop, false)
+    for (const id of step.lit) {
+      let parent = parentOf.get(id)
+      while (parent) {
+        assert.ok(shown.has(parent), `${id}'s zone is shown`)
+        parent = parentOf.get(parent)
+      }
+    }
+  })
+  const second = built.steps[built.chapters[1].first]
+  assert.ok(!second.fresh.includes(story.flows[1].entryId), "the same person starts chapter 2: Browser is already there")
+  // Two imports, two stories; a deleted connection drops its chapter.
+  const other = instantiateTemplate(template)
+  const twice = exportSources(playableFlows([...nodes, ...other.nodes], [...edges, ...other.edges]), [])
+  assert.equal(twice.filter((source) => source.kind === "story").length, 2)
+  const cache = edges.find((item) => item.id.endsWith("redirectApi->urlCache"))!
+  const fewer = exportSources(playableFlows(nodes, edges.filter((item) => item !== cache)), [])
+  assert.ok(fewer[0].kind === "story" && fewer[0].flows.length === 1)
+})
+
+check("a lesson story: its frames, reading times from 4 s to 10 s, and a packet looping on the route", () => {
+  assert.equal(lessonReadMs(0), LESSON_MIN_MS)
+  assert.equal(lessonReadMs(20), 4600)
+  assert.equal(lessonReadMs(500), LESSON_MAX_MS)
+  const template = CANVAS_TEMPLATES.find((item) => item.id === "url-shortener")!
+  const { nodes, edges } = instantiateTemplate(template)
+  const [lesson] = findLessons(nodes, edges)
+  const readMs = lesson.steps.map((_, index) => 4000 + index * 100)
+  const built = storyFromLesson(lesson, readMs, () => "replication")
+  assert.equal(built.kind, "lesson")
+  assert.equal(built.steps.length, lesson.steps.length)
+  built.steps.forEach((step, index) => {
+    const frame = lessonFrameAt(lesson, index)
+    assert.deepEqual(new Set(step.shown), frame.shown)
+    assert.deepEqual(new Set(step.fresh), frame.fresh)
+    assert.equal(step.durationMs, readMs[index])
+    assert.deepEqual(step.active.map((packet) => packet.edgeId), lesson.steps[index].path)
+    assert.ok(step.loop && step.active.every((packet) => packet.packets === 2))
+  })
+  const routed = built.steps.find((step) => step.active.length > 1)!
+  assert.ok(routed, "some step lights a route")
+  assert.equal(loopPeriodMs(routed), routed.active.length * STEP_TRAVEL_MS + 500)
+  const timeline = storyTimeline(built, 1, MAX_VIDEO_SECONDS.mp4)
+  assert.equal(timeline.interludes.length, 0)
+  assert.equal(timeline.cut, 0)
+})
+
+// Spec 38a: connection labels never tangle with the arrows.
+
+/** A label of `width` × 22 (pill only) or × 42 (pill, gap and note). */
+function labelOf(id: string, path: string, width: number, withNote = false): LabelInput {
+  return { id, path, width, height: withNote ? 42 : 22, pillHeight: 22 }
+}
+
+check("label layout: each routing's path turns into points", () => {
+  const ends = { sourceX: 0, sourceY: 0, targetX: 200, targetY: 100, sourcePosition: Position.Right, targetPosition: Position.Left }
+  const [elbow] = getSmoothStepPath({ ...ends, borderRadius: 10 })
+  const elbowPoints = pathPoints(elbow)
+  assert.deepEqual(elbowPoints[0], { x: 0, y: 0 })
+  assert.deepEqual(elbowPoints.at(-1), { x: 200, y: 100 })
+  // Two flat runs and one steep run, joined by rounded corners.
+  assert.ok(
+    elbowPoints.some((point, index) => index > 0 && point.x === 100 && elbowPoints[index - 1].x === 100 && point.y - elbowPoints[index - 1].y >= 80),
+    "the vertical trunk",
+  )
+  const [curved] = getBezierPath(ends)
+  const curvedPoints = pathPoints(curved)
+  assert.ok(curvedPoints.length > 20, "a curve is sampled")
+  assert.deepEqual(curvedPoints.at(-1), { x: 200, y: 100 })
+  const [straight] = getStraightPath(ends)
+  assert.deepEqual(pathPoints(straight), [{ x: 0, y: 0 }, { x: 200, y: 100 }])
+})
+
+check("label layout: a horizontal stretch that fits takes the label on the line", () => {
+  const placed = placeLabels([labelOf("a", "M 0,0L 400,0", 120)], [])
+  const a = placed.get("a")!
+  assert.equal(a.place, 1)
+  assert.equal(a.y, 0)
+  assert.ok(a.x - 60 >= 12 && a.x + 60 <= 400 - 12, "clear of both ends")
+  assert.equal(a.crowded, false)
+})
+
+check("label layout: on a vertical trunk the label goes beside it, never across", () => {
+  const [path] = getSmoothStepPath({ sourceX: 0, sourceY: 0, targetX: 60, targetY: 300, sourcePosition: Position.Right, targetPosition: Position.Left, borderRadius: 10 })
+  const label = labelOf("a", path, 140)
+  const a = placeLabels([label], [])
+  const placed = a.get("a")!
+  assert.equal(placed.place, 2)
+  const box = labelBox(label, placed)
+  // The trunk is at x = 30: the label is wholly on one side of it.
+  assert.ok(box.x >= 30 + 8 - 0.01 || box.x + box.width <= 30 - 8 + 0.01, JSON.stringify(box))
+})
+
+check("label layout: two connections on one trunk get two labels apart", () => {
+  const [one] = getSmoothStepPath({ sourceX: 0, sourceY: 0, targetX: 400, targetY: -160, sourcePosition: Position.Right, targetPosition: Position.Left, borderRadius: 10 })
+  const [two] = getSmoothStepPath({ sourceX: 0, sourceY: 0, targetX: 400, targetY: 160, sourcePosition: Position.Right, targetPosition: Position.Left, borderRadius: 10 })
+  const labels = [labelOf("one", one, 150), labelOf("two", two, 150, true)]
+  const placed = placeLabels(labels, [])
+  const boxes = labels.map((label) => labelBox(label, placed.get(label.id)!))
+  assert.equal(boxesOverlap(asNodeBox(boxes[0]), asNodeBox(boxes[1])), false, JSON.stringify(boxes))
+  for (const label of labels) assert.ok(placed.get(label.id)!.place <= 2, label.id)
+})
+
+check("label layout: a short connection never puts its label over its ends", () => {
+  const source = { x: -160, y: -40, width: 160, height: 80 }
+  const target = { x: 60, y: -40, width: 160, height: 80 }
+  const label = labelOf("a", "M 5,0L 55,0", 150)
+  const placed = placeLabels([label], [source, target]).get("a")!
+  const box = labelBox(label, placed)
+  assert.equal(placed.place, 3)
+  assert.ok(!boxesOverlap(asNodeBox(box), asNodeBox(source)) && !boxesOverlap(asNodeBox(box), asNodeBox(target)), JSON.stringify(box))
+})
+
+check("label layout: the same input gives the same placement, in any order", () => {
+  const labels = [
+    labelOf("b", "M 0,0L 300,0", 140),
+    labelOf("a", "M 0,40L 300,40", 140),
+    labelOf("c", "M 150,-100L 150,200", 100, true),
+  ]
+  const forward = placeLabels(labels, [{ x: 100, y: 60, width: 80, height: 80 }])
+  const backward = placeLabels([...labels].reverse(), [{ x: 100, y: 60, width: 80, height: 80 }])
+  assert.deepEqual([...forward.entries()].sort(), [...backward.entries()].sort())
+  // The selected connection is placed first and keeps the best spot.
+  const selected = placeLabels(
+    [labelOf("wide", "M 0,0L 300,0", 200), { ...labelOf("narrow", "M 0,0L 300,0", 100), first: true }],
+    [],
+  )
+  assert.equal(selected.get("narrow")!.y, 0)
+  assert.notEqual(selected.get("wide")!.y, 0)
+})
+
+check("every template: labels on or beside their line, over nothing, no line behind a component", () => {
+  for (const template of CANVAS_TEMPLATES) {
+    for (const [locale, messages] of LOCALES) {
+      const diagram = localizeTemplate(template, templateText(messages, template))
+      const nodes = withLayoutSizes(diagram.nodes)
+      const byId = new Map(nodes.map((node) => [node.id, node]))
+      const absolute = (node: CanvasNode2): { x: number; y: number } => {
+        const parent = node.parentId ? byId.get(node.parentId) : undefined
+        const origin = parent ? absolute(parent) : { x: 0, y: 0 }
+        return { x: origin.x + node.position.x, y: origin.y + node.position.y }
+      }
+      const boxOf = (node: CanvasNode2): LayoutBox => ({ ...absolute(node), width: node.width ?? 0, height: node.height ?? 0 })
+      const obstacles = nodes.map((node) =>
+        isZoneNode(node) ? zoneTitleBox(boxOf(node), node.data.label) : boxOf(node),
+      )
+      const layout = templateLayout(nodes, diagram.edges, absolute)
+      const labels = diagram.edges.map((edge) => {
+        const geometry = layout.get(edge.id)
+        assert.ok(geometry, `${locale} ${template.id} ${edge.id} has no layout`)
+        const path = geometry.path
+        // Counted at the widest the pill can be: the fonts vary.
+        const protocol = edge.data?.protocol ? edgeProtocolName(edge.data.protocol) : ""
+        const action = edge.data?.label ?? ""
+        const pill = protocol || action ? EDGE_LABEL_MAX_WIDTH : 0
+        const note = edge.data?.note ? 16 + edge.data.note.length * 5.7 : 0
+        const where = `${locale} ${template.id} ${edge.id}`
+        const points = geometry.points
+        for (const node of nodes) {
+          if (node.id === edge.source || node.id === edge.target) continue
+          const box = isZoneNode(node) ? zoneTitleBox(boxOf(node), node.data.label) : boxOf(node)
+          const inner = { x: box.x + 2, y: box.y + 2, width: box.width - 4, height: box.height - 4 }
+          assert.ok(!points.some((point, index) => index > 0 && segmentHitsBox(points[index - 1], point, inner)), `${where} passes behind ${node.id}`)
+        }
+        return { id: edge.id, path, width: Math.max(pill, Math.min(note, EDGE_LABEL_MAX_WIDTH)), height: note ? 42 : 22, pillHeight: 22 }
+      })
+      const placed = placeLabels(labels, obstacles)
+      for (const label of labels) {
+        const where = `${locale} ${template.id} ${label.id}`
+        const placement = placed.get(label.id)
+        assert.ok(placement && placement.place <= 2, `${where} is at place ${placement?.place}`)
+        const box = asNodeBox(labelBox(label, placement))
+        assert.ok(!obstacles.some((obstacle) => boxesOverlap(box, asNodeBox(obstacle))), `${where} covers something`)
+      }
+    }
+  }
+})
+
+// ---------------------------------------------------------------------------
+// Connections like Excalidraw (spec 50)
+
+function geoNode(id: string, x: number, y: number, width = 100, height = 80, outline: GeometryNode["outline"] = "rect"): GeometryNode {
+  return { id, box: { x, y, width, height }, outline, obstacle: true }
+}
+
+function geoEdge(id: string, source: string, target: string, extra: Partial<GeometryEdge> = {}): GeometryEdge {
+  return { id, source, target, routing: "elbow", headAtSource: false, headAtTarget: true, ...extra }
+}
+
+/** The x of every vertical inner segment of a polyline. */
+function verticalsOf(points: readonly { x: number; y: number }[]): number[] {
+  const out: number[] = []
+  for (let index = 2; index < points.length - 1; index += 1) {
+    const [a, b] = [points[index - 1], points[index]]
+    if (Math.abs(a.x - b.x) < 0.01 && Math.abs(a.y - b.y) > 0.01) out.push(a.x)
+  }
+  return out
+}
+
+check("spec 50 anchors: projected onto each outline, snapped at 25 / 50 / 75%, automatic in the middle", () => {
+  const box = { x: 0, y: 0, width: 200, height: 100 }
+  const right = outlinePoint("rect", box, "right", 0.5)
+  assert.deepEqual(right, { x: 200, y: 50 })
+  for (const at of [0.2, 0.35, 0.5, 0.8]) {
+    // On the drawn ellipse and diamond, not the bounding box.
+    const ellipse = outlinePoint("ellipse", box, "right", at)
+    assert.ok(Math.abs(((ellipse.x - 100) / 100) ** 2 + ((ellipse.y - 50) / 50) ** 2 - 1) < 0.01, `ellipse ${at}`)
+    const diamond = outlinePoint("diamond", box, "top", at)
+    assert.ok(Math.abs(Math.abs(diamond.x - 100) / 100 + Math.abs(diamond.y - 50) / 50 - 1) < 0.01, `diamond ${at}`)
+    for (const outline of ["hexagon", "pill"] as const) {
+      for (const side of ["top", "right", "bottom", "left"] as const) {
+        const point = outlinePoint(outline, box, side, at)
+        assert.ok(point.x >= -0.01 && point.x <= 200.01 && point.y >= -0.01 && point.y <= 100.01, `${outline} ${side} ${at}`)
+      }
+    }
+  }
+  // Snapping within 6 px, Alt (free) keeps the exact spot.
+  assert.deepEqual(anchorAt(box, { x: 201, y: 30 }), { side: "right", at: 0.25 })
+  assert.deepEqual(anchorAt(box, { x: 201, y: 30 }, true), { side: "right", at: 0.3 })
+  assert.deepEqual(anchorAt(box, { x: 104, y: -2 }), { side: "top", at: 0.5 })
+  assert.deepEqual(anchorAt(box, { x: 40, y: 99 }), { side: "bottom", at: 0.2 })
+  // The middle 40% makes the end automatic again.
+  assert.equal(anchorAt(box, { x: 110, y: 55 }), null)
+  // Dropping: on the outline band fixes, on the body or far away does not.
+  assert.deepEqual(dropAnchor(box, { x: 205, y: 75 }), { side: "right", at: 0.75 })
+  assert.equal(dropAnchor(box, { x: 100, y: 50 }), null)
+  assert.equal(dropAnchor(box, { x: 400, y: 50 }), null)
+})
+
+check("spec 50 ends: the arrowhead gap, a fixed anchor follows a resize, a legacy handle draws at the middle", () => {
+  const nodes = [geoNode("a", 0, 0), geoNode("b", 400, 0)]
+  const straight = layoutEdges(nodes, [geoEdge("e", "a", "b", { routing: "straight" })]).get("e")!
+  assert.deepEqual([straight.source.x, straight.source.y], [100, 40])
+  assert.deepEqual([straight.target.x, straight.target.y], [400 - END_GAP, 40])
+  const anchored = (height: number) =>
+    layoutEdges([geoNode("a", 0, 0, 100, height), geoNode("b", 400, 0)], [
+      geoEdge("e", "a", "b", { sourceAnchor: { side: "right", at: 0.25 } }),
+    ]).get("e")!.source
+  assert.equal(anchored(80).y, 20)
+  assert.equal(anchored(160).y, 40)
+  assert.ok(anchored(160).fixed)
+  // An old edge (handle, no anchor) stays in the middle of that side, even with others around.
+  const legacy = layoutEdges([geoNode("a", 0, 0), geoNode("b", 400, -200), geoNode("c", 400, 200)], [
+    geoEdge("old", "a", "b", { sourceHandle: "right", targetHandle: "left" }),
+    geoEdge("new", "a", "c"),
+  ])
+  assert.deepEqual([legacy.get("old")!.source.x, legacy.get("old")!.source.y], [100, 40])
+  assert.deepEqual([legacy.get("old")!.target.x, legacy.get("old")!.target.y], [400 - END_GAP, -160])
+})
+
+check("spec 50 spreading: automatic ends on one side are even, ordered by their other end, and lines don't cross there", () => {
+  const nodes = [geoNode("hub", 0, 0, 100, 100), geoNode("low", 400, 300), geoNode("mid", 400, 10), geoNode("high", 400, -300)]
+  // Ids in another order than the targets, to check the ordering.
+  const layout = layoutEdges(nodes, [geoEdge("a", "hub", "low"), geoEdge("b", "hub", "high"), geoEdge("c", "hub", "mid")])
+  const at = ["b", "c", "a"].map((id) => layout.get(id)!.source)
+  assert.deepEqual(at.map((end) => end.side), ["right", "right", "right"])
+  assert.deepEqual(at.map((end) => end.at), [0.2, 0.5, 0.8])
+  assert.deepEqual(at.map((end) => end.y), [20, 50, 80])
+  // Two lines from one side no longer share a point or a first segment.
+  const two = layoutEdges([geoNode("lb", 0, 0, 160, 96), geoNode("x", 400, -200), geoNode("y", 400, 200)], [
+    geoEdge("one", "lb", "x"),
+    geoEdge("two", "lb", "y"),
+  ])
+  assert.ok(Math.abs(two.get("one")!.source.y - two.get("two")!.source.y) >= 40)
+})
+
+check("spec 50 straightening: two facing ends a few pixels apart line up into a straight line", () => {
+  // The checkout queue: two ends on its right, one going to a service level with it.
+  const nodes = [geoNode("queue", 0, 0, 180, 80), geoNode("payment", 400, 0, 160, 80), geoNode("stock", 400, 320, 160, 80)]
+  const layout = layoutEdges(nodes, [geoEdge("pay", "queue", "payment"), geoEdge("hold", "queue", "stock")])
+  const pay = layout.get("pay")!
+  assert.equal(pay.points.length, 2, "a straight line, no tiny step")
+  assert.equal(pay.source.y, pay.target.y)
+  assert.notEqual(pay.source.y, layout.get("hold")!.source.y)
+  // A fixed end never moves to line up.
+  const fixed = layoutEdges(nodes, [
+    geoEdge("pay", "queue", "payment", { sourceAnchor: { side: "right", at: 0.25 }, targetAnchor: { side: "left", at: 0.5 } }),
+  ]).get("pay")!
+  assert.deepEqual([fixed.source.y, fixed.target.y], [20, 40])
+})
+
+check("spec 50 routing: elbow routes go around components, parallel corridors are pushed apart", () => {
+  const blocker = geoNode("wall", 250, -60, 100, 200)
+  const layout = layoutEdges([geoNode("a", 0, 0), blocker, geoNode("b", 500, 0)], [geoEdge("e", "a", "b")])
+  const points = layout.get("e")!.points
+  assert.ok(!points.some((point, index) => index > 0 && segmentHitsBox(points[index - 1], point, blocker.box)), "goes through the wall")
+  // Two elbows whose middles would share the same vertical corridor.
+  const corridor = layoutEdges(
+    [geoNode("a1", 0, 0, 100, 60), geoNode("b1", 400, 300, 100, 60), geoNode("a2", 0, 100, 100, 60), geoNode("b2", 400, 400, 100, 60)],
+    [geoEdge("one", "a1", "b1"), geoEdge("two", "a2", "b2")],
+  )
+  const [one] = verticalsOf(corridor.get("one")!.points)
+  const [two] = verticalsOf(corridor.get("two")!.points)
+  assert.ok(one !== undefined && two !== undefined)
+  assert.ok(Math.abs(one - two) >= 10, `corridors ${one} and ${two}`)
+})
+
+check("spec 50 bends: stored relative to the ends' midpoint, kept when both components move, reset", () => {
+  const at = (dx: number, dy: number, bend?: GeometryEdge["bend"]) =>
+    layoutEdges([geoNode("a", dx, dy), geoNode("b", 400 + dx, 300 + dy)], [geoEdge("e", "a", "b", { bend })]).get("e")!
+  const plain = at(0, 0)
+  assert.ok(plain.bendHandle, "a selected elbow has a handle")
+  const source = plain.source
+  const target = plain.target
+  const bend = bendThrough("x", source, target, { x: 330, y: 0 })
+  assert.deepEqual(bend, { axis: "x", value: (330 - (source.x + target.x) / 2) })
+  assert.deepEqual(verticalsOf(at(0, 0, bend).points), [330])
+  // Both components move: the shape moves with them.
+  assert.deepEqual(verticalsOf(at(50, 30, bend).points), [380])
+  // Reset: back to the automatic route.
+  assert.deepEqual(at(0, 0, undefined).points, plain.points)
+  // A curve's control point, and no handle on a straight line.
+  const curve = layoutEdges([geoNode("a", 0, 0), geoNode("b", 400, 300)], [
+    geoEdge("e", "a", "b", { routing: "curved", bend: { axis: "xy", x: 0, y: -120 } }),
+  ]).get("e")!
+  assert.equal(curve.bendHandle?.axis, "xy")
+  assert.ok(Math.abs(curve.bendHandle!.y - (curve.source.y + curve.target.y) / 2 + 120) < 1)
+  const line = layoutEdges([geoNode("a", 0, 0), geoNode("b", 400, 300)], [geoEdge("e", "a", "b", { routing: "straight" })])
+  assert.equal(line.get("e")!.bendHandle, null)
+})
+
+check("spec 50 labels: snap onto the line, float free with an offset, follow the path, are obstacles for auto labels", () => {
+  const line = [{ x: 0, y: 0 }, { x: 200, y: 0 }]
+  assert.deepEqual(labelPositionAt(line, { x: 60, y: 8 }), { at: 0.3, offset: { x: 0, y: 0 } })
+  const free = labelPositionAt(line, { x: 100, y: 80 })
+  assert.deepEqual(free, { at: 0.5, offset: { x: 0, y: 80 } })
+  // The components move: the label keeps its point on the path and its offset.
+  assert.deepEqual(labelPositionPoint([{ x: 50, y: 40 }, { x: 250, y: 40 }], free), { x: 150, y: 120 })
+  // A placed label stays and pushes an automatic one off its spot.
+  const auto = labelOf("auto", "M 0,0L 300,0", 100)
+  const alone = placeLabelsAround([auto], [], []).get("auto")!
+  const placed = placeLabelsAround([auto], [{ id: "mine", x: alone.x, y: alone.y, width: 100, height: 22, pillHeight: 22 }], [])
+  assert.deepEqual(placed.get("mine"), { x: alone.x, y: alone.y, place: 1, crowded: false })
+  const moved = placed.get("auto")!
+  assert.ok(moved.x !== alone.x || moved.y !== alone.y, "the auto label moved out of the way")
+})
+
+check("spec 50 reverse: anchors swap and the label stays at the same spot", () => {
+  const reversed = reversedEdgeData({
+    label: "x",
+    sourceAnchor: { side: "right", at: 0.25 },
+    targetAnchor: { side: "left", at: 0.75 },
+    labelPosition: { at: 0.3, offset: { x: 4, y: -10 } },
+  })
+  assert.deepEqual(reversed.sourceAnchor, { side: "left", at: 0.75 })
+  assert.deepEqual(reversed.targetAnchor, { side: "right", at: 0.25 })
+  assert.deepEqual(reversed.labelPosition, { at: 0.7, offset: { x: 4, y: -10 } })
+})
+
+check("spec 50 fonts: each element's family, the canvas style's otherwise, the default written on new elements", () => {
+  assert.equal(resolvedFont(undefined, "sketch"), "hand")
+  assert.equal(resolvedFont(undefined, "clean"), "normal")
+  assert.equal(resolvedFont("code", "sketch"), "code")
+  assert.match(fontClassOf("code", "clean"), /font-mono/)
+  assert.match(fontClassOf(undefined, "sketch"), /font-sketch/)
+  // "Follow style" writes nothing, so plain diagrams save as before.
+  assert.equal(getCanvasPreferences().font, "auto")
+  assert.equal("font" in createNoteNode({ x: 0, y: 0 }).data, false)
+  assert.equal("font" in createCanvasEdge({ source: "a", target: "b", sourceHandle: null, targetHandle: null }).data!, false)
+  setCanvasPreference("font", "code")
+  try {
+    assert.equal(createNoteNode({ x: 0, y: 0 }).data.font, "code")
+    assert.equal(createTextNode({ x: 0, y: 0 }).data.font, "code")
+    assert.equal(createCanvasEdge({ source: "a", target: "b", sourceHandle: null, targetHandle: null }).data!.font, "code")
+  } finally {
+    setCanvasPreference("font", "auto")
+  }
+})
+
+check("spec 50 parsing: new fields round-trip, invalid ones are refused, plain diagrams save as before", () => {
+  const nodes = [
+    { id: "n1", type: CANVAS_NOTE_TYPE, position: { x: 0, y: 0 }, data: { text: "hi", tone: "info", font: "code" } },
+    { id: "n2", type: CANVAS_NOTE_TYPE, position: { x: 0, y: 200 }, data: { text: "plain", tone: "info" } },
+  ]
+  const edge = {
+    id: "e",
+    type: CANVAS_EDGE_TYPE,
+    source: "n1",
+    target: "n2",
+    data: {
+      label: "GET /",
+      sourceAnchor: { side: "bottom", at: 0.25 },
+      targetAnchor: { side: "top", at: 0.5 },
+      bend: { axis: "y", value: -12.5 },
+      labelPosition: { at: 0.4, offset: { x: 10, y: -20 } },
+      font: "hand",
+    },
+  }
+  const loaded = parseCanvasSnapshot({ nodes, edges: [edge] })
+  assert.ok(loaded)
+  assert.deepEqual(loaded.edges[0].data, edge.data)
+  assert.equal(loaded.nodes[0].data.font, "code")
+  assert.equal("font" in loaded.nodes[1].data, false)
+  assert.deepEqual(toCanvasSnapshot(loaded.nodes, loaded.edges), loaded)
+  const invalid: Record<string, unknown>[] = [
+    { sourceAnchor: { side: "middle", at: 0.5 } },
+    { targetAnchor: { side: "top", at: 1.5 } },
+    { bend: { axis: "z", value: 1 } },
+    { bend: { axis: "x", value: Number.NaN } },
+    { bend: { axis: "xy", x: 1 } },
+    { labelPosition: { at: 0.5 } },
+    { labelPosition: { at: -1, offset: { x: 0, y: 0 } } },
+    { font: "comic" },
+  ]
+  for (const field of invalid) {
+    assert.equal(parseCanvasSnapshot({ nodes, edges: [{ ...edge, data: { label: "", ...field } }] }), null, JSON.stringify(field))
+  }
+  assert.equal(parseCanvasSnapshot({ nodes: [{ ...nodes[0], data: { text: "x", tone: "info", font: 3 } }], edges: [] }), null)
+  // A plain edge keeps exactly its old fields.
+  const plain = { id: "p", type: CANVAS_EDGE_TYPE, source: "n1", target: "n2", sourceHandle: "right", targetHandle: "left", data: { label: "" } }
+  assert.deepEqual(parseCanvasSnapshot({ nodes, edges: [plain] })!.edges[0], plain)
+})
+
+/** The canvas's own edge layout (spec 50) for a template's nodes and edges. */
+function templateLayout(
+  nodes: CanvasNode2[],
+  edges: readonly CanvasEdge[],
+  absolute: (node: CanvasNode2) => { x: number; y: number },
+) {
+  const lookup = new Map(
+    nodes.map((node) => [
+      node.id,
+      {
+        ...node,
+        measured: { width: node.width, height: node.height },
+        internals: { positionAbsolute: absolute(node) },
+      },
+    ]),
+  )
+  return layoutEdges(
+    geometryNodesOf(lookup as unknown as Parameters<typeof geometryNodesOf>[0]),
+    edges.map(geometryEdgeOf),
+  )
+}
+
+check("every template: no two connections share a trunk at a component (spec 50)", () => {
+  for (const template of CANVAS_TEMPLATES) {
+    const diagram = localizeTemplate(template, templateText(LOCALES[0][1], template))
+    const nodes = withLayoutSizes(diagram.nodes)
+    const byId = new Map(nodes.map((node) => [node.id, node]))
+    const absolute = (node: CanvasNode2): { x: number; y: number } => {
+      const parent = node.parentId ? byId.get(node.parentId) : undefined
+      const origin = parent ? absolute(parent) : { x: 0, y: 0 }
+      return { x: origin.x + node.position.x, y: origin.y + node.position.y }
+    }
+    const layout = templateLayout(nodes, diagram.edges, absolute)
+    const ends: { node: string; x: number; y: number; id: string }[] = []
+    for (const edge of diagram.edges) {
+      const geometry = layout.get(edge.id)!
+      ends.push({ node: edge.source, x: geometry.source.x, y: geometry.source.y, id: edge.id })
+      ends.push({ node: edge.target, x: geometry.target.x, y: geometry.target.y, id: edge.id })
+    }
+    for (let i = 0; i < ends.length; i += 1) {
+      for (let j = i + 1; j < ends.length; j += 1) {
+        const a = ends[i]
+        const b = ends[j]
+        if (a.node !== b.node || a.id === b.id) continue
+        assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 8, `${template.id}: ${a.id} and ${b.id} share a point on ${a.node}`)
+      }
+    }
+  }
+})
+
+function asNodeBox(box: LayoutBox) {
+  return { position: { x: box.x, y: box.y }, width: box.width, height: box.height }
+}
 
 void (async () => {
   for (const [name, run] of asyncChecks) {

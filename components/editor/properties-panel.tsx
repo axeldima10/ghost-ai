@@ -5,6 +5,7 @@ import { useState } from "react"
 import { useTranslations } from "next-intl"
 
 import { EdgeProperties } from "@/components/editor/edge-properties"
+import { FontProperties } from "@/components/editor/font-properties"
 import {
   NoteProperties,
   TextProperties,
@@ -69,6 +70,7 @@ export function PropertiesPanel({ selection, actions, isLibraryOpen }: Propertie
     notes.length > 0 && <NoteProperties key="notes" notes={notes} actions={actions} />,
     texts.length > 0 && <TextProperties key="texts" actions={actions} />,
     edges.length > 0 && <EdgeProperties key="edges" edges={edges} actions={actions} />,
+    <FontProperties key="font" nodes={nodes} edges={edges} actions={actions} />,
   ].filter(Boolean)
 
   return (

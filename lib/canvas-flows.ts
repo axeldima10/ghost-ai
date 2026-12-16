@@ -59,11 +59,27 @@ export interface FlowStep {
   reversed: boolean
   /** Arrows at both ends: the packet goes back after reaching the target. */
   twoWay: boolean
+  /** Extra rest to read the step (scenario hops, spec 47b). */
+  readMs?: number
+  /** The response of a scenario hop: travels the connection back. */
+  back?: boolean
+}
+
+/** What makes a flow a hand-written scenario (spec 47b); texts by these keys. */
+export interface FlowScenario {
+  messageKey: string
+  scenarioId: string
+  /** Canvas component ID → the template's local ID, for the role texts. */
+  locals: Record<string, string>
 }
 
 export interface CanvasFlow {
-  /** The entry component's ID (also the flow's ID). */
+  /** Unique among the flows: the entry's ID for a computed flow. */
   id: string
+  /** The component the request starts from. */
+  entryId: string
+  /** Set on a hand-written scenario (spec 47b). */
+  scenario?: FlowScenario
   /** The entry component's label as on the canvas ("" when unnamed). */
   name: string
   /** The entry component's kind, for a name when it has no label. */
@@ -185,6 +201,7 @@ export function computeFlows(
       name: (data?.label ?? "").trim(),
       kind: data?.kind,
       steps,
+      entryId: entry.id,
       remaining: allSteps.length - steps.length,
       componentIds: visited,
     })

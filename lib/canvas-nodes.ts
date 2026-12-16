@@ -1,3 +1,4 @@
+import { newElementFont } from "@/lib/canvas-fonts"
 import type { Point } from "@/lib/canvas-layout"
 import { createNodeId, type ShapeSize } from "@/lib/canvas-shapes"
 import {
@@ -106,7 +107,7 @@ export function createZoneNode(
     position: { x: center.x - size.width / 2, y: center.y - size.height / 2 },
     width: size.width,
     height: size.height,
-    data: { label: "", zoneKind: kind, color: DEFAULT_NODE_COLOR },
+    data: { label: "", zoneKind: kind, color: DEFAULT_NODE_COLOR, ...newElementFont() },
   }
 }
 
@@ -117,7 +118,7 @@ export function createNoteNode(point: Point, tone: NoteTone = DEFAULT_NOTE_TONE)
     type: CANVAS_NOTE_TYPE,
     position: { x: point.x - DEFAULT_NOTE_WIDTH / 2, y: point.y - ESTIMATED_TEXT_HEIGHT / 2 },
     width: DEFAULT_NOTE_WIDTH,
-    data: { text: "", tone },
+    data: { text: "", tone, ...newElementFont() },
   }
 }
 
@@ -128,7 +129,7 @@ export function createTextNode(point: Point): TextNode {
     type: CANVAS_TEXT_TYPE,
     position: { x: point.x, y: point.y - ESTIMATED_TEXT_HEIGHT / 2 },
     width: DEFAULT_TEXT_WIDTH,
-    data: { text: "" },
+    data: { text: "", ...newElementFont() },
   }
 }
 

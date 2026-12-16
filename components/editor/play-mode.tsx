@@ -1,8 +1,8 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react"
 
-import { useReactFlow, ViewportPortal } from "@xyflow/react"
+import { useReactFlow, useStore, ViewportPortal, type ReactFlowInstance } from "@xyflow/react"
 import {
   ChevronDown,
   Clapperboard,
@@ -22,7 +22,13 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { PLAY_SPEEDS, usePlayModeContext, type PlayMode } from "@/hooks/use-play-mode"
+import { LessonMode } from "@/components/editor/lesson-mode"
+import {
+  PLAY_SPEEDS,
+  playHighlightOf,
+  usePlayModeContext,
+  type PlayMode,
+} from "@/hooks/use-play-mode"
 import { isEditableTarget, isOverlayOpen } from "@/hooks/useKeyboardShortcuts"
 import type { CanvasFlow, FlowStep } from "@/lib/canvas-flows"
 import { isComponentNode } from "@/lib/canvas-nodes"
@@ -33,13 +39,21 @@ import {
   STEP_TRAVEL_MS,
   stepTravelMs,
 } from "@/lib/flow-timing"
+import { exportIdOfFlow } from "@/lib/story"
 import { cn } from "@/lib/utils"
 import type { CanvasEdge, CanvasNode } from "@/types/canvas"
+
+type RawTranslate = {
+  raw: (key: string) => unknown
+  has: (key: string) => boolean
+}
 
 /** Names as on the canvas: a component's label, else its kind's name. */
 export function useFlowNames(nodes: readonly CanvasNode[] | undefined) {
   const t = useTranslations("play")
   const tKinds = useTranslations("canvas.components.kinds")
+  const tRoles = useTranslations("canvas.components.roles")
+  const tAll = useTranslations() as unknown as RawTranslate
   const byId = useMemo(() => new Map((nodes ?? []).map((node) => [node.id, node])), [nodes])
 
   const componentName = useCallback(
@@ -54,8 +68,21 @@ export function useFlowNames(nodes: readonly CanvasNode[] | undefined) {
   )
 
   const flowName = useCallback(
-    (flow: CanvasFlow) => t("flowName", { name: componentName(flow.id) }),
-    [componentName, t],
+    (flow: CanvasFlow) =>
+      flow.scenario
+        ? String(tAll.raw(`scenarios.${flow.scenario.messageKey}.${flow.scenario.scenarioId}.name`))
+        : t("flowName", { name: componentName(flow.entryId) }),
+    [componentName, t, tAll],
+  )
+
+  /** A scenario hop's message and sentence (spec 47b); null on a computed flow. */
+  const hopText = useCallback(
+    (flow: CanvasFlow, index: number) => {
+      if (!flow.scenario) return null
+      const key = `scenarios.${flow.scenario.messageKey}.${flow.scenario.scenarioId}.hops.${index + 1}`
+      return { message: String(tAll.raw(`${key}.message`)), explain: String(tAll.raw(`${key}.explain`)) }
+    },
+    [tAll],
   )
 
   /** "protocol · flow · note", each when set. */
@@ -71,11 +98,80 @@ export function useFlowNames(nodes: readonly CanvasNode[] | undefined) {
     [t],
   )
 
-  return { componentName, flowName, stepDetails }
+  /**
+   * A component's kind and its role: in this architecture for a scenario
+   * (spec 47b), else what its kind is for, with its own description.
+   */
+  const componentIntro = useCallback(
+    (id: string, flow?: CanvasFlow) => {
+      const node = byId.get(id)
+      if (!node || !isComponentNode(node)) return null
+      const kind = node.data.kind
+      const local = flow?.scenario?.locals[id]
+      const roleKey = local ? `scenarios.${flow?.scenario?.messageKey}.roles.${local}` : null
+      if (roleKey && tAll.has(roleKey)) {
+        return { kind: kind ? tKinds(kind) : null, role: String(tAll.raw(roleKey)), description: null }
+      }
+      return {
+        kind: kind ? tKinds(kind) : null,
+        role: kind ? tRoles(kind) : null,
+        description: node.data.description?.trim() || null,
+      }
+    },
+    [byId, tAll, tKinds, tRoles],
+  )
+
+  return { componentName, flowName, hopText, stepDetails, componentIntro }
 }
 
-/** Space kept clear of the chrome when panning to a step, in screen pixels. */
-const VIEW_MARGIN = { top: 76, right: 24, bottom: 180, left: 24 }
+/** Space kept clear of the chrome on a request path, in screen pixels (with room for the role cards, spec 47b). */
+const PATH_VIEW_MARGIN = { top: 76 + 150, right: 150, bottom: 180, left: 150 }
+
+/** Space around what is shown when the view fits it, in canvas pixels. */
+const FIT_PADDING = 48
+
+/**
+ * Eases the view to fit the shown nodes inside the area left by the margins
+ * (screen pixels), never zooming in past 100 %. Edges in `ids` are ignored.
+ */
+export function fitViewToShown(
+  reactFlow: ReactFlowInstance<CanvasNode, CanvasEdge>,
+  ids: Iterable<string>,
+  margin: { top: number; right: number; bottom: number; left: number },
+  reducedMotion: boolean,
+) {
+  const surface = document.querySelector<HTMLElement>(".react-flow")
+  if (!surface) return
+  let box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity }
+  for (const id of ids) {
+    const node = reactFlow.getInternalNode(id)
+    if (!node) continue
+    const { x, y } = node.internals.positionAbsolute
+    box = {
+      left: Math.min(box.left, x),
+      top: Math.min(box.top, y),
+      right: Math.max(box.right, x + (node.measured.width ?? 0)),
+      bottom: Math.max(box.bottom, y + (node.measured.height ?? 0)),
+    }
+  }
+  if (!Number.isFinite(box.left)) return
+  const { width, height } = surface.getBoundingClientRect()
+  const areaWidth = Math.max(width - margin.left - margin.right, 1)
+  const areaHeight = Math.max(height - margin.top - margin.bottom, 1)
+  const boxWidth = box.right - box.left + FIT_PADDING * 2
+  const boxHeight = box.bottom - box.top + FIT_PADDING * 2
+  const zoom = Math.max(0.1, Math.min(1, areaWidth / boxWidth, areaHeight / boxHeight))
+  const centerX = (box.left + box.right) / 2
+  const centerY = (box.top + box.bottom) / 2
+  void reactFlow.setViewport(
+    {
+      x: margin.left + areaWidth / 2 - centerX * zoom,
+      y: margin.top + areaHeight / 2 - centerY * zoom,
+      zoom,
+    },
+    { duration: reducedMotion ? 0 : 600 },
+  )
+}
 
 /**
  * Play mode's overlay (spec 47), inside the canvas: the packet travelling
@@ -90,10 +186,13 @@ export function PlayMode({
 }: {
   /** Leaves play mode (focus goes back to the Play button). */
   onExit: () => void
-  /** Opens the animated export for the flow being played. */
-  onExport: (flowId: string) => void
+  /** Opens the animated export on what is played (an export ID, spec 47c). */
+  onExport: (sourceId: string) => void
 }) {
   const play = usePlayModeContext()
+  if (play?.session?.kind === "lesson" && play.lesson) {
+    return <LessonMode play={play} onExit={onExit} onExport={() => onExport(`lesson:${play.lesson!.key}`)} />
+  }
   if (!play?.session || !play.flow || !play.step) return null
   return <PlayOverlay play={play} onExit={onExit} onExport={onExport} />
 }
@@ -101,7 +200,7 @@ export function PlayMode({
 interface PlayOverlayProps {
   play: PlayMode
   onExit: () => void
-  onExport: (flowId: string) => void
+  onExport: (sourceId: string) => void
 }
 
 function PlayOverlay({ play, onExit, onExport }: PlayOverlayProps) {
@@ -115,6 +214,26 @@ function PlayOverlay({ play, onExit, onExport }: PlayOverlayProps) {
   const source = names.componentName(step.source)
   const target = names.componentName(step.target)
   const details = names.stepDetails(step)
+  const hop = names.hopText(flow, play.stepIndex)
+  // Components that appear at this step: the entry on the first step, then
+  // each target reached for the first time.
+  const introduced = useMemo(() => {
+    const reached = new Set<string>()
+    for (const earlier of flow.steps.slice(0, play.stepIndex)) {
+      reached.add(earlier.source)
+      reached.add(earlier.target)
+    }
+    const candidates = [...new Set([flow.entryId, step.source, step.target])]
+    return candidates
+      .filter((id) => !reached.has(id))
+      .flatMap((id) => {
+        const intro = names.componentIntro(id, flow)
+        return intro ? [{ id, name: names.componentName(id), isEntry: id === flow.entryId, ...intro }] : []
+      })
+  }, [flow, step, play.stepIndex, names])
+  // Left to right, so two cards can sit side by side.
+  const xOf = (id: string) => reactFlow.getInternalNode(id)?.internals.positionAbsolute.x ?? 0
+  const cards = [...introduced].sort((first, second) => xOf(first.id) - xOf(second.id))
   const playButtonRef = useRef<HTMLButtonElement>(null)
   const cardRef = useRef<HTMLDivElement>(null)
 
@@ -160,76 +279,20 @@ function PlayOverlay({ play, onExit, onExport }: PlayOverlayProps) {
     }
   }, [])
 
-  // Keep the current step in view: pan gently, zoom out only when it does
-  // not fit at the current zoom.
+  // The view follows the diagram as it builds: fit what is shown, leaving
+  // the caption card clear.
   const { reducedMotion } = play
+  const shown = useMemo(
+    () => playHighlightOf(play)?.shown ?? null,
+    // Only the step matters, not the clock or the controls.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [play.session, play.flow, play.stepIndex],
+  )
   useEffect(() => {
-    const ends = [step.source, step.target]
-      .map((id) => reactFlow.getInternalNode(id))
-      .filter((node) => node !== undefined)
-    const surface = document.querySelector<HTMLElement>(".react-flow")
-    if (ends.length === 0 || !surface) return
-    const box = ends.reduce(
-      (bounds, node) => {
-        const { x, y } = node.internals.positionAbsolute
-        const width = node.measured.width ?? 0
-        const height = node.measured.height ?? 0
-        return {
-          left: Math.min(bounds.left, x),
-          top: Math.min(bounds.top, y),
-          right: Math.max(bounds.right, x + width),
-          bottom: Math.max(bounds.bottom, y + height),
-        }
-      },
-      { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity },
-    )
-    const { width, height } = surface.getBoundingClientRect()
-    const bottomMargin = (cardRef.current?.offsetHeight ?? 120) + 40
-    const area = {
-      left: VIEW_MARGIN.left,
-      top: VIEW_MARGIN.top,
-      right: width - VIEW_MARGIN.right,
-      bottom: height - Math.max(VIEW_MARGIN.bottom, bottomMargin),
-    }
-    const viewport = reactFlow.getViewport()
-    const toScreen = (x: number, y: number) => ({
-      x: x * viewport.zoom + viewport.x,
-      y: y * viewport.zoom + viewport.y,
-    })
-    const topLeft = toScreen(box.left, box.top)
-    const bottomRight = toScreen(box.right, box.bottom)
-    const visible =
-      topLeft.x >= area.left &&
-      topLeft.y >= area.top &&
-      bottomRight.x <= area.right &&
-      bottomRight.y <= area.bottom
-    if (visible) return
-    const areaWidth = Math.max(area.right - area.left, 1)
-    const areaHeight = Math.max(area.bottom - area.top, 1)
-    const fits =
-      (box.right - box.left) * viewport.zoom <= areaWidth &&
-      (box.bottom - box.top) * viewport.zoom <= areaHeight
-    const zoom = fits
-      ? viewport.zoom
-      : Math.max(
-          0.1,
-          Math.min(
-            viewport.zoom,
-            (areaWidth * 0.9) / (box.right - box.left),
-            (areaHeight * 0.9) / (box.bottom - box.top),
-          ),
-        )
-    const centerX = (box.left + box.right) / 2
-    const centerY = (box.top + box.bottom) / 2
-    void reactFlow.setViewport(
-      {
-        x: (area.left + area.right) / 2 - centerX * zoom,
-        y: (area.top + area.bottom) / 2 - centerY * zoom,
-        zoom,
-      },
-      { duration: reducedMotion ? 0 : 500 },
-    )
-  }, [step, reactFlow, reducedMotion])
+    if (!shown) return
+    const bottom = (cardRef.current?.offsetHeight ?? 140) + 40
+    fitViewToShown(reactFlow, shown, { ...PATH_VIEW_MARGIN, bottom }, reducedMotion)
+  }, [shown, reactFlow, reducedMotion])
 
   const announcement = t("announce", {
     number: step.number,
@@ -241,17 +304,27 @@ function PlayOverlay({ play, onExit, onExport }: PlayOverlayProps) {
 
   return (
     <>
-      {!play.reducedMotion && (
-        <ViewportPortal>
-          <PlayPacket step={step} play={play} />
-        </ViewportPortal>
-      )}
+      <ViewportPortal>
+        {!play.reducedMotion ? <PlayPacket step={step} clock={play.clock} /> : null}
+        {cards.map((intro, index) => (
+          <ComponentRoleCard
+            align={cards.length < 2 ? "center" : index === 0 ? "end" : "start"}
+            key={`${intro.id}-${play.stepIndex}-${play.replayCount}`}
+            id={intro.id}
+            heading={intro.isEntry ? t("caption.start") : t("caption.new")}
+            name={intro.name}
+            kind={intro.kind && intro.kind !== intro.name ? intro.kind : null}
+            role={intro.role}
+            description={intro.description}
+          />
+        ))}
+      </ViewportPortal>
       <div
         ref={cardRef}
         role="region"
         aria-label={t("caption.label")}
         data-export-ignore
-        className="glass island-enter absolute left-1/2 z-40 flex w-[min(42rem,calc(100%-1.5rem))] -translate-x-1/2 flex-col gap-2 rounded-2xl p-3 max-md:bottom-16 md:bottom-4"
+        className="glass island-enter absolute left-1/2 z-40 flex max-h-[55dvh] w-[min(42rem,calc(100%-1.5rem))] -translate-x-1/2 flex-col gap-2 overflow-y-auto rounded-2xl p-3 max-md:bottom-16 md:bottom-4"
       >
         <div className="flex min-w-0 items-start gap-3">
           <span className="kicker tabular mt-0.5 shrink-0 text-brand-ink">
@@ -260,13 +333,28 @@ function PlayOverlay({ play, onExit, onExport }: PlayOverlayProps) {
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold text-copy-primary">
               {t("caption.route", { source, target })}
+              {step.back ? (
+                <span className="ml-2 font-normal text-copy-muted">{t("caption.response")}</span>
+              ) : null}
             </p>
-            {step.action ? (
-              <p className="truncate text-sm text-copy-secondary">{step.action}</p>
-            ) : null}
-            {details ? (
-              <p className="truncate font-mono text-[11px] text-copy-muted">{details}</p>
-            ) : null}
+            {hop ? (
+              <>
+                <p className="mt-1 rounded-lg bg-subtle px-2 py-1 font-mono text-xs break-words text-copy-primary">
+                  {hop.message}
+                </p>
+                <p className="mt-1 text-sm text-copy-secondary">{hop.explain}</p>
+              </>
+            ) : (
+              <>
+                {step.action ? <p className="text-sm text-copy-secondary">{step.action}</p> : null}
+                <p className="mt-1 text-sm text-copy-primary">
+                  {t(`how.${step.flow ?? "sync"}`, { source, target })}
+                </p>
+                {details ? (
+                  <p className="truncate font-mono text-[11px] text-copy-muted">{details}</p>
+                ) : null}
+              </>
+            )}
             {isLast && flow.remaining > 0 ? (
               <p className="text-xs text-copy-muted">
                 {t("caption.more", { count: flow.remaining })}
@@ -278,7 +366,7 @@ function PlayOverlay({ play, onExit, onExport }: PlayOverlayProps) {
           play={play}
           playButtonRef={playButtonRef}
           onExit={onExit}
-          onExport={() => onExport(flow.id)}
+          onExport={() => onExport(exportIdOfFlow(flow))}
           flowName={names.flowName}
         />
         {play.reducedMotion ? (
@@ -289,6 +377,61 @@ function PlayOverlay({ play, onExit, onExport }: PlayOverlayProps) {
         </p>
       </div>
     </>
+  )
+}
+
+/**
+ * The role of a component reached for the first time (spec 47b), in the
+ * canvas above it. It keeps its size on screen whatever the zoom.
+ */
+function ComponentRoleCard({
+  align,
+  id,
+  heading,
+  name,
+  kind,
+  role,
+  description,
+}: {
+  /** Two cards side by side: the first ends at its component's right edge, the second starts at its left edge. */
+  align: "center" | "start" | "end"
+  id: string
+  heading: string
+  name: string
+  kind: string | null
+  role: string | null
+  description: string | null
+}) {
+  const reactFlow = useReactFlow<CanvasNode, CanvasEdge>()
+  const zoom = useStore((state) => state.transform[2])
+  const node = reactFlow.getInternalNode(id)
+  if (!node) return null
+  const { x, y } = node.internals.positionAbsolute
+  const width = node.measured.width ?? 0
+  return (
+    <div
+      aria-hidden
+      data-export-ignore
+      className="pointer-events-none absolute"
+      style={{
+        left: align === "center" ? x + width / 2 : align === "start" ? x : x + width,
+        top: y - 12 / zoom,
+        transform: `translate(${align === "center" ? "-50%" : align === "start" ? "0" : "-100%"}, -100%) scale(${1 / zoom})`,
+        transformOrigin: align === "center" ? "bottom center" : align === "start" ? "bottom left" : "bottom right",
+        zIndex: 2000,
+      }}
+    >
+      <div className="fade-in w-72 rounded-xl border border-surface-border bg-surface px-3 py-2 shadow-card">
+        <p className="text-xs text-copy-muted">
+          <span className="font-semibold text-brand-ink">{heading}</span>
+          {" · "}
+          <span className="font-medium text-copy-primary">{name}</span>
+          {kind ? ` · ${kind}` : null}
+        </p>
+        {role ? <p className="mt-0.5 text-sm leading-snug text-copy-secondary">{role}</p> : null}
+        {description ? <p className="mt-0.5 text-xs text-copy-muted">{description}</p> : null}
+      </div>
+    </div>
   )
 }
 
@@ -427,13 +570,15 @@ function PlayControls({ play, playButtonRef, onExit, onExport, flowName }: PlayC
 /** Packet radius, in canvas pixels. */
 const PACKET_RADIUS = 6
 
-/** The packet(s) on the current connection, moved every frame from the clock. */
-function PlayPacket({ step, play }: { step: FlowStep; play: PlayMode }) {
+/** What a packet needs from the connection it travels. */
+export type PacketStep = Pick<FlowStep, "edgeId" | "flow" | "reversed" | "twoWay">
+
+/** The packet(s) on a connection, moved every frame from the clock. */
+export function PlayPacket({ step, clock }: { step: PacketStep; clock: RefObject<number> }) {
   const packets = useRef<(SVGCircleElement | null)[]>([])
   const [visible, setVisible] = useState(false)
   const hollow = step.flow === "async" || step.flow === "stream"
   const count = step.flow === "replication" ? 2 : 1
-  const { clock } = play
 
   useEffect(() => {
     const selector = `.react-flow__edge[data-id="${CSS.escape(step.edgeId)}"] .react-flow__edge-path`

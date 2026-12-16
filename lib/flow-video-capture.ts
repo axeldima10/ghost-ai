@@ -1,30 +1,55 @@
 import { toCanvas } from "html-to-image"
 
-import { flowSlug, type CanvasFlow } from "@/lib/canvas-flows"
+import { flowSlug } from "@/lib/canvas-flows"
 import {
   encodeFlowVideo,
   MAX_VIDEO_SECONDS,
   VIDEO_FPS,
-  VIDEO_PADDING,
   videoBitrate,
-  videoTimeline,
   VideoCancelledError,
   type VideoBox,
+  type VideoCamera,
   type VideoFormat,
+  type VideoLayer,
+  type VideoOverlay,
   type VideoScene,
+  type VideoSceneStep,
   type VideoSize,
   type VideoWorkerRequest,
   type VideoWorkerResponse,
 } from "@/lib/flow-video"
 import { toProjectSlug } from "@/lib/project-slug"
+import { storyTimeline, type Story } from "@/lib/story"
+import {
+  backdropBitmap,
+  captionCard,
+  chapterChips,
+  endCard,
+  footerText,
+  interludeCard,
+  LESSON_PANEL,
+  lessonPanel,
+  metricTiles,
+  OverlayStudio,
+  roleCallout,
+  titleCard,
+  withAlpha,
+  type CaptionTexts,
+  type EndTexts,
+  type LessonPanelTexts,
+  type MetricTexts,
+  type OverlayColors,
+  type RoleTexts,
+  type TitleTexts,
+} from "@/lib/story-overlays"
 
 /**
- * The page side of the animated export (spec 47): what needs the page is
- * prepared here once (the diagram as one static image in the chosen theme,
- * through the spec 43 export pipeline; the caption cards in the app's fonts;
- * the connection paths read from the rendered edges, in flow coordinates),
- * then the frames are drawn and encoded in a worker when the browser allows,
- * otherwise here in small batches. Nothing is uploaded.
+ * The page side of the animated export (specs 47, 47c): what needs the page
+ * is prepared here once (the backdrop; the diagram in the chosen theme as
+ * transparent layers, through the spec 43 export pipeline; the overlays,
+ * rendered from HTML in the app's fonts; the connection paths read from the
+ * rendered edges), then the frames are drawn and encoded in a worker when
+ * the browser allows, otherwise here in small batches. Nothing is uploaded.
  */
 
 export type VideoTheme = "light" | "dark"
@@ -33,7 +58,7 @@ export type VideoTheme = "light" | "dark"
 const MAX_CANVAS_SIDE = 8192
 
 /** Classes and attributes of play mode, left out of the diagram image. */
-const PLAY_CLASSES = ["play-dim", "play-visited", "play-lit"]
+const PLAY_CLASSES = ["play-dim", "play-visited", "play-lit", "play-hidden", "play-fresh", "play-fresh-again"]
 
 const IGNORED_CLASSES = [
   "react-flow__handle",
@@ -47,41 +72,51 @@ function isExported(node: Node): boolean {
   return !IGNORED_CLASSES.some((name) => node.classList.contains(name))
 }
 
-/** What the canvas gives the export: its viewport, component boxes and edge paths. */
+/** What the canvas gives the export: its viewport, element boxes and edge paths. */
 export interface FlowCaptureSource {
   /** The live `.react-flow__viewport`. */
   viewport: HTMLElement
-  /** Each component's box, in flow coordinates. */
+  /** Each element's box but zones (components, notes…), in flow coordinates. */
   boxes: ReadonlyMap<string, VideoBox>
   /** The rendered path of each connection, by edge ID. */
   paths: ReadonlyMap<string, SVGPathElement>
+  /** Each zone's box (flow coordinates) and the elements inside it, at any depth. */
+  zones: ReadonlyMap<string, { box: VideoBox; members: string[] }>
 }
 
-/** One caption card: "3 / 9", "Redirect API → URL cache", the action, the details. */
-export interface CaptionText {
-  kicker: string
-  route: string
-  action: string
-  details: string
+/** A role callout above a component reached for the first time (spec 47b). */
+export interface StepRole extends RoleTexts {
+  id: string
 }
 
-export interface VideoTexts {
-  /** "{project} · From Browser". */
-  title: string
-  /** One per step of the flow. */
-  captions: CaptionText[]
-  /** The last frame's card, knowing how many steps were cut for time. */
-  final: (cut: number) => { heading: string; lines: string[] }
+/** The texts of one step of the video. */
+export type StepTexts =
+  | { kind: "hop"; caption: CaptionTexts | null; roles: StepRole[] }
+  | { kind: "lesson"; panel: LessonPanelTexts; metrics: MetricTexts[] }
+
+/** Every text of a video, ready to show (spec 47c). */
+export interface StoryVideoTexts {
+  title: (minutes: number) => TitleTexts
+  /** Top left of the steps: the project, or "Lesson · name". */
+  header: string
+  /** The brand shown on the title and end cards. */
+  brand: string
+  /** The chapter chips ("01 · Bob shortens a link"); none for one chapter. */
+  chapters: string[]
+  /** The card between chapters. */
+  interlude: (chapter: number) => { kicker: string; name: string }
+  /** One per step of the story. */
+  steps: StepTexts[]
+  end: (cut: number) => EndTexts
 }
 
 export interface VideoRequest {
-  flow: CanvasFlow
+  story: Story
   format: VideoFormat
   size: VideoSize
   theme: VideoTheme
   speed: number
-  caption: boolean
-  texts: VideoTexts
+  texts: StoryVideoTexts
 }
 
 /** The first H.264 profile the browser can encode at this size, or null. */
@@ -105,8 +140,8 @@ export async function pickH264Codec(width: number, height: number): Promise<stri
   return null
 }
 
-/** Resolves CSS colors (tokens, `color-mix`) to values a 2D canvas understands. */
-function themeColors(host: HTMLElement) {
+/** Resolves the theme's tokens to values a 2D canvas and inline styles understand. */
+function themeColors(host: HTMLElement, theme: VideoTheme): OverlayColors & { edge: string } {
   const probe = document.createElement("span")
   host.appendChild(probe)
   const read = (token: string) => {
@@ -114,6 +149,7 @@ function themeColors(host: HTMLElement) {
     return getComputedStyle(probe).color
   }
   const colors = {
+    dark: theme === "dark",
     background: read("--bg-base"),
     elevated: read("--bg-elevated"),
     border: read("--border-subtle"),
@@ -122,12 +158,14 @@ function themeColors(host: HTMLElement) {
     muted: read("--text-muted"),
     accent: read("--accent-primary"),
     accentInk: read("--accent-ink"),
+    success: read("--state-success"),
+    warning: read("--state-warning"),
+    error: read("--state-error"),
+    edge: read("--canvas-edge"),
   }
   probe.remove()
   return colors
 }
-
-type ThemeColors = ReturnType<typeof themeColors>
 
 /**
  * An off-screen copy of the diagram in the chosen theme (a scope class, so
@@ -173,21 +211,25 @@ interface Fit {
   y: number
 }
 
-/** Fits the flow's components into the diagram area with `VIDEO_PADDING` around. */
-function fitFlow(boxes: VideoBox[], width: number, height: number): Fit {
+/** Space around the diagram inside its area, in frame units. */
+const DIAGRAM_PADDING = 28
+
+/** Fits the boxes into `area` (frame pixels), with `top` more room above. */
+function fitInto(boxes: VideoBox[], area: VideoBox, padding: number, top: number): Fit {
   const left = Math.min(...boxes.map((box) => box.x))
-  const top = Math.min(...boxes.map((box) => box.y))
+  const upper = Math.min(...boxes.map((box) => box.y))
   const right = Math.max(...boxes.map((box) => box.x + box.width))
   const bottom = Math.max(...boxes.map((box) => box.y + box.height))
+  const height = area.height - top
   const scale = Math.min(
-    (width - VIDEO_PADDING * 2) / Math.max(right - left, 1),
-    (height - VIDEO_PADDING * 2) / Math.max(bottom - top, 1),
-    2,
+    (area.width - padding * 2) / Math.max(right - left, 1),
+    (height - padding * 2) / Math.max(bottom - upper, 1),
+    1.6,
   )
   return {
     scale,
-    x: (width - (right - left) * scale) / 2 - left * scale,
-    y: (height - (bottom - top) * scale) / 2 - top * scale,
+    x: area.x + (area.width - (right - left) * scale) / 2 - left * scale,
+    y: area.y + top + (height - (bottom - upper) * scale) / 2 - upper * scale,
   }
 }
 
@@ -213,274 +255,376 @@ function samplePath(path: SVGPathElement, fit: Fit): Float32Array {
   return points
 }
 
-interface Fonts {
-  sans: string
-  mono: string
-}
-
-function appFonts(): Fonts {
-  const sans = getComputedStyle(document.body).fontFamily || "sans-serif"
-  const mono =
-    getComputedStyle(document.documentElement).getPropertyValue("--font-geist-mono").trim() ||
-    "monospace"
-  return { sans, mono }
-}
-
-/** `text` shortened with "…" to fit `width`. */
-function fitText(ctx: CanvasRenderingContext2D, text: string, width: number): string {
-  if (ctx.measureText(text).width <= width) return text
-  let end = text.length
-  while (end > 0 && ctx.measureText(`${text.slice(0, end)}…`).width > width) end -= 1
-  return `${text.slice(0, end).trimEnd()}…`
-}
-
-function roundedRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  radius: number,
-) {
-  ctx.beginPath()
-  ctx.roundRect(x, y, width, height, radius)
-}
-
-function newCanvas(width: number, height: number) {
-  const canvas = document.createElement("canvas")
-  canvas.width = width
-  canvas.height = height
-  const ctx = canvas.getContext("2d")
-  if (!ctx) throw new Error("No 2D context")
-  return { canvas, ctx }
-}
-
-/** A glass-like card: elevated surface, hairline border, soft shadow. */
-function drawCard(
-  ctx: CanvasRenderingContext2D,
-  colors: ThemeColors,
-  box: VideoBox,
-  unit: number,
-) {
-  ctx.save()
-  ctx.shadowColor = "rgba(0, 0, 0, 0.18)"
-  ctx.shadowBlur = 24 * unit
-  ctx.shadowOffsetY = 6 * unit
-  ctx.globalAlpha = 0.96
-  ctx.fillStyle = colors.elevated
-  roundedRect(ctx, box.x, box.y, box.width, box.height, 16 * unit)
-  ctx.fill()
-  ctx.restore()
-  ctx.save()
-  ctx.lineWidth = Math.max(1, unit)
-  ctx.strokeStyle = colors.border
-  roundedRect(ctx, box.x, box.y, box.width, box.height, 16 * unit)
-  ctx.stroke()
-  ctx.restore()
-}
-
-/** One caption card over the bottom band of the frame. */
-function captionBitmap(
-  text: CaptionText,
-  width: number,
-  height: number,
-  colors: ThemeColors,
-  fonts: Fonts,
-  unit: number,
-) {
-  const { canvas, ctx } = newCanvas(width, height)
-  const card = { x: 40 * unit, y: 10 * unit, width: width - 80 * unit, height: height - 28 * unit }
-  drawCard(ctx, colors, card, unit)
-  const inner = 28 * unit
-  ctx.textBaseline = "alphabetic"
-  ctx.font = `500 ${15 * unit}px ${fonts.mono}`
-  ctx.fillStyle = colors.accentInk
-  const kickerWidth = ctx.measureText(text.kicker).width
-  const lines = [text.route, text.action, text.details].filter(Boolean).length
-  const lineHeights = [27, 23, 19].map((value) => value * unit)
-  const block = lineHeights.slice(0, lines).reduce((sum, value) => sum + value, 0)
-  let y = card.y + (card.height - block) / 2 + 20 * unit
-  ctx.fillText(text.kicker, card.x + inner, y)
-  const left = card.x + inner + kickerWidth + 20 * unit
-  const room = card.x + card.width - inner - left
-  ctx.font = `600 ${22 * unit}px ${fonts.sans}`
-  ctx.fillStyle = colors.primary
-  ctx.fillText(fitText(ctx, text.route, room), left, y)
-  if (text.action) {
-    y += lineHeights[1]
-    ctx.font = `400 ${18 * unit}px ${fonts.sans}`
-    ctx.fillStyle = colors.secondary
-    ctx.fillText(fitText(ctx, text.action, room), left, y)
+/**
+ * The app's fonts, with system fonts after them: a font the page has only
+ * as a `local()` fallback cannot be embedded in the rendered overlays.
+ */
+function appFonts() {
+  const sans = getComputedStyle(document.body).fontFamily
+  const mono = getComputedStyle(document.documentElement).getPropertyValue("--font-geist-mono").trim()
+  return {
+    sans: [sans, "ui-sans-serif", "system-ui", '"Segoe UI"', "Roboto", "Arial", "sans-serif"].filter(Boolean).join(", "),
+    mono: [mono, "ui-monospace", '"Cascadia Code"', "Consolas", "Menlo", "monospace"].filter(Boolean).join(", "),
   }
-  if (text.details) {
-    y += lineHeights[2]
-    ctx.font = `400 ${14 * unit}px ${fonts.mono}`
-    ctx.fillStyle = colors.muted
-    ctx.fillText(fitText(ctx, text.details, room), left, y)
-  }
-  return createImageBitmap(canvas)
 }
 
-/** The title card: one line centered over the dimmed diagram. */
-function titleBitmap(
-  title: string,
-  size: VideoSize,
-  diagramHeight: number,
-  colors: ThemeColors,
-  fonts: Fonts,
-  unit: number,
-) {
-  const { canvas, ctx } = newCanvas(size.width, size.height)
-  ctx.font = `600 ${34 * unit}px ${fonts.sans}`
-  const text = fitText(ctx, title, size.width - 200 * unit)
-  const textWidth = ctx.measureText(text).width
-  const card = {
-    width: textWidth + 80 * unit,
-    height: 96 * unit,
-    x: (size.width - textWidth - 80 * unit) / 2,
-    y: (diagramHeight - 96 * unit) / 2,
-  }
-  drawCard(ctx, colors, card, unit)
-  ctx.fillStyle = colors.primary
-  ctx.textAlign = "center"
-  ctx.textBaseline = "middle"
-  ctx.fillText(text, size.width / 2, card.y + card.height / 2)
-  return createImageBitmap(canvas)
+/** Where things go in a 1280 × 720 frame (spec 47c). */
+const FRAME = { width: 1280, height: 720 }
+const CAPTION = { x: 60, width: 1160, bottom: 52 }
+const PROGRESS = { x: 60, y: 688, width: 1160, height: 4, gap: 4 }
+/** Room kept above the diagram for the role callouts. */
+const ROLE_ROOM = 70
+const ROLE_WIDTH = 340
+/** The camera zooms in up to this much; the layers are rendered this much larger. */
+const MAX_ZOOM = 2.2
+const LAYER_SCALE = 2
+/** The role callouts wait for the camera to settle. */
+const ROLE_DELAY_SECONDS = 0.6
+
+/** The diagram's area, in frame units. */
+function diagramArea(story: Story, caption: boolean): VideoBox {
+  if (story.kind === "lesson") return { x: 20, y: 150, width: 780, height: 545 }
+  return caption ? { x: 40, y: 70, width: 1200, height: 466 } : { x: 40, y: 70, width: 1200, height: 600 }
 }
 
-/** The last frame's card, at the bottom: the flow's name and what was left out. */
-function finalBitmap(
-  final: { heading: string; lines: string[] },
-  size: VideoSize,
-  colors: ThemeColors,
-  fonts: Fonts,
-  unit: number,
-) {
-  const { canvas, ctx } = newCanvas(size.width, size.height)
-  const height = (64 + final.lines.length * 24) * unit
-  const card = {
-    x: 40 * unit,
-    y: size.height - height - 18 * unit,
-    width: size.width - 80 * unit,
-    height,
-  }
-  drawCard(ctx, colors, card, unit)
-  const room = card.width - 56 * unit
-  let y = card.y + 40 * unit
-  ctx.font = `600 ${22 * unit}px ${fonts.sans}`
-  ctx.fillStyle = colors.primary
-  ctx.fillText(fitText(ctx, final.heading, room), card.x + 28 * unit, y)
-  ctx.font = `400 ${16 * unit}px ${fonts.sans}`
-  ctx.fillStyle = colors.muted
-  for (const line of final.lines) {
-    y += 24 * unit
-    ctx.fillText(fitText(ctx, line, room), card.x + 28 * unit, y)
-  }
-  return createImageBitmap(canvas)
+function boundsOf(boxes: VideoBox[]): VideoBox {
+  const left = Math.min(...boxes.map((box) => box.x))
+  const top = Math.min(...boxes.map((box) => box.y))
+  const right = Math.max(...boxes.map((box) => box.x + box.width))
+  const bottom = Math.max(...boxes.map((box) => box.y + box.height))
+  return { x: left, y: top, width: right - left, height: bottom - top }
 }
 
-/** Height of the caption band at the bottom of the frame, when captions are on. */
-function captionBandHeight(size: VideoSize): number {
-  return Math.round(size.height * 0.2)
+/** The camera that frames `boxes` inside `view` (frame pixels), zoomed in at most `MAX_ZOOM`. */
+function cameraOn(boxes: VideoBox[], view: VideoBox, padding: number): VideoCamera {
+  if (boxes.length === 0) return { scale: 1, x: 0, y: 0 }
+  const bounds = boundsOf(boxes)
+  const scale = Math.min(
+    Math.max(
+      Math.min((view.width - padding * 2) / Math.max(bounds.width, 1), (view.height - padding * 2) / Math.max(bounds.height, 1)),
+      1,
+    ),
+    MAX_ZOOM,
+  )
+  return {
+    scale,
+    x: view.x + view.width / 2 - (bounds.x + bounds.width / 2) * scale,
+    y: view.y + view.height / 2 - (bounds.y + bounds.height / 2) * scale,
+  }
+}
+
+function onCamera(box: VideoBox, camera: VideoCamera): VideoBox {
+  return {
+    x: box.x * camera.scale + camera.x,
+    y: box.y * camera.scale + camera.y,
+    width: box.width * camera.scale,
+    height: box.height * camera.scale,
+  }
+}
+
+/** A layer cropped to `box` (frame pixels), from a canvas rendered `LAYER_SCALE` times larger. */
+async function cropLayer(canvas: HTMLCanvasElement, box: VideoBox, frame: VideoBox): Promise<VideoLayer> {
+  const left = Math.max(Math.floor(box.x), 0)
+  const top = Math.max(Math.floor(box.y), 0)
+  const right = Math.min(Math.ceil(box.x + box.width), frame.width)
+  const bottom = Math.min(Math.ceil(box.y + box.height), frame.height)
+  const cropped = { x: left, y: top, width: Math.max(right - left, 1), height: Math.max(bottom - top, 1) }
+  const bitmap = await createImageBitmap(
+    canvas,
+    cropped.x * LAYER_SCALE,
+    cropped.y * LAYER_SCALE,
+    cropped.width * LAYER_SCALE,
+    cropped.height * LAYER_SCALE,
+  )
+  return { box: cropped, bitmap }
 }
 
 /**
- * Everything the frames are drawn from: the diagram image in the chosen
- * theme, fitted to the flow's components, the boxes and paths in frame
- * pixels, the caption, title and last cards.
+ * Everything the frames are drawn from: the backdrop, the diagram layers
+ * fitted to the story's elements, the boxes and paths in frame pixels, and
+ * the overlays of each part (title, steps, interludes, end).
  */
 export async function buildVideoScene(
   source: FlowCaptureSource,
   request: VideoRequest,
   codec: string | null,
 ): Promise<VideoScene> {
-  const { flow, size, format } = request
+  const { story, size, format, texts } = request
   if (size.width > MAX_CANVAS_SIDE || size.height > MAX_CANVAS_SIDE) {
     throw new Error("Video size over the canvas limit")
   }
-  const unit = size.width / 1280
-  const diagramHeight = request.caption ? size.height - captionBandHeight(size) : size.height
-  const flowBoxes = flow.componentIds
-    .map((id) => source.boxes.get(id))
-    .filter((box) => box !== undefined)
-  if (flowBoxes.length === 0) throw new Error("The flow's components are not on the canvas")
-  const fit = fitFlow(flowBoxes, size.width, diagramHeight)
+  const unit = size.width / FRAME.width
+  const timeline = storyTimeline(story, request.speed, MAX_VIDEO_SECONDS[format])
+  const kept = story.steps.slice(0, timeline.steps.length)
+  const last = kept.at(-1)
+  if (!last) throw new Error("Nothing to export")
+  const hasCaption = kept.some((_, index) => {
+    const step = texts.steps[index]
+    return step?.kind === "hop" && step.caption !== null
+  })
+  const area = diagramArea(story, hasCaption)
+  const areaPx = { x: area.x * unit, y: area.y * unit, width: area.width * unit, height: area.height * unit }
 
-  const timeline = videoTimeline(flow.steps, request.speed, MAX_VIDEO_SECONDS[format])
-  const kept = flow.steps.slice(0, timeline.starts.length)
+  // Every element the video shows, at its end.
+  const shown = new Set(last.shown)
+  const nodeIds = [...shown].filter((id) => source.boxes.has(id))
+  const zoneIds = [...shown].filter((id) => source.zones.has(id))
+  const edgeIds = [...shown].filter((id) => source.paths.has(id))
+  const fitBoxes = [
+    ...nodeIds.map((id) => source.boxes.get(id)!),
+    ...zoneIds.map((id) => source.zones.get(id)!.box),
+  ]
+  if (fitBoxes.length === 0) throw new Error("The story's elements are not on the canvas")
+  const roomAbove = story.kind === "lesson" ? 0 : ROLE_ROOM * unit
+  const fit = fitInto(fitBoxes, areaPx, DIAGRAM_PADDING * unit, roomAbove)
 
-  const { host, copy } = themedCopy(source.viewport, request.theme, size.width, diagramHeight)
+  const { host, copy } = themedCopy(source.viewport, request.theme, size.width, size.height)
+  const colors = themeColors(host, request.theme)
+  const studio = new OverlayStudio(colors, appFonts(), unit)
   try {
     await document.fonts.ready
     await nextFrame()
     await nextFrame()
-    const colors = themeColors(host)
-    const fonts = appFonts()
     await Promise.all([
-      document.fonts.load(`600 22px ${fonts.sans}`),
-      document.fonts.load(`400 14px ${fonts.mono}`),
+      document.fonts.load(`600 22px ${studio.fonts.sans}`),
+      document.fonts.load(`400 14px ${studio.fonts.mono}`),
     ]).catch(() => undefined)
 
-    const image = await toCanvas(copy, {
+    const layerOptions = {
       width: size.width,
-      height: diagramHeight,
+      height: size.height,
       canvasWidth: size.width,
-      canvasHeight: diagramHeight,
-      pixelRatio: 1,
+      canvasHeight: size.height,
+      pixelRatio: LAYER_SCALE,
       skipAutoScale: true,
-      backgroundColor: colors.background,
       filter: isExported,
       style: {
         width: `${size.width}px`,
-        height: `${diagramHeight}px`,
+        height: `${size.height}px`,
         transform: `translate(${fit.x}px, ${fit.y}px) scale(${fit.scale})`,
       },
-    })
-    const base = await createImageBitmap(image)
-
+    }
+    // Transparent layers (spec 47c): the elements, then each zone alone, so
+    // a zone appears without its other members. Connections are drawn by
+    // the frames; their labels never are.
+    const showOnly = (keep: (id: string) => boolean) => {
+      copy.querySelectorAll<HTMLElement>(".react-flow__node").forEach((element) => {
+        element.style.visibility = keep(element.getAttribute("data-id") ?? "") ? "" : "hidden"
+      })
+    }
+    copy
+      .querySelectorAll<HTMLElement>(".react-flow__edges, .react-flow__edge, .react-flow__edgelabel-renderer")
+      .forEach((element) => {
+        element.style.visibility = "hidden"
+      })
+    const frameBox = { x: 0, y: 0, width: size.width, height: size.height }
     const boxes: Record<string, VideoBox> = {}
-    for (const id of flow.componentIds) {
-      const box = source.boxes.get(id)
-      if (box) boxes[id] = fitBox(box, fit, 6 * unit)
+    for (const id of nodeIds) boxes[id] = fitBox(source.boxes.get(id)!, fit, 6 * unit)
+    const zoneBoxes = new Map(zoneIds.map((id) => [id, fitBox(source.zones.get(id)!.box, fit, 2 * unit)]))
+    const diagramBounds = boundsOf([...Object.values(boxes), ...zoneBoxes.values()])
+    const nodeSet = new Set(nodeIds)
+    showOnly((id) => nodeSet.has(id))
+    const base = await cropLayer(await toCanvas(copy, layerOptions), diagramBounds, frameBox)
+    const zones: VideoScene["zones"] = []
+    const outerFirst = [...zoneIds].sort((a, b) => {
+      const boxA = source.zones.get(a)!.box
+      const boxB = source.zones.get(b)!.box
+      return boxB.width * boxB.height - boxA.width * boxA.height
+    })
+    for (const id of outerFirst) {
+      showOnly((other) => other === id)
+      const box = zoneBoxes.get(id)!
+      zones.push({ id, box, layer: await cropLayer(await toCanvas(copy, layerOptions), box, frameBox) })
     }
 
-    const band = captionBandHeight(size)
-    const steps = await Promise.all(
-      kept.map(async (step, index) => {
-        const path = source.paths.get(step.edgeId)
-        return {
-          source: step.source,
-          target: step.target,
-          reversed: step.reversed,
-          twoWay: step.twoWay,
-          packets: step.flow === "replication" ? (2 as const) : (1 as const),
-          hollow: step.flow === "async" || step.flow === "stream",
-          path: path ? samplePath(path, fit) : new Float32Array(0),
-          caption: request.caption
-            ? await captionBitmap(request.texts.captions[index], size.width, band, colors, fonts, unit)
-            : null,
-        }
-      }),
+    // Each step's camera frames what is shown so far (never zoomed out past the whole diagram).
+    const view = { x: areaPx.x, y: areaPx.y + roomAbove, width: areaPx.width, height: areaPx.height - roomAbove }
+    const cameras = kept.map((step) =>
+      cameraOn(step.shown.flatMap((id) => (boxes[id] ? [boxes[id]] : [])), view, DIAGRAM_PADDING * unit),
     )
+    const paths: Record<string, Float32Array> = {}
+    for (const id of edgeIds) paths[id] = samplePath(source.paths.get(id)!, fit)
+
+    // Overlays, rendered once each (the same key reuses its bitmap).
+    const rendered = new Map<string, VideoOverlay>()
+    async function place(key: string, piece: () => HTMLElement, at: (size: { width: number; height: number }) => { x: number; y: number }, width?: number) {
+      const cached = rendered.get(key)
+      if (cached) return cached
+      const result = await studio.render(piece(), width)
+      const { x, y } = at(result)
+      const overlay = { key, bitmap: result.bitmap, x: (x - result.pad) * unit, y: (y - result.pad) * unit }
+      rendered.set(key, overlay)
+      return overlay
+    }
+    const brand = (text: string) => place(`brand:${text}`, () => studio.brand(text), () => ({ x: 36, y: 28 }))
+    const chips = (chapter: number) =>
+      texts.chapters.length > 1
+        ? [
+            place(
+              `chips:${chapter}`,
+              () => chapterChips(studio, texts.chapters, chapter),
+              (box) => ({ x: FRAME.width - 36 - box.width, y: 24 }),
+            ),
+          ]
+        : []
+
+    /** Role callouts above their components, inside the frame and apart from each other. */
+    async function roleOverlays(index: number, roles: StepRole[]) {
+      const placed: VideoOverlay[] = []
+      const taken: VideoBox[] = []
+      for (const role of roles) {
+        if (!boxes[role.id]) continue
+        const box = onCamera(boxes[role.id], cameras[index])
+        const target = { x: box.x / unit, y: box.y / unit, width: box.width / unit, height: box.height / unit }
+        const { height } = studio.measure(roleCallout(studio, role, null), ROLE_WIDTH)
+        const center = target.x + target.width / 2
+        let x = Math.min(Math.max(center - ROLE_WIDTH / 2, 16), FRAME.width - 16 - ROLE_WIDTH)
+        let below = target.y - height - 14 < 70
+        let y = below ? target.y + target.height + 14 : target.y - height - 14
+        for (const other of taken) {
+          const overlaps = x < other.x + other.width && other.x < x + ROLE_WIDTH && y < other.y + other.height && other.y < y + height
+          if (!overlaps) continue
+          const right = other.x + other.width + 12
+          const left = other.x - 12 - ROLE_WIDTH
+          if (right + ROLE_WIDTH <= FRAME.width - 16) x = right
+          else if (left >= 16) x = left
+          else {
+            below = !below
+            y = below ? target.y + target.height + 14 : target.y - height - 14
+          }
+        }
+        taken.push({ x, y, width: ROLE_WIDTH, height })
+        const pointer = { side: below ? ("top" as const) : ("bottom" as const), x: Math.min(Math.max(center - x, 24), ROLE_WIDTH - 24) }
+        const overlay = await place(`role:${index}:${role.id}`, () => roleCallout(studio, role, pointer), () => ({ x, y }), ROLE_WIDTH)
+        placed.push({ ...overlay, delay: ROLE_DELAY_SECONDS })
+      }
+      return placed
+    }
+
+    const steps: VideoSceneStep[] = []
+    for (const [index, step] of kept.entries()) {
+      const text = texts.steps[index]
+      const overlays: Promise<VideoOverlay>[] = [brand(texts.header), ...chips(step.chapter)]
+      let roles: VideoOverlay[] = []
+      if (text?.kind === "hop") {
+        roles = await roleOverlays(index, text.roles)
+        if (text.caption) {
+          const caption = text.caption
+          overlays.push(
+            place(
+              `caption:${index}`,
+              () => captionCard(studio, caption),
+              (box) => ({ x: CAPTION.x, y: FRAME.height - CAPTION.bottom - box.height }),
+              CAPTION.width,
+            ),
+          )
+        }
+      } else if (text?.kind === "lesson") {
+        const metrics = text.metrics
+        if (metrics.length > 0) {
+          overlays.push(place(`metrics:${JSON.stringify(metrics)}`, () => metricTiles(studio, metrics), () => ({ x: 36, y: 70 })))
+        }
+        overlays.push(
+          place(`panel:${index}`, () => lessonPanel(studio, text.panel), () => ({ x: LESSON_PANEL.x, y: LESSON_PANEL.y }), LESSON_PANEL.width),
+        )
+      }
+      steps.push({ ...step, camera: cameras[index], overlays: [...(await Promise.all(overlays)), ...roles] })
+    }
+
+    const minutes = Math.max(1, Math.round(timeline.total / 60))
+    const titleTexts = texts.title(minutes)
+    const titlePieces = titleCard(studio, titleTexts)
+    const title = [
+      await brand(texts.brand),
+      await place("title:main", () => titlePieces[0], () => ({ x: 96, y: 170 })),
+      ...(titlePieces[1] ? [await place("title:card", () => titlePieces[1], () => ({ x: FRAME.width - 96 - 380, y: 190 }))] : []),
+      await place("title:footer", () => footerText(studio, titleTexts.footer), (box) => ({ x: 96, y: FRAME.height - 56 - box.height })),
+    ]
+
+    const interludes: VideoOverlay[][] = []
+    for (const interlude of timeline.interludes) {
+      const { kicker, name } = texts.interlude(interlude.chapter)
+      interludes.push([
+        await brand(texts.header),
+        ...(await Promise.all(chips(interlude.chapter))),
+        await place(`interlude:${interlude.chapter}`, () => interludeCard(studio, kicker, name), (box) => ({
+          x: (FRAME.width - box.width) / 2,
+          y: (FRAME.height - box.height) / 2,
+        })),
+      ])
+    }
+
+    const endTexts = texts.end(timeline.cut)
+    const end = [
+      await brand(endTexts.brand),
+      await place("end:main", () => endCard(studio, endTexts), () => ({ x: 96, y: 150 })),
+      await place("end:footer", () => footerText(studio, endTexts.footer), (box) => ({ x: 96, y: FRAME.height - 56 - box.height })),
+    ]
+    // The end card shows the whole diagram on the right.
+    const endFrom = {
+      x: diagramBounds.x - 12 * unit,
+      y: diagramBounds.y - 12 * unit,
+      width: diagramBounds.width + 24 * unit,
+      height: diagramBounds.height + 24 * unit,
+    }
+    const endScale = Math.min((600 * unit) / endFrom.width, (480 * unit) / endFrom.height, 1.6)
+    const endTo = {
+      width: endFrom.width * endScale,
+      height: endFrom.height * endScale,
+      x: (FRAME.width - 40) * unit - endFrom.width * endScale,
+      y: 360 * unit - (endFrom.height * endScale) / 2,
+    }
 
     return {
+      kind: story.kind,
       format,
       width: size.width,
       height: size.height,
       fps: VIDEO_FPS[format],
       speed: request.speed,
       codec,
-      colors: { background: colors.background, accent: colors.accent },
+      colors: {
+        background: colors.background,
+        accent: colors.accent,
+        edge: colors.edge,
+        track: withAlpha(colors.primary, colors.dark ? 0.1 : 0.12),
+        veil: colors.background,
+      },
+      backdrop: await backdropBitmap(size.width, size.height, colors, format === "gif"),
       base,
+      layerScale: LAYER_SCALE,
       boxes,
-      entryId: flow.id,
+      zones,
+      paths,
       steps,
       timeline,
-      title: await titleBitmap(request.texts.title, size, diagramHeight, colors, fonts, unit),
-      final: await finalBitmap(request.texts.final(timeline.cut), size, colors, fonts, unit),
-      captionOrigin: { x: 0, y: diagramHeight },
+      progress:
+        story.kind === "lesson"
+          ? {
+              x: (LESSON_PANEL.x + LESSON_PANEL.padding) * unit,
+              y: (LESSON_PANEL.y + LESSON_PANEL.height - 28) * unit,
+              width: (LESSON_PANEL.width - LESSON_PANEL.padding * 2) * unit,
+              height: 4 * unit,
+              gap: 6 * unit,
+            }
+          : {
+              x: PROGRESS.x * unit,
+              y: PROGRESS.y * unit,
+              width: PROGRESS.width * unit,
+              height: PROGRESS.height * unit,
+              gap: PROGRESS.gap * unit,
+            },
+      title,
+      interludes,
+      end,
+      endDiagram: { from: endFrom, to: endTo },
+      clip:
+        story.kind === "lesson"
+          ? { x: 0, y: (area.y - 10) * unit, width: (LESSON_PANEL.x - 12) * unit, height: (FRAME.height - area.y + 10) * unit }
+          : { x: 0, y: 60 * unit, width: size.width, height: areaPx.y + areaPx.height + 6 * unit - 60 * unit },
     }
   } finally {
+    studio.dispose()
     host.remove()
   }
 }

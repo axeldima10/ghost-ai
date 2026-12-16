@@ -1,3 +1,4 @@
+import { newElementFont } from "@/lib/canvas-fonts"
 import {
   CANVAS_NODE_TYPE,
   DEFAULT_NODE_COLOR,
@@ -96,6 +97,6 @@ export function createShapeNode(
     position: { x: center.x - width / 2, y: center.y - height / 2 },
     width,
     height,
-    data: { label: "", color: DEFAULT_NODE_COLOR, shape },
+    data: { label: "", color: DEFAULT_NODE_COLOR, shape, ...newElementFont() },
   }
 }

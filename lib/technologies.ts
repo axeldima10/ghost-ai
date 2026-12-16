@@ -79,12 +79,22 @@ import type { ComponentKind } from "@/types/canvas"
  *
  * Product names are not translated. `aliases` add search terms.
  */
+/** The cloud a service belongs to (spec 48): its icon is the vendor's official one. */
+export type CloudProvider = "aws" | "azure" | "gcp"
+
+export const CLOUD_PROVIDERS: readonly CloudProvider[] = ["aws", "azure", "gcp"]
+
 export interface TechnologyDefinition {
   id: string
   name: string
   kind: ComponentKind
-  /** Monochrome logo; absent when simple-icons has none. */
+  /**
+   * Monochrome logo (simple-icons); absent when simple-icons has none. The
+   * full-color icon comes from `lib/generated/tech-icons.ts` (spec 48).
+   */
   logo?: SimpleIcon
+  /** A cloud provider's managed service. */
+  provider?: CloudProvider
   aliases?: readonly string[]
 }
 
@@ -98,13 +108,13 @@ export const TECHNOLOGIES: readonly TechnologyDefinition[] = [
   { id: "flutter", name: "Flutter", kind: "mobile-app", logo: siFlutter },
   { id: "electron", name: "Electron", kind: "desktop-app", logo: siElectron },
   // Edge and network
-  { id: "route53", name: "Route 53", kind: "dns", aliases: ["aws"] },
+  { id: "route53", name: "Route 53", kind: "dns", provider: "aws", aliases: ["aws"] },
   { id: "cloudflare", name: "Cloudflare", kind: "cdn", logo: siCloudflare },
-  { id: "cloudfront", name: "CloudFront", kind: "cdn", aliases: ["aws"] },
+  { id: "cloudfront", name: "CloudFront", kind: "cdn", provider: "aws", aliases: ["aws"] },
   { id: "fastly", name: "Fastly", kind: "cdn", logo: siFastly },
-  { id: "aws-alb", name: "AWS ALB", kind: "load-balancer", aliases: ["application load balancer", "elb"] },
+  { id: "aws-alb", name: "AWS ALB", kind: "load-balancer", provider: "aws", aliases: ["application load balancer", "elb"] },
   { id: "haproxy", name: "HAProxy", kind: "load-balancer", logo: siHaproxy },
-  { id: "aws-api-gateway", name: "API Gateway", kind: "api-gateway", aliases: ["aws"] },
+  { id: "aws-api-gateway", name: "API Gateway", kind: "api-gateway", provider: "aws", aliases: ["aws"] },
   { id: "kong", name: "Kong", kind: "api-gateway", logo: siKong },
   { id: "nginx", name: "NGINX", kind: "reverse-proxy", logo: siNginx },
   { id: "envoy", name: "Envoy", kind: "reverse-proxy", logo: siEnvoyproxy },
@@ -115,9 +125,9 @@ export const TECHNOLOGIES: readonly TechnologyDefinition[] = [
   { id: "java", name: "Java", kind: "service", aliases: ["jvm"] },
   { id: "spring-boot", name: "Spring Boot", kind: "service", logo: siSpringboot, aliases: ["spring"] },
   { id: "dotnet", name: ".NET", kind: "service", logo: siDotnet, aliases: ["dotnet", "csharp", "c#"] },
-  { id: "lambda", name: "Lambda", kind: "function", aliases: ["aws"] },
+  { id: "lambda", name: "Lambda", kind: "function", provider: "aws", aliases: ["aws"] },
   { id: "cloudflare-workers", name: "Cloudflare Workers", kind: "function", logo: siCloudflareworkers },
-  { id: "cloud-run", name: "Cloud Run", kind: "container", aliases: ["gcp", "google cloud"] },
+  { id: "cloud-run", name: "Cloud Run", kind: "container", provider: "gcp", aliases: ["gcp", "google cloud"] },
   { id: "kubernetes", name: "Kubernetes", kind: "container", logo: siKubernetes, aliases: ["k8s"] },
   { id: "docker", name: "Docker", kind: "container", logo: siDocker },
   { id: "celery", name: "Celery", kind: "worker", logo: siCelery },
@@ -131,36 +141,36 @@ export const TECHNOLOGIES: readonly TechnologyDefinition[] = [
   { id: "sql-server", name: "SQL Server", kind: "sql-database", aliases: ["mssql", "microsoft"] },
   { id: "cockroachdb", name: "CockroachDB", kind: "sql-database", logo: siCockroachlabs },
   { id: "mongodb", name: "MongoDB", kind: "nosql-database", logo: siMongodb, aliases: ["mongo"] },
-  { id: "dynamodb", name: "DynamoDB", kind: "nosql-database", aliases: ["aws", "dynamo"] },
+  { id: "dynamodb", name: "DynamoDB", kind: "nosql-database", provider: "aws", aliases: ["aws", "dynamo"] },
   { id: "cassandra", name: "Cassandra", kind: "nosql-database", aliases: ["apache cassandra"] },
-  { id: "firestore", name: "Firestore", kind: "nosql-database", logo: siFirebase, aliases: ["firebase"] },
+  { id: "firestore", name: "Firestore", kind: "nosql-database", provider: "gcp", logo: siFirebase, aliases: ["firebase"] },
   { id: "neo4j", name: "Neo4j", kind: "nosql-database", logo: siNeo4j, aliases: ["graph", "graphe"] },
   { id: "redis", name: "Redis", kind: "cache", logo: siRedis, aliases: ["valkey"] },
   { id: "memcached", name: "Memcached", kind: "cache" },
   { id: "elasticsearch", name: "Elasticsearch", kind: "search-index", logo: siElasticsearch, aliases: ["elastic"] },
   { id: "opensearch", name: "OpenSearch", kind: "search-index", logo: siOpensearch },
   { id: "meilisearch", name: "Meilisearch", kind: "search-index", logo: siMeilisearch },
-  { id: "s3", name: "S3", kind: "object-storage", aliases: ["aws", "amazon s3"] },
-  { id: "gcs", name: "Cloud Storage", kind: "object-storage", logo: siGooglecloudstorage, aliases: ["gcs", "google cloud storage"] },
+  { id: "s3", name: "S3", kind: "object-storage", provider: "aws", aliases: ["aws", "amazon s3"] },
+  { id: "gcs", name: "Cloud Storage", kind: "object-storage", provider: "gcp", logo: siGooglecloudstorage, aliases: ["gcs", "google cloud storage"] },
   { id: "minio", name: "MinIO", kind: "object-storage", logo: siMinio },
   { id: "snowflake", name: "Snowflake", kind: "data-warehouse", logo: siSnowflake },
-  { id: "bigquery", name: "BigQuery", kind: "data-warehouse", logo: siGooglebigquery },
+  { id: "bigquery", name: "BigQuery", kind: "data-warehouse", provider: "gcp", logo: siGooglebigquery },
   { id: "clickhouse", name: "ClickHouse", kind: "data-warehouse", logo: siClickhouse },
   // Messaging
   { id: "kafka", name: "Kafka", kind: "event-stream", aliases: ["apache kafka"] },
   { id: "pulsar", name: "Pulsar", kind: "event-stream", aliases: ["apache pulsar"] },
-  { id: "kinesis", name: "Kinesis", kind: "event-stream", aliases: ["aws"] },
+  { id: "kinesis", name: "Kinesis", kind: "event-stream", provider: "aws", aliases: ["aws"] },
   { id: "rabbitmq", name: "RabbitMQ", kind: "message-queue", logo: siRabbitmq, aliases: ["amqp"] },
-  { id: "sqs", name: "SQS", kind: "message-queue", aliases: ["aws", "simple queue service"] },
-  { id: "sns", name: "SNS", kind: "pubsub-topic", aliases: ["aws", "simple notification service"] },
-  { id: "google-pubsub", name: "Pub/Sub", kind: "pubsub-topic", logo: siGooglepubsub, aliases: ["gcp", "google pubsub"] },
+  { id: "sqs", name: "SQS", kind: "message-queue", provider: "aws", aliases: ["aws", "simple queue service"] },
+  { id: "sns", name: "SNS", kind: "pubsub-topic", provider: "aws", aliases: ["aws", "simple notification service"] },
+  { id: "google-pubsub", name: "Pub/Sub", kind: "pubsub-topic", provider: "gcp", logo: siGooglepubsub, aliases: ["gcp", "google pubsub"] },
   { id: "nats", name: "NATS", kind: "pubsub-topic", logo: siNatsdotio },
   // Platform
   { id: "auth0", name: "Auth0", kind: "auth-provider", logo: siAuth0 },
   { id: "clerk", name: "Clerk", kind: "auth-provider", logo: siClerk },
   { id: "okta", name: "Okta", kind: "auth-provider", logo: siOkta },
   { id: "keycloak", name: "Keycloak", kind: "auth-provider" },
-  { id: "cognito", name: "Cognito", kind: "auth-provider", aliases: ["aws"] },
+  { id: "cognito", name: "Cognito", kind: "auth-provider", provider: "aws", aliases: ["aws"] },
   { id: "vault", name: "Vault", kind: "secrets-manager", logo: siVault, aliases: ["hashicorp"] },
   { id: "prometheus", name: "Prometheus", kind: "monitoring", logo: siPrometheus },
   { id: "grafana", name: "Grafana", kind: "monitoring", logo: siGrafana },
@@ -181,6 +191,33 @@ export const TECHNOLOGIES: readonly TechnologyDefinition[] = [
   { id: "openai", name: "OpenAI", kind: "third-party-api", aliases: ["gpt", "chatgpt", "llm"] },
   { id: "anthropic", name: "Anthropic", kind: "third-party-api", logo: siAnthropic, aliases: ["claude", "llm"] },
   { id: "gemini", name: "Gemini", kind: "third-party-api", logo: siGooglegemini, aliases: ["google", "llm"] },
+  // Cloud services (spec 48), drawn with their vendor's official icon.
+  { id: "ecs-fargate", name: "ECS / Fargate", kind: "container", provider: "aws", aliases: ["ecs", "fargate", "elastic container service"] },
+  { id: "rds", name: "RDS", kind: "sql-database", provider: "aws", aliases: ["aurora", "relational database service"] },
+  { id: "elasticache", name: "ElastiCache", kind: "cache", provider: "aws" },
+  { id: "aws-secrets-manager", name: "Secrets Manager", kind: "secrets-manager", provider: "aws" },
+  { id: "cloudwatch", name: "CloudWatch", kind: "monitoring", provider: "aws" },
+  { id: "azure-front-door", name: "Front Door", kind: "cdn", provider: "azure", aliases: ["azure cdn"] },
+  { id: "azure-application-gateway", name: "Application Gateway", kind: "load-balancer", provider: "azure" },
+  { id: "azure-api-management", name: "API Management", kind: "api-gateway", provider: "azure", aliases: ["apim"] },
+  { id: "azure-app-service", name: "App Service", kind: "service", provider: "azure", aliases: ["web apps"] },
+  { id: "azure-functions", name: "Azure Functions", kind: "function", provider: "azure" },
+  { id: "aks", name: "AKS", kind: "container", provider: "azure", aliases: ["azure kubernetes service"] },
+  { id: "cosmos-db", name: "Cosmos DB", kind: "nosql-database", provider: "azure", aliases: ["cosmos"] },
+  { id: "azure-sql", name: "Azure SQL", kind: "sql-database", provider: "azure", aliases: ["sql database"] },
+  { id: "azure-cache-redis", name: "Azure Cache for Redis", kind: "cache", provider: "azure" },
+  { id: "azure-blob-storage", name: "Blob Storage", kind: "object-storage", provider: "azure", aliases: ["storage account"] },
+  { id: "azure-service-bus", name: "Service Bus", kind: "message-queue", provider: "azure" },
+  { id: "azure-event-hubs", name: "Event Hubs", kind: "event-stream", provider: "azure" },
+  { id: "entra-external-id", name: "Entra External ID", kind: "auth-provider", provider: "azure", aliases: ["entra", "azure ad b2c"] },
+  { id: "azure-key-vault", name: "Key Vault", kind: "secrets-manager", provider: "azure" },
+  { id: "azure-monitor", name: "Azure Monitor", kind: "monitoring", provider: "azure", aliases: ["application insights"] },
+  { id: "cloud-cdn", name: "Cloud CDN", kind: "cdn", provider: "gcp" },
+  { id: "cloud-load-balancing", name: "Cloud Load Balancing", kind: "load-balancer", provider: "gcp" },
+  { id: "cloud-functions", name: "Cloud Functions", kind: "function", provider: "gcp" },
+  { id: "gke", name: "GKE", kind: "container", provider: "gcp", aliases: ["google kubernetes engine"] },
+  { id: "cloud-sql", name: "Cloud SQL", kind: "sql-database", provider: "gcp" },
+  { id: "memorystore", name: "Memorystore", kind: "cache", provider: "gcp" },
 ]
 
 const TECHNOLOGIES_BY_ID = new Map(TECHNOLOGIES.map((tech) => [tech.id, tech]))

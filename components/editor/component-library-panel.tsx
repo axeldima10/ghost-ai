@@ -24,7 +24,7 @@ import {
   COMPONENT_CATEGORIES,
   type ComponentCategory,
 } from "@/lib/system-components"
-import { TECHNOLOGIES } from "@/lib/technologies"
+import { CLOUD_PROVIDERS, TECHNOLOGIES, type CloudProvider } from "@/lib/technologies"
 import { cn } from "@/lib/utils"
 
 /** Kinds and technologies of each category, in catalog order. */
@@ -35,6 +35,22 @@ const SECTIONS = COMPONENT_CATEGORIES.map((category) => ({
     COMPONENT_CATALOG.some((kind) => kind.id === tech.kind && kind.category === category),
   ).map(techItem),
 }))
+
+type CloudFilter = CloudProvider | "all"
+
+/** The sections showing only one cloud's services (spec 48), empty ones dropped. */
+const CLOUD_SECTIONS = Object.fromEntries(
+  CLOUD_PROVIDERS.map((provider) => [
+    provider,
+    SECTIONS.map((section) => ({
+      ...section,
+      kinds: [] as LibraryItem[],
+      technologies: section.technologies.filter(
+        (item) => item.type === "tech" && item.tech.provider === provider,
+      ),
+    })).filter((section) => section.technologies.length > 0),
+  ]),
+) as Record<CloudProvider, typeof SECTIONS>
 
 interface ComponentLibraryPanelProps {
   isOpen: boolean
@@ -63,6 +79,7 @@ export function ComponentLibraryPanel({
   const tKeys = useTranslations("canvas.help.keys")
   const tCategories = useTranslations("canvas.components.categories")
   const [query, setQuery] = useState("")
+  const [cloud, setCloud] = useState<CloudFilter>("all")
   const results = useMemo(() => searchLibrary(query), [query])
   const recent = useRecentLibraryItems()
   const isSearching = query.trim() !== ""
@@ -135,6 +152,8 @@ export function ComponentLibraryPanel({
         </label>
       </div>
 
+      {isSearching ? null : <CloudFilterBar value={cloud} onChange={setCloud} />}
+
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3 [scrollbar-width:thin]">
         {isSearching ? (
           results.length > 0 ? (
@@ -150,6 +169,17 @@ export function ComponentLibraryPanel({
               {t("noResults", { query: query.trim() })}
             </p>
           )
+        ) : cloud !== "all" ? (
+          <div className="flex flex-col gap-4">
+            {CLOUD_SECTIONS[cloud].map((section) => (
+              <Section key={section.category} title={tCategories(section.category)}>
+                <CategoryItems section={section} itemProps={itemProps} />
+              </Section>
+            ))}
+            <p className="px-1 text-xs text-copy-faint">
+              {t("cloudHint", { provider: t(`cloudProviders.${cloud}`) })}
+            </p>
+          </div>
         ) : (
           <div className="flex flex-col gap-4">
             {recent.length > 0 ? (
@@ -195,6 +225,45 @@ export function ComponentLibraryPanel({
   )
 }
 
+/** All / AWS / Azure / Google Cloud: narrows the technologies to one cloud. */
+function CloudFilterBar({
+  value,
+  onChange,
+}: {
+  value: CloudFilter
+  onChange: (value: CloudFilter) => void
+}) {
+  const t = useTranslations("canvas.library")
+  const options: CloudFilter[] = ["all", ...CLOUD_PROVIDERS]
+  return (
+    <div className="px-3 pb-2">
+      <div
+        role="group"
+        aria-label={t("cloud")}
+        title={t("cloud")}
+        className="flex gap-0.5 rounded-xl border border-surface-border bg-elevated/50 p-0.5"
+      >
+        {options.map((option) => (
+          <button
+            key={option}
+            type="button"
+            aria-pressed={value === option}
+            onClick={() => onChange(option)}
+            className={cn(
+              "h-7 flex-auto rounded-lg px-1.5 text-xs whitespace-nowrap outline-none transition-colors duration-(--duration-fast) focus-visible:ring-3 focus-visible:ring-ring/50",
+              value === option
+                ? "bg-subtle font-medium text-copy-primary"
+                : "text-copy-muted hover:bg-subtle hover:text-copy-primary",
+            )}
+          >
+            {option === "all" ? t("cloudAll") : t(`cloudProviders.${option}`)}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-1.5">
@@ -219,13 +288,15 @@ function CategoryItems({
 }) {
   return (
     <>
-      <ul className="grid grid-cols-2 gap-0.5">
-        {section.kinds.map((item) => (
-          <li key={item.id}>
-            <LibraryRow {...itemProps(item)} />
-          </li>
-        ))}
-      </ul>
+      {section.kinds.length > 0 ? (
+        <ul className="grid grid-cols-2 gap-0.5">
+          {section.kinds.map((item) => (
+            <li key={item.id}>
+              <LibraryRow {...itemProps(item)} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {section.technologies.length > 0 ? (
         <ul className="flex flex-wrap gap-1">
           {section.technologies.map((item) => (
@@ -272,7 +343,6 @@ function LibraryRow({
       <ComponentIcon
         kind={item.kind.id}
         tech={item.type === "tech" ? item.tech.id : undefined}
-        brand
       />
       <span className="min-w-0 flex-1 leading-tight">
         <span className="line-clamp-2">{name}</span>
@@ -305,7 +375,6 @@ function LibraryChip({ item, onPlace, onDragStart }: ItemProps) {
       <ComponentIcon
         kind={item.kind.id}
         tech={item.type === "tech" ? item.tech.id : undefined}
-        brand
         className="size-3.5"
       />
       {name}

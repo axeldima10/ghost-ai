@@ -284,6 +284,24 @@ export function withEdgeNote(data: CanvasEdgeData, text: string): CanvasEdgeData
 }
 
 /**
+ * The data of a reversed edge (spec 50): fixed ends swap, and a placed label
+ * stays where it is on the path (`at` counted from the other end).
+ */
+export function reversedEdgeData(data: CanvasEdgeData): CanvasEdgeData {
+  const next = { ...data }
+  delete next.sourceAnchor
+  delete next.targetAnchor
+  return {
+    ...next,
+    ...(data.targetAnchor && { sourceAnchor: data.targetAnchor }),
+    ...(data.sourceAnchor && { targetAnchor: data.sourceAnchor }),
+    ...(data.labelPosition && {
+      labelPosition: { ...data.labelPosition, at: Math.round((1 - data.labelPosition.at) * 1000) / 1000 },
+    }),
+  }
+}
+
+/**
  * The edge running the other way: source and target (and their handles)
  * swapped. Arrowheads stay at the same ends of the data (start, end), so an
  * arrow at the target now points at the former source.

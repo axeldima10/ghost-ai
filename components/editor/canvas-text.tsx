@@ -15,6 +15,7 @@ import {
 } from "@/components/editor/canvas-inline-text"
 import { useCanvasPreferences } from "@/hooks/use-canvas-preferences"
 import { MIN_TEXT_WIDTH } from "@/lib/canvas-nodes"
+import { fontClassOf } from "@/lib/canvas-fonts"
 import { cn } from "@/lib/utils"
 import { MAX_NOTE_TEXT_LENGTH, type CanvasNode, type TextNode } from "@/types/canvas"
 
@@ -42,7 +43,7 @@ export function CanvasTextView({ id, data, selected }: NodeProps<TextNode>) {
 
   return (
     <div
-      className={cn("relative w-full", canvasStyle === "sketch" ? "font-sketch" : "font-sans")}
+      className={cn("relative w-full", fontClassOf(data.font, canvasStyle))}
       onDoubleClick={(event) => {
         event.stopPropagation()
         setEditing(true)

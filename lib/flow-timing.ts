@@ -13,6 +13,8 @@ export interface StepMotion {
   reversed: boolean
   /** The packet goes back after it arrives. */
   twoWay: boolean
+  /** Extra rest after the packet arrives, to read the step (spec 47b scenarios). */
+  readMs?: number
 }
 
 /** When, within a step (1× milliseconds), the packet has arrived for good. */
@@ -20,9 +22,12 @@ export function stepTravelMs(step: Pick<StepMotion, "twoWay">): number {
   return step.twoWay ? STEP_TRAVEL_MS * 2 : STEP_TRAVEL_MS
 }
 
-/** A step's whole duration at 1×: 1.4 s, or 2.3 s when the packet goes back. */
-export function stepDurationMs(step: Pick<StepMotion, "twoWay">): number {
-  return stepTravelMs(step) + STEP_PAUSE_MS
+/**
+ * A step's whole duration at 1×: 1.4 s, or 2.3 s when the packet goes back,
+ * plus its reading time when it has one.
+ */
+export function stepDurationMs(step: Pick<StepMotion, "twoWay" | "readMs">): number {
+  return stepTravelMs(step) + STEP_PAUSE_MS + (step.readMs ?? 0)
 }
 
 function easeInOut(t: number): number {

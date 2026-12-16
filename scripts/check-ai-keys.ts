@@ -10,6 +10,8 @@
  *   fallbacks, saved OpenAI-compatible IDs, the request parsers' `invalid_model`,
  *   and the effort each provider receives on the wire (captured from a stubbed
  *   `fetch`, no provider called)
+ * - recommended models (spec 45b): exactly one per curated provider, listed
+ *   first, returned by `recommendedModelOf`; none for OpenAI-compatible
  *
  * Calls no provider and needs no environment variables.
  */
@@ -34,6 +36,7 @@ import {
   aiConnectionInputSchema,
   applyConnectionChanges,
   baseUrlProblem,
+  recommendedModelOf,
   resolveRunChoice,
   type AiConnectionModels,
   type AiEffort,
@@ -191,6 +194,24 @@ for (const provider of AI_PROVIDERS) {
     )
   }
 }
+
+// Recommended models (spec 45b)
+for (const provider of AI_PROVIDERS) {
+  const models = AI_PROVIDER_INFO[provider].models
+  const recommended = models.filter((model) => model.recommended)
+  if (provider === "openai-compatible") {
+    check("openai-compatible: no recommended model", recommendedModelOf(provider) === undefined)
+    continue
+  }
+  check(`${provider}: exactly one recommended model`, recommended.length === 1)
+  check(`${provider}: the recommended model is listed first`, models[0]?.recommended === true)
+  check(`${provider}: recommendedModelOf returns it`, recommendedModelOf(provider) === recommended[0])
+}
+check("anthropic recommends Claude Opus 5.5", recommendedModelOf("anthropic")?.id === "claude-opus-5-5")
+check(
+  "Claude Fable 5.2 stays in the list",
+  AI_PROVIDER_INFO.anthropic.models.some((model) => model.id === "claude-fable-5-2"),
+)
 const claude: AiConnectionModels = { provider: "anthropic", modelId: "claude-sonnet-5-5", models: [], effort: null }
 const gemini: AiConnectionModels = { provider: "google", modelId: "gemini-4-neon", models: [], effort: "max" }
 const gateway: AiConnectionModels = {

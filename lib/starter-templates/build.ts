@@ -1,4 +1,3 @@
-import { facingSides } from "@/lib/canvas-edges"
 import { GRID_X, GRID_Y } from "@/lib/canvas-layout"
 import { DEFAULT_NOTE_WIDTH } from "@/lib/canvas-nodes"
 import { groupIntoZone, normalizeHierarchy, withPlacement } from "@/lib/canvas-zones"
@@ -22,9 +21,17 @@ import {
 
 /*
  * Helpers that keep the template files readable. Positions are grid cells
- * (`GRID_X` × `GRID_Y`, fractions allowed); every text is a message key
+ * (`TEMPLATE_GRID_X` × `GRID_Y`, fractions allowed); every text is a message key
  * under the template's `canvas` messages (see `CanvasTemplate`).
  */
+
+/**
+ * The templates' grid: wider than the canvas grid, so a connection between
+ * two neighbouring columns (1.5 cells apart) has room for its label on the
+ * line (spec 38a).
+ */
+export const TEMPLATE_GRID_X = GRID_X + 60
+const TEMPLATE_GRID_Y = GRID_Y
 
 /** A grid cell: `[column, row]`. */
 export type Cell = readonly [col: number, row: number]
@@ -54,7 +61,7 @@ export function component(
   return {
     id,
     type: CANVAS_NODE_TYPE,
-    position: { x: col * GRID_X - width / 2, y: row * GRID_Y - height / 2 },
+    position: { x: col * TEMPLATE_GRID_X - width / 2, y: row * TEMPLATE_GRID_Y - height / 2 },
     width,
     height,
     data: {
@@ -79,7 +86,7 @@ export function note(id: string, tone: NoteTone, [col, row]: Cell): NoteNode {
   return {
     id,
     type: CANVAS_NOTE_TYPE,
-    position: { x: col * GRID_X - TEMPLATE_NOTE_WIDTH / 2, y: row * GRID_Y },
+    position: { x: col * TEMPLATE_GRID_X - TEMPLATE_NOTE_WIDTH / 2, y: row * TEMPLATE_GRID_Y },
     width: TEMPLATE_NOTE_WIDTH,
     data: { text: id, tone },
   }
@@ -130,15 +137,15 @@ export function defineTemplate(
     if (!source || !target) {
       throw new Error(`Template ${meta.id}: unknown connection ${link.source} → ${link.target}`)
     }
-    // Components are still at the top level here, so positions are absolute.
-    const [sourceHandle, targetHandle] = facingSides(source, target)
+    // Both ends automatic (spec 50): they face each other and spread
+    // along shared sides, so lines never leave a node on one trunk.
     return {
       id: `${link.source}->${link.target}`,
       type: CANVAS_EDGE_TYPE,
       source: link.source,
       target: link.target,
-      sourceHandle,
-      targetHandle,
+      sourceHandle: null,
+      targetHandle: null,
       data: {
         label: link.label,
         flow: link.flow,

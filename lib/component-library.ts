@@ -1,3 +1,4 @@
+import { newElementFont } from "@/lib/canvas-fonts"
 import type { Point } from "@/lib/canvas-layout"
 import { createNodeId } from "@/lib/canvas-shapes"
 import { isComponentKind } from "@/lib/node-details"
@@ -9,6 +10,7 @@ import {
 import {
   TECHNOLOGIES,
   technologyOf,
+  type CloudProvider,
   type TechnologyDefinition,
 } from "@/lib/technologies"
 import { CANVAS_NODE_TYPE, type ComponentKind, type ComponentNode } from "@/types/canvas"
@@ -97,6 +99,7 @@ export function createComponentNode(
       shape: definition.shape,
       kind,
       ...(tech && { tech }),
+      ...newElementFont(),
     },
   }
 }
@@ -117,13 +120,25 @@ export function normalizeSearchText(text: string): string {
     .trim()
 }
 
+/** What finds a cloud provider's services ("aws", "azure", "gcp"…). */
+const PROVIDER_TERMS: Record<CloudProvider, readonly string[]> = {
+  aws: ["aws", "amazon web services"],
+  azure: ["azure", "microsoft azure"],
+  gcp: ["gcp", "google cloud"],
+}
+
 /** Normalized search terms of each item. */
 const ITEM_TERMS = new Map(
   ALL_ITEMS.map((item) => [
     item.id,
     (item.type === "kind"
       ? [...item.kind.keywords]
-      : [item.tech.name, item.tech.id, ...(item.tech.aliases ?? [])]
+      : [
+          item.tech.name,
+          item.tech.id,
+          ...(item.tech.aliases ?? []),
+          ...(item.tech.provider ? PROVIDER_TERMS[item.tech.provider] : []),
+        ]
     ).map(normalizeSearchText),
   ]),
 )

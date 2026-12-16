@@ -1,6 +1,6 @@
 import { isNoteTone, isZoneKind } from "@/lib/canvas-nodes"
 import { normalizeHierarchy, readHierarchy } from "@/lib/canvas-zones"
-import { edgeDetailsOf, parseEdgeDetails } from "@/lib/edge-details"
+import { edgeDetailsOf, isCanvasFont, parseEdgeDetails } from "@/lib/edge-details"
 import { nodeColorOf, toNodeColorName } from "@/lib/node-colors"
 import { nodeAppearanceOf, parseNodeAppearance } from "@/lib/node-appearance"
 import { nodeDetailsOf, parseNodeDetails } from "@/lib/node-details"
@@ -15,6 +15,7 @@ import {
   NODE_COLOR_NAMES,
   NODE_SHAPES,
   type CanvasEdge,
+  type CanvasFont,
   type CanvasNode,
   type CanvasSnapshot,
   type ComponentNode,
@@ -111,29 +112,45 @@ function parseNode(value: unknown): CanvasNode | null {
   const frame = parseNodeFrame(value)
   if (!frame) return null
   const data = value.data
+  const font = parseFont(data)
+  if (!font) return null
   switch (value.type) {
     case CANVAS_NODE_TYPE: {
       const parsed = parseComponentData(data)
-      return parsed && { ...frame, type: CANVAS_NODE_TYPE, data: parsed }
+      return parsed && { ...frame, type: CANVAS_NODE_TYPE, data: { ...parsed, ...font } }
     }
     case CANVAS_ZONE_TYPE: {
       const { label, zoneKind, color } = data
       if (typeof label !== "string" || label.length > MAX_ZONE_LABEL_LENGTH) return null
       if (!isZoneKind(zoneKind) || !isPaletteName(color)) return null
-      return { ...frame, type: CANVAS_ZONE_TYPE, data: { label, zoneKind, color } }
+      return { ...frame, type: CANVAS_ZONE_TYPE, data: { label, zoneKind, color, ...font } }
     }
     case CANVAS_NOTE_TYPE: {
       const { text, tone } = data
       if (!isNoteText(text) || !isNoteTone(tone)) return null
-      return { ...frame, type: CANVAS_NOTE_TYPE, data: { text, tone } }
+      return { ...frame, type: CANVAS_NOTE_TYPE, data: { text, tone, ...font } }
     }
     case CANVAS_TEXT_TYPE: {
       if (!isNoteText(data.text)) return null
-      return { ...frame, type: CANVAS_TEXT_TYPE, data: { text: data.text } }
+      return { ...frame, type: CANVAS_TEXT_TYPE, data: { text: data.text, ...font } }
     }
     default:
       return null
   }
+}
+
+/**
+ * The `font` of a node (spec 50): `{}` when absent, `{ font }` when known,
+ * null when invalid.
+ */
+function parseFont(data: JsonRecord): { font?: CanvasFont } | null {
+  if (data.font === undefined) return {}
+  return isCanvasFont(data.font) ? { font: data.font } : null
+}
+
+/** The `font` of a live node as saved: written only when known. */
+function fontOf(data: { font?: unknown }): { font?: CanvasFont } {
+  return isCanvasFont(data.font) ? { font: data.font } : {}
 }
 
 function optionalHandle(value: unknown): string | null | undefined {
@@ -228,6 +245,7 @@ function snapshotNode(node: CanvasNode): CanvasNode {
           label: node.data.label.slice(0, MAX_ZONE_LABEL_LENGTH),
           zoneKind: isZoneKind(node.data.zoneKind) ? node.data.zoneKind : "group",
           color: nodeColorOf(node.data.color),
+          ...fontOf(node.data),
         },
       }
     case CANVAS_NOTE_TYPE:
@@ -237,13 +255,14 @@ function snapshotNode(node: CanvasNode): CanvasNode {
         data: {
           text: node.data.text.slice(0, MAX_NOTE_TEXT_LENGTH),
           tone: isNoteTone(node.data.tone) ? node.data.tone : "info",
+          ...fontOf(node.data),
         },
       }
     case CANVAS_TEXT_TYPE:
       return {
         ...frame,
         type: CANVAS_TEXT_TYPE,
-        data: { text: node.data.text.slice(0, MAX_NOTE_TEXT_LENGTH) },
+        data: { text: node.data.text.slice(0, MAX_NOTE_TEXT_LENGTH), ...fontOf(node.data) },
       }
     default:
       return {
@@ -255,6 +274,7 @@ function snapshotNode(node: CanvasNode): CanvasNode {
           shape: node.data.shape,
           ...nodeDetailsOf(node.data),
           ...nodeAppearanceOf(node.data),
+          ...fontOf(node.data),
         },
       }
   }

@@ -41,6 +41,7 @@ import {
   type DesignIssues,
   type TouchedItems,
 } from "@/lib/design-review"
+import { parseEdgeAnchor } from "@/lib/edge-details"
 import { nodeColorOf } from "@/lib/node-colors"
 import { isComponentKind } from "@/lib/node-details"
 import {
@@ -52,6 +53,7 @@ import {
 import { findTechnology, technologyName, TECHNOLOGIES } from "@/lib/technologies"
 import {
   ARROW_HEADS,
+  CANVAS_FONTS,
   COMPONENT_KINDS,
   CANVAS_EDGE_TYPE,
   CANVAS_NODE_TYPE,
@@ -60,6 +62,7 @@ import {
   DEFAULT_NOTE_TONE,
   EDGE_FLOWS,
   EDGE_ROUTINGS,
+  EDGE_SIDES,
   EDGE_STROKES,
   MAX_EDGE_NOTE_LENGTH,
   MAX_EDGE_PROTOCOL_LENGTH,
@@ -74,10 +77,12 @@ import {
   ZONE_KINDS,
   type ArrowHead,
   type CanvasEdge,
+  type CanvasFont,
   type CanvasEdgeData,
   type CanvasNode,
   type ComponentKind,
   type ComponentNode,
+  type EdgeAnchor,
   type EdgeFlow,
   type EdgeRouting,
   type EdgeStroke,
@@ -428,6 +433,27 @@ const arrowheadsProperty: JSONSchema7 = {
     end: { type: "string", enum: [...ARROW_HEADS], description: "Head at the target end." },
   },
 }
+function anchorProperty(end: "source" | "target"): JSONSchema7 {
+  return {
+    anyOf: [
+      { type: "string", enum: ["auto"] },
+      {
+        type: "object",
+        properties: {
+          side: { type: "string", enum: [...EDGE_SIDES] },
+          at: { type: "number", minimum: 0, maximum: 1 },
+        },
+        required: ["side", "at"],
+      },
+    ],
+    description: `Optional, rarely needed: where the arrow attaches on the ${end} component, as { "side": "top" | "right" | "bottom" | "left", "at": 0–1 along that side, 0.5 = middle }, or "auto". Leave it out: ends are automatic by default, face the other component and spread along a shared side so arrows never overlap. Set it only to separate lines the automatic layout can't.`,
+  }
+}
+const fontProperty: JSONSchema7 = {
+  type: "string",
+  enum: [...CANVAS_FONTS],
+  description: "Optional font: hand (hand-drawn), normal or code. Leave it out so the canvas style decides.",
+}
 
 /**
  * A technology as stored: the catalog ID when the text names a catalog
@@ -460,6 +486,21 @@ interface EdgeFields {
   routing?: EdgeRouting
   stroke?: EdgeStroke
   arrowheads?: { start?: ArrowHead; end?: ArrowHead }
+  /** null makes the end automatic again. */
+  sourceAnchor?: EdgeAnchor | null
+  targetAnchor?: EdgeAnchor | null
+  font?: CanvasFont
+}
+
+function readAnchor(fields: Fields, key: "sourceAnchor" | "targetAnchor"): EdgeAnchor | null | undefined {
+  const value = fields[key]
+  if (value === undefined) return undefined
+  if (value === null || value === "auto") return null
+  const anchor = parseEdgeAnchor(value)
+  if (!anchor) {
+    throw new Error(`"${key}" must be "auto" or { "side": "${EDGE_SIDES.join('" | "')}", "at": a number from 0 to 1 }`)
+  }
+  return anchor
 }
 
 function readArrowheads(fields: Fields): EdgeFields["arrowheads"] {
@@ -483,6 +524,9 @@ function readEdgeFields(fields: Fields): EdgeFields {
     routing: readEnum<EdgeRouting>(fields, "routing", EDGE_ROUTINGS),
     stroke: readEnum<EdgeStroke>(fields, "stroke", EDGE_STROKES),
     arrowheads: readArrowheads(fields),
+    sourceAnchor: readAnchor(fields, "sourceAnchor"),
+    targetAnchor: readAnchor(fields, "targetAnchor"),
+    font: readEnum<CanvasFont>(fields, "font", CANVAS_FONTS),
   }
 }
 
@@ -510,6 +554,9 @@ function newEdgeData(args: EdgeFields): CanvasEdgeData {
         end: args.arrowheads.end ?? "arrow",
       },
     }),
+    ...(args.sourceAnchor && { sourceAnchor: args.sourceAnchor }),
+    ...(args.targetAnchor && { targetAnchor: args.targetAnchor }),
+    ...(args.font && { font: args.font }),
   }
 }
 
@@ -538,6 +585,10 @@ function edgeDataUpdate(existing: CanvasEdge, args: EdgeFields): Partial<CanvasE
         end: args.arrowheads.end ?? current?.end ?? "arrow",
       },
     }),
+    // null: the end becomes automatic again.
+    ...(args.sourceAnchor !== undefined && { sourceAnchor: args.sourceAnchor ?? undefined }),
+    ...(args.targetAnchor !== undefined && { targetAnchor: args.targetAnchor ?? undefined }),
+    ...(args.font && { font: args.font }),
   }
 }
 
@@ -553,14 +604,24 @@ function describeEdgeDetails(data: CanvasEdgeData | undefined): string {
     ...(data.arrowheads
       ? [`arrowheads ${data.arrowheads.start} → ${data.arrowheads.end}`]
       : []),
+    ...(data.sourceAnchor ? [`source end ${data.sourceAnchor.side} ${data.sourceAnchor.at}`] : []),
+    ...(data.targetAnchor ? [`target end ${data.targetAnchor.side} ${data.targetAnchor.at}`] : []),
+    ...(data.bend ? ["path shaped by the user"] : []),
+    ...(data.labelPosition ? ["label placed by the user"] : []),
+    ...(data.font ? [`font ${data.font}`] : []),
   ].join(", ")
 }
 
-/** Re-points every edge attached to `nodeId` at the sides facing its other end. */
+/**
+ * Re-points every edge attached to `nodeId` at the sides facing its other
+ * end. Only edges with stored handles (made before spec 50): automatic ends
+ * follow the nodes by themselves.
+ */
 function refreshEdgeHandles(flow: CanvasFlow, nodeId: string): void {
   const hierarchy = hierarchyOf(flow)
   for (const edge of flow.edges) {
     if (edge.source !== nodeId && edge.target !== nodeId) continue
+    if (!edge.sourceHandle && !edge.targetHandle) continue
     if (!componentOf(flow, edge.source) || !componentOf(flow, edge.target)) continue
     const [sourceHandle, targetHandle] = facingSides(
       absoluteBox(hierarchy, edge.source),
@@ -700,7 +761,7 @@ export async function applyDesignReview(
 ): Promise<DesignReviewOutcome> {
   let outcome: DesignReviewOutcome = {
     fixed: { overlaps: 0, zonesGrown: 0 },
-    issues: { unlabeledEdges: 0, overlaps: 0, zoneConflicts: 0 },
+    issues: { unlabeledEdges: 0, overlaps: 0, zoneConflicts: 0, overlappingLines: 0 },
     details: [],
   }
   await write((flow) => {
@@ -967,7 +1028,7 @@ export function createCanvasTools({
 
     updateNode: tool({
       description:
-        "Change an existing component's label, kind, tech, description, color and/or shape. An empty tech or description removes it. Changing the kind alone keeps the node's shape and color. Locked components cannot change.",
+        "Change an existing component's label, kind, tech, description, color, shape and/or font. An empty tech or description removes it. Changing the kind alone keeps the node's shape and color. Locked components cannot change.",
       inputSchema: input(
         {
           type: "object",
@@ -979,6 +1040,7 @@ export function createCanvasTools({
             description: descriptionProperty,
             color: colorProperty,
             shape: shapeProperty,
+            font: fontProperty,
           },
           required: ["id"],
         },
@@ -993,6 +1055,7 @@ export function createCanvasTools({
             description: readString(fields, "description", MAX_NODE_DESCRIPTION_LENGTH),
             color: readEnum<NodeColor>(fields, "color", COLOR_NAMES),
             shape: readEnum<NodeShape>(fields, "shape", NODE_SHAPES),
+            font: readEnum<CanvasFont>(fields, "font", CANVAS_FONTS),
           }
           if (
             update.label === undefined &&
@@ -1000,9 +1063,10 @@ export function createCanvasTools({
             update.tech === undefined &&
             update.description === undefined &&
             !update.color &&
-            !update.shape
+            !update.shape &&
+            !update.font
           ) {
-            throw new Error("Give at least one of label, kind, tech, description, color or shape")
+            throw new Error("Give at least one of label, kind, tech, description, color, shape or font")
           }
           return update
         },
@@ -1021,6 +1085,7 @@ export function createCanvasTools({
             }),
             ...(args.color && { color: args.color }),
             ...(args.shape && { shape: args.shape }),
+            ...(args.font && { font: args.font }),
           })
           tally.nodesUpdated += 1
           // Not added to `changes.nodes`: the final review may move what the
@@ -1089,6 +1154,9 @@ export function createCanvasTools({
             routing: routingProperty,
             stroke: strokeProperty,
             arrowheads: arrowheadsProperty,
+            sourceAnchor: anchorProperty("source"),
+            targetAnchor: anchorProperty("target"),
+            font: fontProperty,
           },
           required: ["source", "target", "label"],
         },
@@ -1132,14 +1200,14 @@ export function createCanvasTools({
             }
           }
 
-          const [sourceHandle, targetHandle] = facingSides(sourceBox, targetBox)
+          // Both ends automatic (spec 50): the canvas spreads them.
           const edge: CanvasEdge = {
             id: createEdgeId(),
             type: CANVAS_EDGE_TYPE,
             source: source.id,
             target: target.id,
-            sourceHandle,
-            targetHandle,
+            sourceHandle: null,
+            targetHandle: null,
             data: newEdgeData(args),
           }
           flow.addEdge(edge)
@@ -1151,7 +1219,7 @@ export function createCanvasTools({
 
     updateEdge: tool({
       description:
-        "Change an existing edge, chosen by its id or by its source and target: its action label, flow, protocol, note, routing, stroke or arrowheads. Only the fields you give change; an empty protocol or note removes it.",
+        "Change an existing edge, chosen by its id or by its source and target: its action label, flow, protocol, note, routing, stroke, arrowheads, ends or font. Only the fields you give change; an empty protocol or note removes it.",
       inputSchema: input(
         {
           type: "object",
@@ -1166,13 +1234,16 @@ export function createCanvasTools({
             routing: routingProperty,
             stroke: strokeProperty,
             arrowheads: arrowheadsProperty,
+            sourceAnchor: anchorProperty("source"),
+            targetAnchor: anchorProperty("target"),
+            font: fontProperty,
           },
         },
         (fields) => {
           const edgeFields = readEdgeFields(fields)
           if (!hasEdgeFields(edgeFields)) {
             throw new Error(
-              "Give at least one of label, flow, protocol, note, routing, stroke or arrowheads",
+              "Give at least one of label, flow, protocol, note, routing, stroke, arrowheads, sourceAnchor, targetAnchor or font",
             )
           }
           return { selector: readEdgeSelector(fields), ...edgeFields }

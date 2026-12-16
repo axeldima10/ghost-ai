@@ -33,17 +33,20 @@ import { PlayModeContext, usePlayMode } from "@/hooks/use-play-mode"
 import { useProjectActions } from "@/hooks/use-project-actions"
 import { useShareDialog } from "@/hooks/use-share-dialog"
 import { downloadDataUrl, exportFileName, type CanvasExportOptions } from "@/lib/canvas-export"
-import { computeFlows, type CanvasFlow } from "@/lib/canvas-flows"
+import type { CanvasFlow } from "@/lib/canvas-flows"
+import { playableFlows } from "@/lib/lessons"
 import { templateOf } from "@/lib/starter-templates"
 import { cn } from "@/lib/utils"
-import type { CanvasNode } from "@/types/canvas"
+import type { CanvasEdge, CanvasNode } from "@/types/canvas"
 import type { ProjectSummary } from "@/types/project"
 
-/** What the animated export offers when it opens (spec 47). */
+/** What the animated export offers when it opens (specs 47, 47c). */
 interface AnimationExport {
   flows: CanvasFlow[]
   nodes: CanvasNode[]
-  initialFlowId: string | null
+  edges: CanvasEdge[]
+  /** The story, lesson or path picked first (`exportIdOfFlow`, `lesson:<key>`). */
+  initialSourceId: string | null
 }
 
 interface WorkspaceShellProps {
@@ -81,6 +84,7 @@ export function WorkspaceShell({ project, isOwner }: WorkspaceShellProps) {
   const [isAnimationOpen, setIsAnimationOpen] = useState(false)
   const play = usePlayMode()
   const playButtonRef = useRef<HTMLButtonElement>(null)
+  const [isPlayMenuOpen, setIsPlayMenuOpen] = useState(false)
   const [aiRequest, setAiRequest] = useState<AiSidebarRequest | null>(null)
   const canvasRef = useRef<CollaborativeCanvasHandle>(null)
   const share = useShareDialog(project.id, isOwner)
@@ -126,13 +130,33 @@ export function WorkspaceShell({ project, isOwner }: WorkspaceShellProps) {
     setIsAiOpen(false)
   }, [])
 
-  // Play mode (spec 47): starts on a copy of the canvas as rendered now.
-  const { start: startPlayOn, exit: exitPlayMode, session: playSession } = play
-  const startPlay = useCallback(() => {
+  // Play mode (specs 47 and 47a): a request path or the lesson, on a copy
+  // of the canvas as rendered now.
+  const {
+    start: startPathOn,
+    startLesson: startLessonOn,
+    exit: exitPlayMode,
+    session: playSession,
+    availability,
+  } = play
+  const startPath = useCallback(() => {
     if (playSession) return
     const canvas = canvasRef.current?.getRenderedCanvas()
-    if (canvas) startPlayOn(canvas)
-  }, [playSession, startPlayOn])
+    if (canvas) startPathOn(canvas)
+  }, [playSession, startPathOn])
+
+  const startLesson = useCallback(() => {
+    if (playSession) return
+    const canvas = canvasRef.current?.getRenderedCanvas()
+    if (canvas) startLessonOn(canvas)
+  }, [playSession, startLessonOn])
+
+  const canPath = isCanvasReady && availability.flows && playSession === null
+  const canLesson = isCanvasReady && availability.lessons && playSession === null
+
+  const openPlayMenu = useCallback(() => {
+    if (canPath || canLesson) setIsPlayMenuOpen(true)
+  }, [canPath, canLesson])
 
   const exitPlay = useCallback(() => {
     exitPlayMode()
@@ -142,15 +166,20 @@ export function WorkspaceShell({ project, isOwner }: WorkspaceShellProps) {
 
   /** Opens the animated export, on play's copy while playing. */
   const openAnimationExport = useCallback(
-    (flowId: string | null = null) => {
+    (sourceId: string | null = null) => {
       if (playSession) {
-        setAnimationExport({ flows: playSession.flows, nodes: playSession.nodes, initialFlowId: flowId })
+        const flows =
+          playSession.kind === "path"
+            ? playSession.flows
+            : playableFlows(playSession.nodes, playSession.edges)
+        setAnimationExport({ flows, nodes: playSession.nodes, edges: playSession.edges, initialSourceId: sourceId })
       } else {
         const canvas = canvasRef.current?.getRenderedCanvas()
         setAnimationExport({
-          flows: canvas ? computeFlows(canvas.nodes, canvas.edges) : [],
+          flows: canvas ? playableFlows(canvas.nodes, canvas.edges) : [],
           nodes: canvas?.nodes ?? [],
-          initialFlowId: flowId,
+          edges: canvas?.edges ?? [],
+          initialSourceId: sourceId,
         })
       }
       setIsAnimationOpen(true)
@@ -164,9 +193,10 @@ export function WorkspaceShell({ project, isOwner }: WorkspaceShellProps) {
       toggleAi: () => (isAiOpen ? closeAi() : setIsAiOpen(true)),
       openTemplates: () => setIsTemplatesOpen(true),
       openShortcuts: () => setIsShortcutsOpen(true),
-      startPlay,
+      openPlayMenu,
+      startLesson,
     }),
-    [openAi, closeAi, isAiOpen, startPlay],
+    [openAi, closeAi, isAiOpen, openPlayMenu, startLesson],
   )
 
   const isPlaying = playSession !== null
@@ -216,16 +246,28 @@ export function WorkspaceShell({ project, isOwner }: WorkspaceShellProps) {
               onOpenTemplates={() => setIsTemplatesOpen(true)}
               onOpenPalette={() => setIsPaletteOpen(true)}
               onExport={() => setIsExportOpen(true)}
-              onPlay={startPlay}
-              canPlay={isCanvasReady && play.playable && !isPlaying}
+              onPlay={startPath}
+              canPlay={canPath}
+              onLesson={startLesson}
+              canLesson={canLesson}
               onExportAnimation={() => openAnimationExport()}
               className={SIDE_ISLAND}
             />
             <WorkspaceActionsIsland
               play={{
                 isPlaying,
-                unavailable: !isCanvasReady ? "loading" : play.playable ? null : "noFlow",
-                onToggle: isPlaying ? exitPlay : startPlay,
+                unavailable: !isCanvasReady
+                  ? "loading"
+                  : availability.flows || availability.lessons
+                    ? null
+                    : "noContent",
+                canLesson,
+                canPath,
+                menuOpen: isPlayMenuOpen,
+                onMenuOpenChange: setIsPlayMenuOpen,
+                onLesson: startLesson,
+                onPath: startPath,
+                onExit: exitPlay,
               }}
               playButtonRef={playButtonRef}
               onShare={share.open}
@@ -283,8 +325,10 @@ export function WorkspaceShell({ project, isOwner }: WorkspaceShellProps) {
           onOpenTemplates={() => setIsTemplatesOpen(true)}
           onOpenShortcuts={() => setIsShortcutsOpen(true)}
           onExport={() => setIsExportOpen(true)}
-          onPlay={startPlay}
-          canPlay={isCanvasReady && play.playable && !isPlaying}
+          onPlay={startPath}
+          canPlay={canPath}
+          onLesson={startLesson}
+          canLesson={canLesson}
           onExportAnimation={() => openAnimationExport()}
           onPlaceComponent={(placement) => canvasRef.current?.placeComponent(placement)}
           onPlaceZone={() => canvasRef.current?.placeZone()}
@@ -297,7 +341,8 @@ export function WorkspaceShell({ project, isOwner }: WorkspaceShellProps) {
           projectName={project.name}
           flows={animationExport?.flows ?? []}
           nodes={animationExport?.nodes ?? []}
-          initialFlowId={animationExport?.initialFlowId}
+          edges={animationExport?.edges ?? []}
+          initialSourceId={animationExport?.initialSourceId}
           capture={() => canvasRef.current?.captureFlowSource() ?? null}
         />
         <ProjectDialogs actions={projectActions} />

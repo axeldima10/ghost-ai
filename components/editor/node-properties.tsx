@@ -45,6 +45,7 @@ import {
   withNodeTextSize,
 } from "@/lib/selection-edits"
 import { COMPONENT_CATALOG } from "@/lib/system-components"
+import { TECH_ICONS } from "@/lib/generated/tech-icons"
 import { TECHNOLOGIES, technologyName, technologyOf } from "@/lib/technologies"
 import {
   DEFAULT_NODE_TEXT_SIZE,
@@ -156,7 +157,7 @@ export function NodeProperties({
       id: entry.id,
       label: entry.name,
       detail: tKinds(entry.kind),
-      icon: <ComponentIcon kind={entry.kind} tech={entry.id} brand />,
+      icon: <ComponentIcon kind={entry.kind} tech={entry.id} />,
     }))
     const none = { id: NONE_ID, label: t("tech.none") }
     return query || !tech ? options : [none, ...options]
@@ -167,7 +168,7 @@ export function NodeProperties({
   const techCurrent = tech
     ? {
         label: technologyName(tech),
-        icon: techEntry?.logo ? <ComponentIcon kind={techEntry.kind} tech={tech} brand /> : undefined,
+        icon: techEntry && (techEntry.logo || TECH_ICONS[techEntry.id]) ? <ComponentIcon kind={techEntry.kind} tech={tech} /> : undefined,
       }
     : null
 
