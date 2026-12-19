@@ -41,7 +41,9 @@ import {
   type DesignIssues,
   type TouchedItems,
 } from "@/lib/design-review"
+import { ICON_NODE_SIZE } from "@/lib/canvas-shapes"
 import { parseEdgeAnchor } from "@/lib/edge-details"
+import { isVagueLabel } from "@/lib/request-label"
 import { nodeColorOf } from "@/lib/node-colors"
 import { isComponentKind } from "@/lib/node-details"
 import {
@@ -398,7 +400,7 @@ const labelProperty: JSONSchema7 = {
 const edgeLabelProperty: JSONSchema7 = {
   type: "string",
   description:
-    "The action, as a short verb phrase (\"writes orders\", \"publishes OrderPlaced\"). Not the protocol, which has its own field.",
+    "The concrete request or message that travels, in its protocol's own words, never translated: \"POST /api/links\", \"ReserveRange\", \"INSERT links\", \"GET url:{code}\", \"OrderPlaced\", \"message.send\". Two at most, joined with \" · \". Never a loose verb (\"reads\", \"calls the API\"), and not the protocol, which has its own field.",
 }
 const flowProperty: JSONSchema7 = {
   type: "string",
@@ -412,7 +414,7 @@ const protocolProperty: JSONSchema7 = {
 }
 const edgeNoteProperty: JSONSchema7 = {
   type: "string",
-  description: `Optional small figure or condition ("≈ 12 ms", "5k req/s", "only on a miss"), at most ${MAX_EDGE_NOTE_LENGTH} characters.`,
+  description: `What the request means, in the user's language ("creates a short link"), or a figure or condition ("≈ 12 ms", "only on a miss"), at most ${MAX_EDGE_NOTE_LENGTH} characters.`,
 }
 const routingProperty: JSONSchema7 = {
   type: "string",
@@ -761,7 +763,7 @@ export async function applyDesignReview(
 ): Promise<DesignReviewOutcome> {
   let outcome: DesignReviewOutcome = {
     fixed: { overlaps: 0, zonesGrown: 0 },
-    issues: { unlabeledEdges: 0, overlaps: 0, zoneConflicts: 0, overlappingLines: 0 },
+    issues: { unlabeledEdges: 0, vagueLabels: 0, overlaps: 0, zoneConflicts: 0, overlappingLines: 0 },
     details: [],
   }
   await write((flow) => {
@@ -856,8 +858,8 @@ export function createCanvasTools({
           const color = readEnum<NodeColor>(fields, "color", COLOR_NAMES) ?? definition?.color
           if (!shape) throw new Error('"shape" is required when no kind is given')
           if (!color) throw new Error('"color" is required when no kind is given')
-          // The kind's default size only applies with its own shape.
-          const defaultSize = definition?.shape === shape ? definition.size : undefined
+          // A component with its kind's own shape is drawn as its icon.
+          const defaultSize = definition?.shape === shape ? ICON_NODE_SIZE : undefined
           return {
             id,
             label: requireString(fields, "label", MAX_LABEL_LENGTH),
@@ -869,6 +871,7 @@ export function createCanvasTools({
             color,
             x: requireNumber(fields, "x"),
             y: requireNumber(fields, "y"),
+            display: defaultSize && ("icon" as const),
             width: readNumber(fields, "width") ?? defaultSize?.width,
             height: readNumber(fields, "height") ?? defaultSize?.height,
           }
@@ -879,7 +882,11 @@ export function createCanvasTools({
           if (flow.getNode(args.id)) {
             return { outcome: refused(`A node with id "${args.id}" already exists; pick another id.`) }
           }
-          const size = normalizeSize(args.shape, args.width, args.height)
+          // The icon's size is not on the snapping grid: kept as it is.
+          const size =
+            args.display && args.width === ICON_NODE_SIZE.width && args.height === ICON_NODE_SIZE.height
+              ? ICON_NODE_SIZE
+              : normalizeSize(args.shape, args.width, args.height)
           const position = findFreePosition(
             topLeftFromCenter({ x: args.x, y: args.y }, size),
             size,
@@ -897,6 +904,7 @@ export function createCanvasTools({
               ...(args.kind && { kind: args.kind }),
               ...(args.tech && { tech: args.tech }),
               ...(args.description && { description: args.description }),
+              ...(args.display && { display: args.display }),
             },
           }
           flow.addNode(node)
@@ -1195,7 +1203,7 @@ export function createCanvasTools({
           if (!args.label) {
             return {
               outcome: refused(
-                'A new edge needs "label": the action, as a short verb phrase ("writes orders").',
+                'A new edge needs "label": the request that travels ("POST /orders", "INSERT orders", "OrderPlaced").',
               ),
             }
           }
@@ -1213,7 +1221,10 @@ export function createCanvasTools({
           flow.addEdge(edge)
           tally.edgesAdded += 1
           changes.edges.add(edge.id)
-          return { outcome: done(`Added edge "${edge.id}" from "${source.id}" to "${target.id}".`), focus }
+          const vague = isVagueLabel(args.label, edge.data?.flow)
+            ? ` Its label is vague: use updateEdge to name the request that travels ("POST /orders", "INSERT orders", "OrderPlaced") and move the sentence to the note.`
+            : ""
+          return { outcome: done(`Added edge "${edge.id}" from "${source.id}" to "${target.id}".${vague}`), focus }
         }),
     }),
 

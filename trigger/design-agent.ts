@@ -103,6 +103,7 @@ function describeTally(tally: DesignTally): string {
 function describeIssues(issues: DesignIssues): string {
   const parts: [number, string][] = [
     [issues.unlabeledEdges, "connection(s) without an action"],
+    [issues.vagueLabels, "connection(s) with a vague label"],
     [issues.overlaps, "overlap(s)"],
     [issues.zoneConflicts, "zone conflict(s)"],
     [issues.overlappingLines, "pair(s) of connections drawn on top of each other"],

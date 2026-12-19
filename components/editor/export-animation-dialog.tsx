@@ -200,7 +200,7 @@ export function ExportAnimationDialog({
 
   function sourceName(option: Source): string {
     if (option.kind === "lesson")
-      return lessonTextsOf(tAll, option.lesson).lessonName;
+      return lessonTextsOf(tAll, option.lesson, nodes).lessonName;
     if (option.kind === "path") return names.flowName(option.flow);
     const name = templateText(option.messageKey, "name");
     const same = sources.filter(
@@ -292,7 +292,7 @@ export function ExportAnimationDialog({
 
     if (option.kind === "lesson") {
       const { lesson } = option;
-      const lessonTexts = lessonTextsOf(tAll, lesson);
+      const lessonTexts = lessonTextsOf(tAll, lesson, nodes);
       const stepTexts = lesson.steps.map((step) => lessonTexts.stepText(step));
       const edgeFlow = new Map(edges.map((edge) => [edge.id, edge.data?.flow]));
       const story = storyFromLesson(

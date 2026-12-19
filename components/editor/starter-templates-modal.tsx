@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ComponentType, type RefObjec
 
 import {
   ArrowLeft,
+  ArrowRight,
   Check,
   Plus,
   Replace,
@@ -17,15 +18,20 @@ import { useTranslations } from "next-intl"
 import type { TemplateImportMode } from "@/components/editor/collaborative-canvas"
 import { EditorDialog, dialogPrimaryAction } from "@/components/editor/editor-dialog"
 import { TemplatePreview } from "@/components/editor/template-preview"
+import { previewIcon, TemplateStackStep } from "@/components/editor/template-stack-step"
 import { Button } from "@/components/ui/button"
 import { normalizeSearchText } from "@/lib/component-library"
 import {
+  applyStack,
   CANVAS_TEMPLATES,
   TEMPLATE_CATEGORIES,
   TEMPLATE_LEARN_KEYS,
+  readRememberedStack,
+  rememberStack,
   type CanvasTemplate,
   type TemplateCategory,
   type TemplateLevel,
+  type TemplateStack,
 } from "@/lib/starter-templates"
 import { cn } from "@/lib/utils"
 
@@ -54,8 +60,9 @@ const chipClass =
 /**
  * The starter template gallery (spec 42): category chips and a search field
  * over cards (preview, name, one-line description, level). Choosing a card
- * opens a larger preview with what the template teaches and two actions:
- * replace the canvas, or add the template to the right of what is there.
+ * opens a larger preview with what the template teaches and two actions: add
+ * it at once in its recommended stack, or choose a stack first (spec 51) and
+ * then replace the canvas or add the template to the right of what is there.
  */
 export function StarterTemplatesModal({
   open,
@@ -66,6 +73,8 @@ export function StarterTemplatesModal({
   const [query, setQuery] = useState("")
   const [category, setCategory] = useState<CategoryFilter>("all")
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  // The stack step (spec 51), open while a stack is being chosen.
+  const [stack, setStack] = useState<TemplateStack | null>(null)
   const [hasImportError, setHasImportError] = useState(false)
   const backRef = useRef<HTMLButtonElement>(null)
   const cardRefs = useRef(new Map<string, HTMLButtonElement>())
@@ -98,18 +107,24 @@ export function StarterTemplatesModal({
     .map(({ template }) => template)
   const selected = CANVAS_TEMPLATES.find((template) => template.id === selectedId) ?? null
 
+  const stepOpen = stack !== null
+
   useEffect(() => {
+    if (stepOpen) return
     if (selectedId) {
       backRef.current?.focus()
     } else if (returnFocusId.current) {
       cardRefs.current.get(returnFocusId.current)?.focus()
       returnFocusId.current = null
     }
-  }, [selectedId])
+  }, [selectedId, stepOpen])
 
   function handleOpenChange(next: boolean) {
     setHasImportError(false)
-    if (!next) setSelectedId(null)
+    if (!next) {
+      setSelectedId(null)
+      setStack(null)
+    }
     onOpenChange(next)
   }
 
@@ -119,6 +134,16 @@ export function StarterTemplatesModal({
     } else {
       setHasImportError(true)
     }
+  }
+
+  /** Imports the template in the chosen stack, and starts from it next time. */
+  function handleImportWithStack(
+    template: CanvasTemplate,
+    chosen: TemplateStack,
+    mode: TemplateImportMode,
+  ) {
+    rememberStack(chosen)
+    handleImport(applyStack(template, chosen), mode)
   }
 
   function showDetails(template: CanvasTemplate) {
@@ -136,22 +161,43 @@ export function StarterTemplatesModal({
     <EditorDialog
       open={open}
       onOpenChange={handleOpenChange}
-      title={t("title")}
-      description={t("description")}
+      title={stack ? t("stack.title") : t("title")}
+      description={stack ? t("stack.description") : t("description")}
       contentClassName="sm:max-w-4xl"
       footer={
-        selected && (
+        selected &&
+        (stack ? (
           <>
-            <Button variant="outline" onClick={() => handleImport(selected, "append")}>
-              <Plus />
-              {t("add")}
-            </Button>
-            <Button className={dialogPrimaryAction} onClick={() => handleImport(selected, "replace")}>
+            <Button
+              variant="outline"
+              onClick={() => handleImportWithStack(selected, stack, "replace")}
+            >
               <Replace />
               {t("replace")}
             </Button>
+            <Button
+              className={dialogPrimaryAction}
+              onClick={() => handleImportWithStack(selected, stack, "append")}
+            >
+              <Plus />
+              {t("add")}
+            </Button>
           </>
-        )
+        ) : (
+          <>
+            <Button variant="outline" onClick={() => handleImport(selected, "append")}>
+              <Plus />
+              {t("useRecommended")}
+            </Button>
+            <Button
+              className={dialogPrimaryAction}
+              onClick={() => setStack(readRememberedStack() ?? selected.stack)}
+            >
+              {t("use")}
+              <ArrowRight />
+            </Button>
+          </>
+        ))
       }
     >
       {hasImportError && (
@@ -159,7 +205,14 @@ export function StarterTemplatesModal({
           {t("notReady")}
         </p>
       )}
-      {selected ? (
+      {selected && stack ? (
+        <TemplateStackStep
+          template={selected}
+          stack={stack}
+          onChange={setStack}
+          onBack={() => setStack(null)}
+        />
+      ) : selected ? (
         <TemplateDetails template={selected} backRef={backRef} onBack={showGallery} />
       ) : (
         <div className="flex min-h-0 flex-col gap-3">
@@ -217,7 +270,7 @@ export function StarterTemplatesModal({
                       aria-label={t("openNamed", { name })}
                       className="card-lift group flex h-full w-full flex-col gap-3 rounded-2xl border border-surface-border bg-surface p-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                     >
-                      <TemplatePreview diagram={template} />
+                      <TemplatePreview diagram={template} renderIcon={previewIcon} />
                       <span className="flex flex-1 flex-col gap-1 px-0.5">
                         <span className="text-sm font-medium text-copy-primary">{name}</span>
                         <span className="line-clamp-2 text-xs text-copy-muted">
@@ -273,7 +326,12 @@ function TemplateDetails({
         {t("back")}
       </button>
       <div className="grid gap-5 md:grid-cols-[3fr_2fr]">
-        <TemplatePreview diagram={template} label={t("preview", { name })} className="bg-surface" />
+        <TemplatePreview
+          diagram={template}
+          label={t("preview", { name })}
+          renderIcon={previewIcon}
+          className="bg-surface"
+        />
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
             <h3 className="text-base font-semibold tracking-tight text-copy-primary">{name}</h3>

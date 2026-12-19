@@ -36,6 +36,9 @@ import { lessonFrameAt, type LessonTag, type ResolvedLesson } from "@/lib/lesson
 import { cn } from "@/lib/utils"
 import type { CanvasEdge, CanvasNode } from "@/types/canvas"
 
+/** Before play starts; one value, so the texts are not rebuilt. */
+const NO_NODES: readonly CanvasNode[] = []
+
 /** Width of the lesson panel on md+ screens (`w-96`), in pixels. */
 const PANEL_WIDTH = 384
 
@@ -85,7 +88,7 @@ function LessonOverlay({
 }) {
   const t = useTranslations("lesson")
   const reactFlow = useReactFlow<CanvasNode, CanvasEdge>()
-  const texts = useLessonTexts(lesson)
+  const texts = useLessonTexts(lesson, play.session?.nodes ?? NO_NODES)
   const { stepIndex, reducedMotion, replayCount } = play
   const total = lesson.steps.length
   const step = lesson.steps[stepIndex] ?? lesson.steps[0]

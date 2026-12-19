@@ -149,6 +149,7 @@ function score(
     unfixed:
       [
         issues.unlabeledEdges && `${issues.unlabeledEdges} unlabeled`,
+        issues.vagueLabels && `${issues.vagueLabels} vague labels`,
         issues.overlaps && `${issues.overlaps} overlaps`,
         issues.zoneConflicts && `${issues.zoneConflicts} zone conflicts`,
         issues.overlappingLines && `${issues.overlappingLines} overlapping lines`,

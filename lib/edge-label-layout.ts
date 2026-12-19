@@ -57,7 +57,7 @@ export interface LabelPlacement {
  * The widest a connection label (its pill, and its note) is drawn, in
  * pixels; longer text is cut with "…" (spec 38a).
  */
-export const EDGE_LABEL_MAX_WIDTH = 220
+export const EDGE_LABEL_MAX_WIDTH = 280
 
 /** Room kept clear on each side of a label on its line, and around boxes. */
 const LINE_MARGIN = 12

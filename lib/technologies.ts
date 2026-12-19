@@ -218,6 +218,10 @@ export const TECHNOLOGIES: readonly TechnologyDefinition[] = [
   { id: "gke", name: "GKE", kind: "container", provider: "gcp", aliases: ["google kubernetes engine"] },
   { id: "cloud-sql", name: "Cloud SQL", kind: "sql-database", provider: "gcp" },
   { id: "memorystore", name: "Memorystore", kind: "cache", provider: "gcp" },
+  { id: "gcp-api-gateway", name: "Cloud API Gateway", kind: "api-gateway", provider: "gcp" },
+  { id: "gcp-secret-manager", name: "Secret Manager", kind: "secrets-manager", provider: "gcp" },
+  { id: "cloud-monitoring", name: "Cloud Monitoring", kind: "monitoring", provider: "gcp", aliases: ["stackdriver"] },
+  { id: "identity-platform", name: "Identity Platform", kind: "auth-provider", provider: "gcp" },
 ]
 
 const TECHNOLOGIES_BY_ID = new Map(TECHNOLOGIES.map((tech) => [tech.id, tech]))
