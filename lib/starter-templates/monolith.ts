@@ -11,16 +11,17 @@ export const monolith = defineTemplate(
     category: "starting-point",
     level: "beginner",
     tags: ["databases", "scaling"],
+    stack: { cloud: "agnostic", language: "nodejs", web: "react", mobile: "ios", data: "relational" },
   },
   {
     components: [
-      component("browser", "web-app", [0, 1]),
-      component("app", "service", [2, 1], { detail: true }),
-      component("database", "sql-database", [4, 1], { tech: "postgresql" }),
+      component("browser", "web-app", [0, 1], { slot: "web" }),
+      component("app", "service", [2, 1], { slot: "service", detail: true }),
+      component("database", "sql-database", [4, 1], { slot: "relationalStore" }),
     ],
     links: [
-      { source: "browser", target: "app", label: "loadsPages", flow: "sync", protocol: "https" },
-      { source: "app", target: "database", label: "readsAndWrites", flow: "sync", protocol: "sql", note: "pooledNote" },
+      { source: "browser", target: "app", request: "GET /* · POST /api/*", note: "loadsPages", flow: "sync", protocol: "https" },
+      { source: "app", target: "database", request: "SELECT tasks · UPDATE tasks", note: "pooledNote", flow: "sync", protocol: "sql" },
     ],
     zones: [{ id: "region", zoneKind: "region", members: ["app", "database"], color: "blue" }],
     notes: [

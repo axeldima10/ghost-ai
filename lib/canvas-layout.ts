@@ -12,7 +12,7 @@ import type { NodeShape } from "@/types/canvas"
 
 /** Distance between grid cell centers, in canvas units. */
 export const GRID_X = 240
-export const GRID_Y = 160
+export const GRID_Y = 200
 
 /** Positions and sizes snap to multiples of this. */
 export const SNAP_STEP = 20

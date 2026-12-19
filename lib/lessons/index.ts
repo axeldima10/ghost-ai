@@ -14,5 +14,6 @@ export {
   type ResolvedLesson,
   type ResolvedLessonStep,
 } from "@/lib/lessons/match"
+export { hopMessage, lessonTechnologies, type HopMessage, type TechnologyNode } from "@/lib/lessons/technologies"
 export { TEMPLATE_SCENARIOS } from "@/lib/lessons/scenarios"
 export { findScenarioFlows, playableFlows } from "@/lib/lessons/flows"

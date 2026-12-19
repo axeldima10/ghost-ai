@@ -14,6 +14,9 @@
  * its IDs and classes prefixed per icon, then checked: no scripts, event
  * handlers, foreign objects, images or external references.
  *
+ * A cloud service whose package is not in the folder keeps the icon
+ * generated before, so adding one service needs only its vendor's package.
+ *
  *   npx tsx scripts/generate-tech-icons.ts <folder with the cloud packages>
  */
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
@@ -23,6 +26,7 @@ import logos from "@iconify-json/logos/icons.json"
 import { optimize } from "svgo"
 
 import { contrastRatio } from "@/lib/brand-colors"
+import { TECH_ICONS } from "@/lib/generated/tech-icons"
 import { TECHNOLOGIES } from "@/lib/technologies"
 
 /** SVG Logos icon of each technology. */
@@ -135,6 +139,10 @@ const CLOUD_FILES: Record<string, string> = {
   firestore: "firestore.svg",
   memorystore: "memorystore.svg",
   "google-pubsub": "pubsub.svg",
+  "gcp-api-gateway": "cloud_api_gateway.svg",
+  "gcp-secret-manager": "secret_manager.svg",
+  "cloud-monitoring": "cloud_monitoring.svg",
+  "identity-platform": "identity_platform.svg",
 }
 
 /** Where each icon comes from, with its terms (also in `THIRD_PARTY_NOTICES.md`). */
@@ -211,6 +219,12 @@ for (const tech of TECHNOLOGIES) {
   if (tech.provider) {
     const file = CLOUD_FILES[tech.id]
     const path = file ? cloudFiles.get(file) : undefined
+    const existing = TECH_ICONS[tech.id]
+    if (!path && file && existing) {
+      // Its package was not given this time: the icon generated before stays.
+      out[tech.id] = { ...existing }
+      continue
+    }
     if (!path) throw new Error(`${tech.id}: official icon ${file ?? "(none mapped)"} not found`)
     svg = readFileSync(path, "utf8")
     source = tech.provider
@@ -229,8 +243,9 @@ for (const tech of TECHNOLOGIES) {
   }
   if (!svg || !source) continue
   const { viewBox, body } = clean(svg, `ti-${tech.id}`)
-  const main = mainColor(body)
-  const badge = main !== null && contrastRatio(main, DARK_REFERENCE) < 3
+  // A shape without a color is black.
+  const main = mainColor(body) ?? "#000000"
+  const badge = contrastRatio(main, DARK_REFERENCE) < 3
   out[tech.id] = { viewBox, body, source, badge }
 }
 

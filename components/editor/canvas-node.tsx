@@ -92,7 +92,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
  * technology's logo when it has one), a subtitle (the technology's name, or
  * else its description) and, while unnamed, the kind's name as its label;
  * external kinds get a dashed outline. Logos take their brand color in the
- * Clean style (monochrome in Sketch). A component may be shown as an icon
+ * both styles (a kind's own icon is outlined in Sketch). A component may be shown as an icon
  * (37a): a tile with a large icon, the label underneath.
  * Double-click the node, or press Enter while it is the only selection, to
  * edit its label. Label and size changes go through React Flow's node

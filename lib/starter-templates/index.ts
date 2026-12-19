@@ -9,8 +9,10 @@ import { urlShortener } from "@/lib/starter-templates/url-shortener"
 import { videoStreaming } from "@/lib/starter-templates/video-streaming"
 
 export * from "@/lib/starter-templates/types"
+export * from "@/lib/starter-templates/stacks"
+export { applyStack } from "@/lib/starter-templates/apply-stack"
 export { instantiateTemplate, placeBeside } from "@/lib/starter-templates/instantiate"
-export { localizeTemplate, type TemplateText } from "@/lib/starter-templates/localize"
+export { localizeTemplate, templateTechnologies, type TemplateText } from "@/lib/starter-templates/localize"
 
 /** The starter templates (spec 42), in gallery order. */
 export const CANVAS_TEMPLATES: readonly CanvasTemplate[] = [

@@ -29,6 +29,7 @@ const TALLY_PARTS = [
  */
 const ISSUE_PARTS = [
   ["unlabeledEdges", "unlabeledEdges"],
+  ["vagueLabels", "vagueLabels"],
   ["overlaps", "overlaps"],
   ["zoneConflicts", "zoneConflicts"],
   ["overlappingLines", "overlappingLines"],

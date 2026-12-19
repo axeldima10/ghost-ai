@@ -1,4 +1,5 @@
-import type { CanvasSnapshot } from "@/types/canvas"
+import type { DialectText, TemplateSlot, TemplateStack } from "@/lib/starter-templates/stacks"
+import type { CanvasSnapshot, EdgeArrowheads, EdgeFlow } from "@/types/canvas"
 
 /** Gallery sections, in display order (`editor.templates.categories.<id>`). */
 export const TEMPLATE_CATEGORIES = ["interview", "infrastructure", "starting-point"] as const
@@ -45,16 +46,46 @@ export const TEMPLATE_LEARN_KEYS = ["learn1", "learn2", "learn3"] as const
 
 /**
  * A real architecture the user can start from or add to a canvas (spec 42).
- * Its nodes and edges follow the canvas schema, but every text in them
- * (component labels and descriptions, zone titles, notes, connection actions
- * and notes) is a message key under `editor.templates.items.<messageKey>.canvas`:
+ * Its nodes and edges follow the canvas schema, but every sentence in them
+ * (component labels and descriptions, zone titles, notes, connection notes)
+ * is a message key under `editor.templates.items.<messageKey>.canvas`:
  * `localizeTemplate` turns it into canvas content in the user's language.
- * Technologies and protocols are catalog IDs and are never translated.
+ * Technologies, protocols and connection labels (the request that travels,
+ * spec 51) are never translated. The nodes and edges are in the recommended
+ * stack; `applyStack` gives them in another one.
  */
 export interface CanvasTemplate extends CanvasSnapshot {
+  /** The recommended stack (why: `editor.templates.stack.reasons.<messageKey>`). */
+  stack: TemplateStack
+  /** Replaceable components: node ID → slot. */
+  slots: Readonly<Record<string, TemplateSlot>>
+  /** The connections as declared, for `applyStack`. */
+  links: readonly Link[]
   id: string
   messageKey: TemplateMessageKey
   category: TemplateCategory
   level: TemplateLevel
   tags: readonly TemplateTag[]
+}
+
+/** A connection: the request that travels, what it means, how and over what. */
+export interface Link {
+  source: string
+  target: string
+  /**
+   * The concrete request or message, in its protocol's own words, the same
+   * in every language ("POST /api/links", "ClickRecorded"); one variant per
+   * dialect when the store decides its wording. At most two, joined by " · ".
+   */
+  request: string | DialectText
+  /** Message key of the sentence under it ("creates a short link"). */
+  note: string
+  flow: EdgeFlow
+  /**
+   * Protocol preset ID (`lib/edge-protocols.ts`) or a short name. Left out
+   * when it follows the store or broker at either end.
+   */
+  protocol?: string
+  /** Arrowheads, when the flow's default is not what the diagram means. */
+  arrowheads?: EdgeArrowheads
 }

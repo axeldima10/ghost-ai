@@ -1,20 +1,27 @@
+import type { ReactNode } from "react"
+
 import {
   SVG_SHAPE_DETAILS,
   SVG_SHAPE_PATHS,
 } from "@/components/editor/node-shape"
-import { isNetworkZone, isNoteNode, isTextNode, isZoneNode } from "@/lib/canvas-nodes"
+import { isComponentNode, isNetworkZone, isNoteNode, isTextNode, isZoneNode } from "@/lib/canvas-nodes"
 import { readHierarchy, sizeOf } from "@/lib/canvas-zones"
 import { edgeArrowheadsOf, edgeStrokeOf } from "@/lib/edge-style"
 import { nodeColorOf, nodePalette } from "@/lib/node-colors"
 import { noteColors } from "@/lib/note-tones"
 import { componentKindOf } from "@/lib/system-components"
 import { cn } from "@/lib/utils"
-import type { CanvasSnapshot, ComponentNode, EdgeStroke } from "@/types/canvas"
+import type { CanvasNode, CanvasSnapshot, ComponentNode, EdgeStroke } from "@/types/canvas"
 
 /** Fixed preview viewport, in SVG units. */
 const PREVIEW_WIDTH = 320
 const PREVIEW_HEIGHT = 180
 const PREVIEW_PADDING = 16
+
+/** Whether a node is drawn as an icon tile (37a). */
+function isShownAsIcon(node: CanvasNode): boolean {
+  return isComponentNode(node) && node.data.display === "icon" && node.data.kind !== undefined
+}
 
 interface Box {
   x: number
@@ -106,7 +113,25 @@ const PREVIEW_DASHES: Record<EdgeStroke, string | undefined> = {
   dotted: "1 2.5",
 }
 
-function PreviewNode({ node, box }: { node: ComponentNode; box: Box }) {
+/** Side of the icon box `renderIcon` draws in. */
+const PREVIEW_ICON_SIZE = 16
+
+/** The tile of a component shown as an icon: a centered square. */
+function tileOf(box: Box): Box {
+  const side = Math.min(box.width, box.height) * 0.75
+  const center = centerOf(box)
+  return { x: center.x - side / 2, y: center.y - side / 2, width: side, height: side }
+}
+
+function PreviewNode({
+  node,
+  box,
+  renderIcon,
+}: {
+  node: ComponentNode
+  box: Box
+  renderIcon?: (node: ComponentNode) => ReactNode
+}) {
   const { x, y, width, height } = box
   const { shape, kind } = node.data
   // Palette colors are CSS variables: they go in `style`, which follows the
@@ -118,6 +143,23 @@ function PreviewNode({ node, box }: { node: ComponentNode; box: Box }) {
     vectorEffect: "non-scaling-stroke" as const,
     // Services run by someone else have a dashed outline, as on the canvas.
     strokeDasharray: kind && componentKindOf(kind).dashed ? PREVIEW_DASHES.dashed : undefined,
+  }
+
+  if (isShownAsIcon(node)) {
+    const iconSide = width * 0.62
+    const inset = (width - iconSide) / 2
+    return (
+      <>
+        <rect x={x} y={y} width={width} height={height} rx={width * 0.2} {...common} />
+        {renderIcon && (
+          <g
+            transform={`translate(${x + inset} ${y + inset}) scale(${iconSide / PREVIEW_ICON_SIZE})`}
+          >
+            {renderIcon(node)}
+          </g>
+        )}
+      </>
+    )
   }
 
   switch (shape) {
@@ -172,7 +214,7 @@ function PreviewNode({ node, box }: { node: ComponentNode; box: Box }) {
 /**
  * A static picture of a diagram (a starter template or a saved canvas):
  * zones as faint rounded frames (dashed for network boundaries), components
- * drawn with their kind's shape and color (dashed outline for external
+ * drawn as their icon tile or their kind's shape and color (dashed outline for external
  * services), notes as small tone-colored cards, free text as a faint bar,
  * connections as straight lines between outlines with their flow's stroke
  * (dashed for async, dotted for replication) and arrowheads, scaled to fit a
@@ -181,15 +223,26 @@ function PreviewNode({ node, box }: { node: ComponentNode; box: Box }) {
 export function TemplatePreview({
   diagram,
   label,
+  renderIcon,
   className,
 }: {
   diagram: CanvasSnapshot
+  /**
+   * Draws a component's icon in a 16 × 16 SVG box. Left out where the icons
+   * would only weigh (the home page): tiles then show their color alone.
+   */
+  renderIcon?: (node: ComponentNode) => ReactNode
   /** Accessible name of the picture; without one it is decorative. */
   label?: string
   className?: string
 }) {
   const boxes = boxesOf(diagram)
   const bounds = boundsOf([...boxes.values()])
+  // Components shown as icons are their tile: lines end at its border.
+  for (const node of diagram.nodes) {
+    const box = boxes.get(node.id)
+    if (box && isShownAsIcon(node)) boxes.set(node.id, tileOf(box))
+  }
   const boxOf = (id: string): Box => boxes.get(id) ?? { x: 0, y: 0, width: 0, height: 0 }
   const scale = Math.min(
     (PREVIEW_WIDTH - PREVIEW_PADDING * 2) / bounds.width,
@@ -291,7 +344,7 @@ export function TemplatePreview({
               />
             )
           }
-          return <PreviewNode key={node.id} node={node} box={box} />
+          return <PreviewNode key={node.id} node={node} box={box} renderIcon={renderIcon} />
         })}
       </g>
     </svg>

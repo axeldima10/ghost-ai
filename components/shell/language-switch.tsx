@@ -9,6 +9,8 @@ import { LOCALE_LABELS, LOCALES } from "@/lib/i18n/config"
 import { cn } from "@/lib/utils"
 
 interface LanguageSwitchProps {
+  /** Shows the language codes ("EN", "FR"); the names stay for assistive tech. */
+  compact?: boolean
   className?: string
 }
 
@@ -16,7 +18,7 @@ interface LanguageSwitchProps {
  * English / Français segmented control (a radio group). Each language is
  * written in itself, never as a flag.
  */
-export function LanguageSwitch({ className }: LanguageSwitchProps) {
+export function LanguageSwitch({ compact = false, className }: LanguageSwitchProps) {
   const t = useTranslations("common")
   const current = useLocale()
   const { switchLocale, isPending } = useSwitchLocale()
@@ -60,17 +62,20 @@ export function LanguageSwitch({ className }: LanguageSwitchProps) {
             lang={locale}
             tabIndex={checked ? 0 : -1}
             data-locale={locale}
+            aria-label={compact ? LOCALE_LABELS[locale] : undefined}
+            title={compact ? LOCALE_LABELS[locale] : undefined}
             onClick={() => {
               if (!checked) switchLocale(locale)
             }}
             className={cn(
-              "inline-flex h-7 items-center rounded-lg px-2.5 text-xs font-medium text-copy-muted transition-colors duration-150",
+              "inline-flex h-7 items-center rounded-lg text-xs font-medium text-copy-muted transition-colors duration-150",
+              compact ? "px-2" : "px-2.5",
               "hover:text-copy-primary",
               checked &&
                 "bg-elevated text-copy-primary shadow-card ring-1 ring-surface-border-subtle",
             )}
           >
-            {LOCALE_LABELS[locale]}
+            {compact ? locale.toUpperCase() : LOCALE_LABELS[locale]}
           </button>
         )
       })}

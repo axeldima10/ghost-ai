@@ -152,3 +152,119 @@ Each template gets one coherent default. Labels, scenarios and lessons are rewri
   - the URL shortener imported on AWS + Go, Azure + .NET and Cloud-agnostic + Node.js: icons, names, labels and notes; the story played with the right dialect in each;
   - the remembered choice on the next import.
 - The review table of every connection label and note in both languages, sent to the user before merge.
+
+## Review table: connection labels and notes
+
+Every connection of every template, in its recommended stack. Requests are the same in both languages; where a request depends on the store, every variant is listed.
+
+### URL shortener / Raccourcisseur d'URL
+
+| From → to | Request | Note (EN) | Note (FR) |
+| --- | --- | --- | --- |
+| Browser → Load balancer | `POST /api/links · GET /{code}` | creates or opens a short link | crée ou ouvre un lien court |
+| Load balancer → Shorten API | `POST /api/links` | creates a short link | crée un lien court |
+| Load balancer → Redirect API | `GET /{code}` | opens a link · ≈ 100× more often | ouvre un lien · ≈ 100× plus fréquent |
+| Shorten API → ID generator | `ReserveRange` | reserves 1,000 IDs at a time | réserve 1 000 ID à la fois |
+| Shorten API → URL store | `INSERT links` / `PutItem links` / `SET links/{code}` | saves code → URL | enregistre code → URL |
+| Redirect API → URL cache | `GET url:{code}` | ≈ 1 ms · 95% found here | ≈ 1 ms · 95 % trouvés ici |
+| Redirect API → URL store | `SELECT links` / `GetItem links` / `GET links/{code}` | only on a cache miss | seulement si absent du cache |
+| Redirect API → Click events | `ClickRecorded` | records the click, no waiting | note le clic, sans attendre |
+| Click events → Click analytics | `INSERT clicks` | loads clicks in batches | charge les clics par lots |
+
+### Real-time chat / Messagerie en temps réel
+
+| From → to | Request | Note (EN) | Note (FR) |
+| --- | --- | --- | --- |
+| Mobile app → Load balancer | `GET /ws` | opens a lasting connection | ouvre une connexion durable |
+| Web app → Load balancer | `GET /ws` | opens a lasting connection | ouvre une connexion durable |
+| Load balancer → WebSocket gateway | `message.send · message.new` | same gateway for each user | même passerelle par utilisateur |
+| WebSocket gateway → Presence service | `SendHeartbeat` | every 10 s | toutes les 10 s |
+| Presence service → Online status | `SET online:{user} EX 30` | online for 30 s, then expires | en ligne 30 s, puis expire |
+| WebSocket gateway → Message service | `SendMessage` | hands the message over | transmet le message |
+| Message service → Message store | `INSERT messages` / `PutItem messages` / `ADD messages` | appends to the conversation | ajoute à la conversation |
+| Message service → Room events | `MessageSent` | announces it to the room | l'annonce au salon |
+| Room events → WebSocket gateway | `MessageSent` | delivers to online members | livre aux membres en ligne |
+| Room events → Push worker | `MessageSent` | for members who are offline | pour les membres hors ligne |
+| Push worker → Push notifications | `POST /3/device/{token}` | sends a notification | envoie une notification |
+
+### E-commerce checkout / Paiement e-commerce
+
+| From → to | Request | Note (EN) | Note (FR) |
+| --- | --- | --- | --- |
+| Storefront → API gateway | `POST /orders` | places the order, once | passe la commande, une seule fois |
+| API gateway → Identity | `POST /sessions/verify` | checks who is calling | vérifie qui appelle |
+| API gateway → Order service | `CreateOrder` | with an idempotency key | avec une clé d'idempotence |
+| Order service → Orders | `INSERT orders` | saved as PENDING | enregistrée en PENDING |
+| Order service → Saga commands | `ReserveStock · ChargeCard` | queues the next two steps | met en file les deux étapes |
+| Saga commands → Payment service | `ChargeCard` | asks to charge the card | demande de débiter la carte |
+| Saga commands → Inventory service | `ReserveStock` | asks to hold the items | demande de réserver les articles |
+| Payment service → Payments | `POST /v1/payment_intents` | charges the card · ≈ 300 ms | débite la carte · ≈ 300 ms |
+| Inventory service → Stock | `UPDATE stock` | holds the items | bloque les articles |
+| Payment service → Order events | `PaymentSucceeded` | announces the payment | annonce le paiement |
+| Inventory service → Order events | `StockReserved` | announces the items are held | annonce que le stock est réservé |
+| Order events → Order service | `PaymentSucceeded` | and StockReserved: confirms the order | et StockReserved : confirme la commande |
+
+### News feed / Fil d'actualité
+
+| From → to | Request | Note (EN) | Note (FR) |
+| --- | --- | --- | --- |
+| Mobile app → API gateway | `POST /posts · GET /feed` | publishes or opens the feed | publie ou ouvre le fil |
+| API gateway → Post service | `CreatePost` | creates a post | crée une publication |
+| API gateway → Feed service | `GetFeed` | reads the feed | lit le fil |
+| Post service → Posts | `INSERT posts` / `PutItem posts` / `SET posts/{id}` | saves the post | enregistre la publication |
+| Post service → New posts | `PostCreated` | announces the post | annonce la publication |
+| New posts → Fan-out workers | `PostCreated` | picked up in the background | traité en arrière-plan |
+| Fan-out workers → Social graph | `SELECT follows` | who follows the author? | qui suit l'auteur ? |
+| Fan-out workers → Timeline cache | `LPUSH timeline:{user}` | skipped for celebrities | sauf pour les célébrités |
+| Feed service → Timeline cache | `LRANGE timeline:{user}` | 50 post IDs · ≈ 5 ms | 50 ID de publications · ≈ 5 ms |
+| Feed service → Post cache | `MGET post:{id}` | the posts, and celebrities' posts | publications, et celles des célébrités |
+
+### Video upload and streaming / Envoi et streaming vidéo
+
+| From → to | Request | Note (EN) | Note (FR) |
+| --- | --- | --- | --- |
+| Creator studio → Upload API | `POST /videos` | asks for an upload URL | demande une URL d'envoi |
+| Creator studio → Raw uploads | `PUT /raw/{id}.mp4` | signed URL, sent in parts | URL signée, envoi par morceaux |
+| Upload API → Video metadata | `INSERT videos` | creates the video record | crée la fiche vidéo |
+| Raw uploads → Transcoding jobs | `ObjectCreated` | queues a job on each upload | une tâche à chaque envoi |
+| Transcoding jobs → Transcoders | `TranscodeVideo` | one job per video | une tâche par vidéo |
+| Transcoders → Video segments | `PUT /{id}/720p/seg_{n}.ts` | segments in 5 qualities | segments en 5 qualités |
+| Transcoders → Video metadata | `UPDATE videos` | marks the video ready | marque la vidéo prête |
+| Viewer app → Video API | `GET /videos/{id}` | gets the video page | récupère la page vidéo |
+| Video API → Video metadata | `SELECT videos` | reads title, status, qualities | lit titre, statut, qualités |
+| Viewer app → CDN | `GET /{id}/720p/seg_{n}.ts` | 2 s at a time, quality adapts | 2 s à la fois, qualité adaptée |
+| CDN → Video segments | `GET /{id}/720p/seg_{n}.ts` | only on a cache miss | seulement si absent du cache |
+
+### Rate limiter / Limiteur de débit
+
+| From → to | Request | Note (EN) | Note (FR) |
+| --- | --- | --- | --- |
+| API clients → Load balancer | `GET /v1/* · POST /v1/*` | 429 when over the limit | 429 au-delà de la limite |
+| Load balancer → API gateway | `GET /v1/* · POST /v1/*` | to any gateway | vers n'importe quelle passerelle |
+| API gateway → Token buckets | `EVAL take_token` | one atomic step · ≈ 1 ms | une étape atomique · ≈ 1 ms |
+| API gateway → Limit rules | `GET /limits/{key}` | limits per plan, cached 60 s | limites par offre, en cache 60 s |
+| API gateway → Orders service | `ListOrders · CreateOrder` | allowed calls only | appels autorisés seulement |
+| API gateway → Users service | `GetUser · UpdateUser` | allowed calls only | appels autorisés seulement |
+| Metrics → API gateway | `GET /metrics` | counts the 429s, every 15 s | compte les 429, toutes les 15 s |
+
+### Event-driven microservices / Microservices orientés événements
+
+| From → to | Request | Note (EN) | Note (FR) |
+| --- | --- | --- | --- |
+| Web app → API gateway | `POST /orders` | places an order | passe une commande |
+| API gateway → Order service | `CreateOrder` | hands the order over | transmet la commande |
+| Order service → Orders + outbox | `INSERT orders · INSERT outbox` | in one transaction | dans une seule transaction |
+| Order service → Order events | `OrderPlaced` | relayed from the outbox | relayé depuis l'outbox |
+| Order events → Billing | `OrderPlaced` | issues the invoice | émet la facture |
+| Order events → Shipping | `OrderPlaced` | prepares the parcel | prépare le colis |
+| Order events → Email worker | `OrderPlaced` | writes the receipt | rédige le reçu |
+| Shipping → Shipments | `INSERT shipments` / `PutItem shipments` / `SET shipments/{id}` | creates the shipment | crée l'expédition |
+| Email worker → Email | `POST /v3/mail/send` | sends the receipt | envoie le reçu |
+| Email worker → Dead-letter queue | `OrderPlaced` | set aside after 5 failures | mis de côté après 5 échecs |
+
+### Monolith to start / Monolithe pour démarrer
+
+| From → to | Request | Note (EN) | Note (FR) |
+| --- | --- | --- | --- |
+| Browser → Web app | `GET /* · POST /api/*` | loads pages, saves changes | charge les pages, enregistre |
+| Web app → Database | `SELECT tasks · UPDATE tasks` | over pooled connections | par un pool de connexions |

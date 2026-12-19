@@ -39,6 +39,7 @@ import {
   STEP_TRAVEL_MS,
   stepTravelMs,
 } from "@/lib/flow-timing"
+import { hopMessage, type HopMessage } from "@/lib/lessons"
 import { exportIdOfFlow } from "@/lib/story"
 import { cn } from "@/lib/utils"
 import type { CanvasEdge, CanvasNode } from "@/types/canvas"
@@ -80,9 +81,17 @@ export function useFlowNames(nodes: readonly CanvasNode[] | undefined) {
     (flow: CanvasFlow, index: number) => {
       if (!flow.scenario) return null
       const key = `scenarios.${flow.scenario.messageKey}.${flow.scenario.scenarioId}.hops.${index + 1}`
-      return { message: String(tAll.raw(`${key}.message`)), explain: String(tAll.raw(`${key}.explain`)) }
+      // Read from the canvas as it is now: the store's technology decides
+      // how the request is written (spec 51).
+      const message = hopMessage(
+        tAll.raw(`${key}.message`) as HopMessage,
+        flow,
+        flow.steps[index],
+        (id) => byId.get(id),
+      )
+      return { message, explain: String(tAll.raw(`${key}.explain`)) }
     },
-    [tAll],
+    [byId, tAll],
   )
 
   /** "protocol · flow · note", each when set. */

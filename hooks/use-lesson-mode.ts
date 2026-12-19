@@ -6,11 +6,13 @@ import { useTranslations } from "next-intl"
 
 import {
   learnedAt,
+  lessonTechnologies,
   metricAt,
   type LearnBullet,
   type LessonTag,
   type ResolvedLesson,
   type ResolvedLessonStep,
+  type TechnologyNode,
 } from "@/lib/lessons"
 
 /**
@@ -52,17 +54,24 @@ export type Translate = ((key: string, values?: Record<string, string | number>)
 }
 
 /** Everything the lesson panel, metrics and rail read, for one lesson. */
-export function useLessonTexts(lesson: ResolvedLesson) {
+export function useLessonTexts(lesson: ResolvedLesson, nodes: readonly TechnologyNode[]) {
   const translations = useTranslations()
   const t = translations as unknown as Translate
-  return useMemo(() => lessonTextsOf(t, lesson), [t, lesson])
+  return useMemo(() => lessonTextsOf(t, lesson, nodes), [t, lesson, nodes])
 }
 
 /**
  * The same texts outside a component (the video export reads any lesson
- * of the canvas, spec 47c). `t` is the root translator.
+ * of the canvas, spec 47c). `t` is the root translator; `nodes` is the
+ * canvas, whose technologies the texts name (spec 51).
  */
-export function lessonTextsOf(t: Translate, lesson: ResolvedLesson) {
+export function lessonTextsOf(
+  t: Translate,
+  lesson: ResolvedLesson,
+  nodes: readonly TechnologyNode[],
+) {
+  const byId = new Map(nodes.map((node) => [node.id, node]))
+  const products = lessonTechnologies(lesson.def.templateId, lesson.key, (id) => byId.get(id))
   const base = `lessons.${lesson.def.messageKey}`
   const templateBase = `editor.templates.items.${lesson.def.messageKey}`
 
@@ -82,12 +91,12 @@ export function lessonTextsOf(t: Translate, lesson: ResolvedLesson) {
     const key = `${base}.steps.${def.id}`
     return {
       name: t(`${key}.name`),
-      title: t(`${key}.title`),
+      title: t(`${key}.title`, products),
       tag: def.tag,
-      body: t(`${key}.body`).split("\n\n"),
-      keyIdea: def.keyIdea ? t(`${key}.keyIdea`) : null,
-      watchOut: def.watchOut ? t(`${key}.watchOut`) : null,
-      card: def.card ? { title: t(`${key}.cardTitle`), lines: String(t.raw(`${key}.card`)).split("\n") } : null,
+      body: t(`${key}.body`, products).split("\n\n"),
+      keyIdea: def.keyIdea ? t(`${key}.keyIdea`, products) : null,
+      watchOut: def.watchOut ? t(`${key}.watchOut`, products) : null,
+      card: def.card ? { title: t(`${key}.cardTitle`, products), lines: String(t.raw(`${key}.card`)).split("\n") } : null,
     }
   }
 

@@ -37,7 +37,6 @@
     "@vercel/blob": "^2.4.0",
     "@xyflow/react": "^12.12.1",
     "ai": "^7.1.1",
-    "ail": "^1.0.1",
     "class-variance-authority": "^0.7.1",
     "cmdk": "1.1.1",
     "cn": "^0.5.2",

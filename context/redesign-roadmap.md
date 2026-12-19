@@ -54,8 +54,13 @@ Order: 45 → 45a → 46 → 47 → 48 → 49, then 44 last so the quality pass 
 | 45a | Model picker and effort per prompt (one key, any of its models; Low / Medium / High); connection visible on the home page before the prompt (asked by the user, 2026-12-07) | 45 |
 | 46 | Build pack v1: AGENTS.md (one file, or split into context files) plus feature specs in order, from the canvas and a short questionnaire; HLD only, "To define" where the LLD is missing | 45 |
 | 47 | Play mode and animated export (MP4, GIF) | 43 |
-| 48 | LLD per component, on demand (data model, API, sequence flows), plus "all services"; feeds the build pack | 46 |
-| 49 | Landing page (public, premium) | 34 |
+| 47a–47c | Lessons, concrete requests, story videos (done in code) | 47 |
+| 48 | Component icons (done in code) | 37 |
+| 49 | Premium video renderer (spec written, see the tracker) | 47 |
+| 50 | Connections like Excalidraw (done in code) | 38 |
+| 51 | Templates you can trust and stack picker (done in code) | 42 |
+| 52 | Landing page (public, premium) | 34 |
+| 53 | LLD per component, on demand (data model, API, sequence flows), plus "all services"; feeds the build pack | 46 |
 | 44 | Accessibility and quality pass (moved last) | all |
 
 Suggested batches: **A** 31–33 (foundations) → **B** 34–35 (chrome) → **C** 36–40 (canvas and system design) → **D** 41–42 (AI and content) → **E** 43–44 (polish).

@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl"
 import { useAiActivity } from "@/components/editor/ai-activity"
 import { dialogPrimaryAction } from "@/components/editor/editor-dialog"
 import { PresenceAvatars } from "@/components/editor/presence-avatars"
+import { LanguageSwitch } from "@/components/shell/language-switch"
 import { ShortcutKeys } from "@/components/shell/shortcut-keys"
 import { Button } from "@/components/ui/button"
 import {
@@ -150,7 +151,8 @@ function PlayButton({
 }
 
 /**
- * Top-right island: presence avatars and the user menu, Share (the accent)
+ * Top-right island: presence avatars and the user menu, the app language
+ * (in the title island's menu on small screens), Share (the accent)
  * and the AI button, which glows while Ghost AI is generating. Renders inside
  * the Liveblocks room (presence, AI activity).
  */
@@ -174,6 +176,7 @@ export function WorkspaceActionsIsland({
       )}
     >
       <PresenceAvatars />
+      <LanguageSwitch compact className="max-xl:hidden" />
       <PlayButton play={play} buttonRef={playButtonRef} />
       <Button
         onClick={onShare}
