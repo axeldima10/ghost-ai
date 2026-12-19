@@ -170,7 +170,7 @@ function selectTooManyToAnimate(state: { edges: unknown[] }): boolean {
  * the Sketch style the line is drawn by rough.js (seeded by the edge ID,
  * memoized per path) over the same path, which still carries the heads and
  * the hit area. The label pill reads `protocol · action` (protocol in Geist
- * Mono), cut at `EDGE_LABEL_MAX_WIDTH` (220 px) with the full text on hover, and the note sits under
+ * Mono), cut at `EDGE_LABEL_MAX_WIDTH` (280 px) with the full text on hover, and the note sits under
  * it. Where the label goes is decided by the label layout (spec 38a,
  * `edge-label-placement.tsx`): on a horizontal stretch, beside a vertical
  * one, or around the path, away from components and other labels. The note

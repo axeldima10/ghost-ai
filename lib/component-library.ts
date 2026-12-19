@@ -1,6 +1,6 @@
 import { newElementFont } from "@/lib/canvas-fonts"
 import type { Point } from "@/lib/canvas-layout"
-import { createNodeId } from "@/lib/canvas-shapes"
+import { createNodeId, ICON_NODE_SIZE } from "@/lib/canvas-shapes"
 import { isComponentKind } from "@/lib/node-details"
 import {
   COMPONENT_CATALOG,
@@ -78,7 +78,8 @@ export function parseComponentPlacement(raw: string): ComponentPlacement | null 
 
 /**
  * A new node for a placed component, centered on `center` (canvas
- * coordinates), with its kind's shape, color and size. The label stays empty,
+ * coordinates), drawn as its icon in its kind's color (the shape is kept for
+ * the shape display). The label stays empty,
  * so the node shows the kind's name until someone names it.
  */
 export function createComponentNode(
@@ -86,7 +87,7 @@ export function createComponentNode(
   center: Point,
 ): ComponentNode {
   const definition = componentKindOf(kind)
-  const { width, height } = definition.size
+  const { width, height } = ICON_NODE_SIZE
   return {
     id: createNodeId(kind),
     type: CANVAS_NODE_TYPE,
@@ -99,6 +100,7 @@ export function createComponentNode(
       shape: definition.shape,
       kind,
       ...(tech && { tech }),
+      display: "icon",
       ...newElementFont(),
     },
   }

@@ -223,7 +223,7 @@
       "items": {
         "urlShortener": {
           "name": "URL shortener",
-          "description": "A read-heavy service: split read and write paths, a cache-aside Redis and ID ranges for short codes.",
+          "description": "A read-heavy service: split read and write paths, a cache in front of the store and ID ranges for short codes.",
           "learn1": "Why read-heavy traffic gets its own path and a cache in front of the store",
           "learn2": "How cache-aside works: read the cache, fall back to the store, fill the cache",
           "learn3": "How to generate short, unique codes without a lookup on every write",
@@ -240,20 +240,17 @@
             "analytics": "Click analytics",
             "dataSubnet": "Private subnet · data",
             "vpc": "Production VPC",
-            "sendsRequests": "opens and creates links",
             "createsLink": "creates a short link",
-            "resolvesCode": "resolves a code",
-            "readRatio": "≈ 100 reads per write",
-            "reservesIds": "reserves 1,000 IDs",
+            "reservesIds": "reserves 1,000 IDs at a time",
             "savesMapping": "saves code → URL",
-            "readsUrl": "reads, fills on a miss",
-            "cacheHits": "≈ 1 ms · 95% hits",
-            "readsOnMiss": "reads the URL",
-            "onlyOnMiss": "only on a miss",
-            "publishesClick": "publishes a click",
-            "loadsClicks": "loads clicks",
+            "cacheHits": "≈ 1 ms · 95% found here",
+            "onlyOnMiss": "only on a cache miss",
+            "loadsClicks": "loads clicks in batches",
             "splitPathsNote": "Read and write paths scale separately: redirects are about 100× more frequent than new links, so they get their own service and a cache in front of the store.",
-            "idRangesNote": "ID ranges: each server reserves 1,000 IDs at a time. No collisions and no lookup per write, but codes are guessable and a crash wastes a range."
+            "idRangesNote": "ID ranges: each server reserves 1,000 IDs at a time. No collisions and no lookup per write, but codes are guessable and a crash wastes a range.",
+            "usesLinks": "creates or opens a short link",
+            "opensLink": "opens a link · ≈ 100× more often",
+            "recordsClick": "records the click, no waiting"
           }
         },
         "realtimeChat": {
@@ -266,7 +263,7 @@
             "mobileApp": "Mobile app",
             "webApp": "Web app",
             "loadBalancer": "Load balancer",
-            "loadBalancerDetail": "layer 4, long-lived connections",
+            "loadBalancerDetail": "keeps long WebSocket connections",
             "gateway": "WebSocket gateway",
             "presence": "Presence service",
             "presenceDetail": "who is online, last seen",
@@ -279,23 +276,21 @@
             "pushProvider": "Push notifications",
             "pushProviderDetail": "APNs and FCM",
             "dataSubnet": "Private subnet · data",
-            "region": "Region eu-west-1",
-            "opensConnection": "opens a connection",
-            "keepsSession": "routes to one gateway",
-            "stickyNote": "sticky per user",
-            "sendsHeartbeats": "sends heartbeats",
+            "region": "Production region",
+            "opensConnection": "opens a lasting connection",
+            "stickyNote": "same gateway for each user",
             "heartbeatNote": "every 10 s",
-            "updatesStatus": "updates the status",
-            "ttlNote": "TTL 30 s",
-            "sendsMessage": "sends a message",
-            "storesMessage": "appends the message",
-            "publishesToRoom": "publishes to the room",
-            "deliversToMembers": "delivers to members",
-            "offlineMembers": "notifies offline members",
+            "ttlNote": "online for 30 s, then expires",
+            "storesMessage": "appends to the conversation",
+            "publishesToRoom": "announces it to the room",
+            "deliversToMembers": "delivers to online members",
+            "offlineMembers": "for members who are offline",
             "sendsNotification": "sends a notification",
             "statelessNote": "Gateways only hold connections, no chat state: any gateway can restart, and messages reach members through the room event stream.",
-            "cassandraNote": "Cassandra, partitioned by conversation and time: fast appends and recent-history reads, but no joins and no global search.",
-            "reconnectNote": "A gateway restart drops thousands of connections at once: clients reconnect with backoff and jitter, then fetch what they missed."
+            "cassandraNote": "{messageStore}, partitioned by conversation and time: fast appends and recent-history reads, but no joins and no global search.",
+            "reconnectNote": "A gateway restart drops thousands of connections at once: clients reconnect with backoff and jitter, then fetch what they missed.",
+            "handsOver": "hands the message over",
+            "roomEventsDetail": "Kafka on every stack: each room's messages stay in order"
           }
         },
         "checkout": {
@@ -317,23 +312,22 @@
             "inventoryDb": "Stock",
             "stripe": "Payments",
             "vpc": "Private network",
-            "placesOrder": "places an order",
-            "verifiesSession": "verifies the session",
-            "createsOrder": "creates the order",
-            "idempotencyNote": "idempotency key",
-            "savesPending": "saves it as PENDING",
-            "sendsSagaSteps": "sends saga steps",
-            "chargeCard": "charge the card",
-            "reserveStock": "reserve the stock",
-            "createsPayment": "charges the card",
-            "stripeLatency": "≈ 300 ms",
+            "placesOrder": "places the order, once",
+            "verifiesSession": "checks who is calling",
+            "idempotencyNote": "with an idempotency key",
+            "savesPending": "saved as PENDING",
             "holdsStock": "holds the items",
-            "publishesPaid": "publishes PaymentSucceeded",
-            "publishesReserved": "publishes StockReserved",
-            "advancesSaga": "advances the saga",
             "sagaNote": "Saga, not a distributed transaction: each service commits locally, and the order service sends compensating steps (release stock, refund) when one fails.",
             "idempotencyRiskNote": "Messages can arrive twice: every handler is idempotent, keyed by order ID, and Stripe calls carry an idempotency key.",
-            "pendingNote": "The order stays PENDING until payment and stock confirm: the customer waits a few seconds, but no service blocks on another."
+            "pendingNote": "The order stays PENDING until payment and stock confirm: the customer waits a few seconds, but no service blocks on another.",
+            "queuesSteps": "queues the next two steps",
+            "asksCharge": "asks to charge the card",
+            "asksHold": "asks to hold the items",
+            "chargesCard": "charges the card · ≈ 300 ms",
+            "announcesPaid": "announces the payment",
+            "announcesReserved": "announces the items are held",
+            "confirmsOrder": "and StockReserved: confirms the order",
+            "stripeDetail": "Stripe on every stack: the payment steps follow its API"
           }
         },
         "newsFeed": {
@@ -356,21 +350,19 @@
             "postCache": "Post cache",
             "writePath": "Write path",
             "readPath": "Read path",
-            "postsAndReads": "posts and reads",
+            "postsAndReads": "publishes or opens the feed",
             "createsPost": "creates a post",
-            "getsFeed": "gets the feed",
+            "getsFeed": "reads the feed",
             "savesPost": "saves the post",
-            "publishesPost": "publishes PostCreated",
-            "consumesPosts": "consumes new posts",
-            "readsFollowers": "reads followers",
-            "pushesToTimelines": "adds to each timeline",
+            "readsFollowers": "who follows the author?",
             "skipsCelebrities": "skipped for celebrities",
-            "readsTimeline": "reads the timeline",
-            "timelineLatency": "≈ 5 ms",
-            "loadsPosts": "loads posts and stars' posts",
+            "timelineLatency": "50 post IDs · ≈ 5 ms",
+            "loadsPosts": "the posts, and celebrities' posts",
             "fanoutNote": "Fan-out on write: a new post is pushed into every follower's timeline, so reading a feed is a single cache read.",
             "celebrityNote": "Celebrities: accounts with millions of followers skip fan-out. Their posts are fetched at read time and merged in (hybrid model).",
-            "timelineSizeNote": "Timelines keep only the last 800 post IDs: older pages fall back to a slower query on the post store."
+            "timelineSizeNote": "Timelines keep only the last 800 post IDs: older pages fall back to a slower query on the post store.",
+            "announcesPost": "announces the post",
+            "inBackground": "picked up in the background"
           }
         },
         "videoStreaming": {
@@ -385,7 +377,7 @@
             "rawUploads": "Raw uploads",
             "transcodeJobs": "Transcoding jobs",
             "transcoders": "Transcoders",
-            "transcodersDetail": "FFmpeg, 1080p down to 240p",
+            "transcodersDetail": "FFmpeg, 1080p–240p",
             "segments": "Video segments",
             "metadataDb": "Video metadata",
             "videoApi": "Video API",
@@ -394,20 +386,16 @@
             "workerFleet": "Autoscaled fleet",
             "region": "Origin region",
             "asksUploadUrl": "asks for an upload URL",
-            "uploadsFile": "uploads the file",
-            "presignedNote": "presigned URL, multipart",
+            "presignedNote": "signed URL, sent in parts",
             "createsVideo": "creates the video record",
-            "queuesJob": "queues a job on upload",
-            "pullsJob": "pulls a job",
-            "writesSegments": "writes HLS segments",
-            "bitratesNote": "5 bitrates",
+            "queuesJob": "queues a job on each upload",
+            "pullsJob": "one job per video",
+            "bitratesNote": "segments in 5 qualities",
             "marksReady": "marks the video ready",
             "getsManifest": "gets the video page",
-            "readsMetadata": "reads metadata",
-            "streamsSegments": "streams segments",
-            "adaptiveNote": "adaptive bitrate",
-            "fetchesOnMiss": "fetches segments",
-            "onlyOnMiss": "only on a miss",
+            "readsMetadata": "reads title, status, qualities",
+            "adaptiveNote": "2 s at a time, quality adapts",
+            "onlyOnMiss": "only on a cache miss",
             "directUploadNote": "Uploads go straight to object storage with a presigned URL: the API never carries video bytes and stays small.",
             "transcodeOnceNote": "Each video is transcoded once into several bitrates: more storage, but players switch quality instantly with no re-encoding.",
             "assumptionsNote": "Assumed: 500 hours uploaded per minute, about 95% of views served from the CDN cache."
@@ -415,13 +403,13 @@
         },
         "rateLimiter": {
           "name": "Rate limiter",
-          "description": "A token bucket per API key in Redis, checked in the API gateway before any service.",
+          "description": "A token bucket per API key in a shared cache, checked in the API gateway before any service.",
           "learn1": "How the token bucket allows bursts but caps the average rate",
           "learn2": "Why the limit belongs in the gateway, before any service",
           "learn3": "What to do when the limiter itself is down",
           "canvas": {
             "apiClients": "API clients",
-            "apiClientsDetail": "apps and partners with API keys",
+            "apiClientsDetail": "apps with API keys",
             "loadBalancer": "Load balancer",
             "gateway": "API gateway",
             "tokenBuckets": "Token buckets",
@@ -432,18 +420,15 @@
             "usersService": "Users service",
             "edgeTier": "Edge tier",
             "vpc": "Production VPC",
-            "callsApi": "calls the API",
             "tooManyNote": "429 when over the limit",
-            "forwards": "forwards the call",
-            "takesToken": "takes a token",
-            "atomicNote": "atomic Lua · ≈ 1 ms",
-            "loadsLimits": "loads limits per plan",
-            "cachedNote": "cached 60 s",
-            "forwardsAllowed": "forwards allowed calls",
-            "scrapesRejections": "scrapes 429 counts",
+            "atomicNote": "one atomic step · ≈ 1 ms",
+            "cachedNote": "limits per plan, cached 60 s",
+            "forwardsAllowed": "allowed calls only",
+            "scrapesRejections": "counts the 429s, every 15 s",
             "tokenBucketNote": "Token bucket per API key: up to 20 calls at once, refilled at the plan's rate. Short bursts pass; sustained abuse gets 429 with Retry-After.",
-            "failOpenNote": "If Redis is unreachable, the gateway fails open and lets calls through: the API stays up, but nothing is limited during the outage.",
-            "placementNote": "The check runs in the gateway, before any service: a rejected call costs one Redis round trip and nothing else."
+            "failOpenNote": "If {tokenBuckets} is unreachable, the gateway fails open and lets calls through: the API stays up, but nothing is limited during the outage.",
+            "placementNote": "The check runs in the gateway, before any service: a rejected call costs one round trip to {tokenBuckets} and nothing else.",
+            "anyGateway": "to any gateway"
           }
         },
         "eventDriven": {
@@ -467,18 +452,19 @@
             "ordering": "Ordering",
             "consumers": "Consumers",
             "placesOrder": "places an order",
-            "createsOrder": "creates the order",
-            "writesWithOutbox": "writes order and event",
-            "oneTransaction": "one transaction",
-            "publishesPlaced": "relays OrderPlaced",
-            "deliversEvent": "delivers OrderPlaced",
-            "createsShipment": "creates a shipment",
+            "oneTransaction": "in one transaction",
+            "createsShipment": "creates the shipment",
             "sendsReceipt": "sends the receipt",
-            "parksFailures": "parks failed events",
-            "afterRetries": "after 5 retries",
+            "afterRetries": "set aside after 5 failures",
             "outboxNote": "Transactional outbox: the order and its event are written in one database transaction, then relayed to Kafka. No event is lost or sent for a rolled-back order.",
             "eventualNote": "Consumers are independent and eventually consistent: shipping may start a few seconds after the order, and a slow consumer never blocks the others.",
-            "deadLetterNote": "Events that still fail after 5 retries go to the dead-letter queue. Alert on its depth and replay them once the bug is fixed."
+            "deadLetterNote": "Events that still fail after 5 retries go to the dead-letter queue. Alert on its depth and replay them once the bug is fixed.",
+            "handsOver": "hands the order over",
+            "relaysEvent": "relayed from the outbox",
+            "issuesInvoice": "issues the invoice",
+            "preparesParcel": "prepares the parcel",
+            "writesReceipt": "writes the receipt",
+            "orderEventsDetail": "Kafka on every stack: each consumer reads at its own pace"
           }
         },
         "monolith": {
@@ -493,12 +479,42 @@
             "appDetail": "pages and API, one deploy",
             "database": "Database",
             "region": "One region",
-            "loadsPages": "loads pages, calls the API",
-            "readsAndWrites": "reads and writes",
-            "pooledNote": "pooled connections",
+            "loadsPages": "loads pages, saves changes",
+            "pooledNote": "over pooled connections",
             "startSimpleNote": "Start with one service and one database: one deploy, one place to debug, real transactions. Split into modules first, services later.",
             "whenToSplitNote": "When to split: one part needs to scale or ship on its own, teams keep blocking each other, or one failure takes everything down."
           }
+        }
+      },
+      "use": "Use this template",
+      "useRecommended": "Use the recommended stack",
+      "stack": {
+        "title": "Your stack",
+        "description": "The design stays the same. Icons, names and requests follow your choices.",
+        "back": "Back to the template",
+        "recommended": "Recommended: {cloud} and {language}.",
+        "reset": "Use recommended",
+        "cloud": "Cloud",
+        "language": "Back-end language",
+        "web": "Web front-end",
+        "mobile": "Mobile app",
+        "data": "Main data store",
+        "agnostic": "Any cloud",
+        "components": "What it is built with",
+        "fixed": "Same on every stack",
+        "dataOptions": {
+          "key-value": "Key-value",
+          "relational": "Relational (SQL)"
+        },
+        "reasons": {
+          "urlShortener": "Go makes small, fast redirect servers, and one codebase covers both APIs.",
+          "realtimeChat": "Go holds many open connections per server, and Kafka runs on any cloud.",
+          "checkout": "Spring Boot is common for payments: mature transactions and libraries.",
+          "newsFeed": "Go suits many small parallel reads and writes.",
+          "videoStreaming": "Managed storage, queue and CDN carry the heavy traffic; Go keeps the APIs small.",
+          "rateLimiter": "Kong and Redis run anywhere, and the limiter sits in front of any service.",
+          "eventDriven": "Node.js suits services that mostly wait on events and network calls.",
+          "monolith": "One language from page to database, on any host."
         }
       }
     },
@@ -1063,7 +1079,8 @@
       "unlabeledEdges": "{count, plural, one {# connection without an action} other {# connections without an action}}",
       "overlaps": "{count, plural, one {# overlapping item} other {# overlapping items}}",
       "zoneConflicts": "{count, plural, one {# zone overlapping something outside it} other {# zones overlapping something outside them}}",
-      "overlappingLines": "{count, plural, one {# pair of connections drawn on top of each other} other {# pairs of connections drawn on top of each other}}"
+      "overlappingLines": "{count, plural, one {# pair of connections drawn on top of each other} other {# pairs of connections drawn on top of each other}}",
+      "vagueLabels": "{count, plural, one {# connection with a vague label} other {# connections with a vague label}}"
     },
     "status": {
       "fallback": {
@@ -1517,7 +1534,7 @@
           "body": "A load balancer spreads requests over several identical API servers, so one crash or one busy server never takes the site down. The API saves each code → URL pair in a key-value store.\n\nThe servers keep nothing between requests (they are stateless), so adding capacity just means adding servers.",
           "keyIdea": "Stateless servers behind a load balancer: scale by adding copies.",
           "cardTitle": "The API",
-          "card": "POST /links { url }  → { code }\nGET  /x7Kp2Qa        → 302 + Location\ntable: code (key) · long_url · created_at",
+          "card": "POST /api/links { url }  → { code }\nGET  /x7Kp2Qa            → 302 + Location\ntable: code (key) · long_url · created_at",
           "metrics": {
             "redirectTime": "25 ms",
             "storageReads": "4,000/s"
@@ -1540,7 +1557,7 @@
         "cache": {
           "name": "Cache",
           "title": "Cache the popular links",
-          "body": "A small share of links gets most of the clicks. The redirect API asks Redis first; on a hit (about 9 times out of 10) the answer comes from memory in about a millisecond.\n\nOn a miss it reads the store, then fills the cache for the next click. This pattern is called cache-aside.",
+          "body": "A small share of links gets most of the clicks. The redirect API asks {urlCache} first; on a hit (about 9 times out of 10) the answer comes from memory in about a millisecond.\n\nOn a miss it reads the store, then fills the cache for the next click. This pattern is called cache-aside.",
           "keyIdea": "Cache-aside: read the cache, fall back to the store, fill the cache.",
           "metrics": {
             "redirectTime": "5 ms",
@@ -1556,7 +1573,7 @@
         "clicks": {
           "name": "Clicks",
           "title": "Count clicks without slowing redirects",
-          "body": "Link owners want click statistics, but writing a counter on every redirect would put a database write on the fastest path.\n\nInstead the redirect API publishes a small click event to Kafka and answers right away. ClickHouse loads the events in batches for the dashboards.",
+          "body": "Link owners want click statistics, but writing a counter on every redirect would put a database write on the fastest path.\n\nInstead the redirect API publishes a small click event to {clickEvents} and answers right away. {analytics} loads the events in batches for the dashboards.",
           "watchOut": "Statistics arrive a few seconds late. That is fine for dashboards, not for billing per click."
         },
         "recap": {
@@ -1605,13 +1622,13 @@
         "messages": {
           "name": "Messages",
           "title": "Store every message first",
-          "body": "The gateway passes each message to the message service, which writes it to Cassandra before anything else, so a message is never shown and then lost.\n\nCassandra is built for heavy writes spread over many machines, and it reads a room's history in order because messages are grouped by room.",
+          "body": "The gateway passes each message to the message service, which writes it to {messageStore} before anything else, so a message is never shown and then lost.\n\nMessages are grouped by room: writes spread over many machines, and a room's history reads back in order in one query.",
           "keyIdea": "Write first, deliver second: the store is the source of truth."
         },
         "delivery": {
           "name": "Delivery",
           "title": "Reach members on other gateways",
-          "body": "Alice is connected to gateway 3, Bob to gateway 41. The message service does not know who is where, so it publishes the message to the room's topic in Kafka.\n\nEvery gateway with members of that room listens to the topic and pushes the message down the right WebSockets.",
+          "body": "Alice is connected to gateway 3, Bob to gateway 41. The message service does not know who is where, so it publishes the message to the room's topic in {roomEvents}.\n\nEvery gateway with members of that room listens to the topic and pushes the message down the right WebSockets.",
           "keyIdea": "Gateways do not track rooms: a stream connects them.",
           "metrics": {
             "delivery": "≈ 100 ms"
@@ -1620,7 +1637,7 @@
         "presence": {
           "name": "Presence",
           "title": "Who is online?",
-          "body": "Apps send a small heartbeat every 30 seconds. The presence service writes it to Redis with a 60-second expiry: when the heartbeats stop, the user goes offline on their own.\n\nNo cleanup job and no logout message are needed, which matters because phones lose the network without warning.",
+          "body": "Apps send a small heartbeat every 10 seconds. The presence service writes it to {presenceStore} with a 30-second expiry: when the heartbeats stop, the user goes offline on their own.\n\nNo cleanup job and no logout message are needed, which matters because phones lose the network without warning.",
           "keyIdea": "Let data expire instead of deleting it: an expiry (TTL) handles crashes for free."
         },
         "push": {
@@ -1655,13 +1672,13 @@
         "entry": {
           "name": "Entry",
           "title": "One front door, checked",
-          "body": "Every call goes through an API gateway. It checks the session with the identity provider, limits abuse and routes the call to the right service, so no service has to check logins again.\n\nThe identity provider (Clerk here) handles passwords, sessions and two-factor sign-in.",
+          "body": "Every call goes through an API gateway. It checks the session with the identity provider, limits abuse and routes the call to the right service, so no service has to check logins again.\n\nThe identity provider ({identity} here) handles passwords, sessions and two-factor sign-in.",
           "keyIdea": "Check who is calling once, at the edge."
         },
         "order": {
           "name": "Order",
           "title": "Save the order first, as pending",
-          "body": "The order service saves the order as PENDING in PostgreSQL and answers right away. Payment and stock come next, in the background.\n\nEach request carries an idempotency key: if the customer double-clicks or the network retries, the same key returns the same order instead of a second one.",
+          "body": "The order service saves the order as PENDING in {orderDb} and answers right away. Payment and stock come next, in the background.\n\nEach request carries an idempotency key: if the customer double-clicks or the network retries, the same key returns the same order instead of a second one.",
           "keyIdea": "An idempotency key turns \"maybe sent twice\" into \"done once\".",
           "cardTitle": "Idempotency",
           "card": "POST /orders\nIdempotency-Key: 7f3c…\nsame key twice → same order, no new charge",
@@ -1681,7 +1698,7 @@
         "saga": {
           "name": "Saga",
           "title": "Run the steps through a queue",
-          "body": "The order service sends commands to RabbitMQ: charge the card, reserve the stock. The payment and inventory services take them at their own pace, and a command is retried if a service is down.\n\nInventory holds the items in its own database, so two customers cannot both get the last one.",
+          "body": "The order service sends commands to {sagaCommands}: charge the card, reserve the stock. The payment and inventory services take them at their own pace, and a command is retried if a service is down.\n\nInventory holds the items in its own database, so two customers cannot both get the last one.",
           "metrics": {
             "oversold": "0"
           }
@@ -1695,7 +1712,7 @@
         "events": {
           "name": "Progress",
           "title": "Report back with events",
-          "body": "When payment or stock succeeds or fails, the service publishes an event to Kafka. The order service listens, moves the saga forward and marks the order PAID, or starts the undo steps.\n\nOther teams (emails, analytics) can read the same events without touching checkout.",
+          "body": "When payment or stock succeeds or fails, the service publishes an event to {orderEvents}. The order service listens, moves the saga forward and marks the order PAID, or starts the undo steps.\n\nOther teams (emails, analytics) can read the same events without touching checkout.",
           "keyIdea": "Commands ask for something; events say what happened."
         },
         "recap": {
@@ -1730,7 +1747,7 @@
         "posts": {
           "name": "Posts",
           "title": "Store the posts",
-          "body": "The gateway routes \"create post\" to the post service, which stores it in Cassandra, a database made for large volumes of writes spread over many machines.\n\nThe post exists now, but nobody's feed shows it yet.",
+          "body": "The gateway routes \"create post\" to the post service, which stores it in {postStore}, a store set up for large volumes of writes spread over many machines.\n\nThe post exists now, but nobody's feed shows it yet.",
           "metrics": {
             "workPerPost": "1 write"
           }
@@ -1748,7 +1765,7 @@
         "fanout": {
           "name": "Fan-out",
           "title": "Fan out on write",
-          "body": "When a post is published, an event goes to Kafka. Fan-out workers read the author's followers from the social graph and add the post's ID to each follower's timeline in Redis.\n\nOne post costs about 200 small writes, but every feed is now a ready-made list.",
+          "body": "When a post is published, an event goes to {newPosts}. Fan-out workers read the author's followers from the social graph and add the post's ID to each follower's timeline in {timelineCache}.\n\nOne post costs about 200 small writes, but every feed is now a ready-made list.",
           "keyIdea": "Precompute the answer to the frequent question.",
           "metrics": {
             "workPerPost": "≈ 200 writes"
@@ -1757,7 +1774,7 @@
         "read": {
           "name": "Read",
           "title": "Read a ready-made feed",
-          "body": "Opening the feed now means reading the list of post IDs from your Redis timeline, then fetching those posts from Memcached. Two fast lookups, no merge.\n\nTimelines keep only the latest few hundred IDs, to stay small in memory.",
+          "body": "Opening the feed now means reading the list of post IDs from your timeline in {timelineCache}, then fetching those posts from the post cache ({postCache}). Two fast lookups, no merge.\n\nTimelines keep only the latest few hundred IDs, to stay small in memory.",
           "metrics": {
             "feedLoad": "≈ 50 ms"
           }
@@ -1776,7 +1793,7 @@
         "recap": {
           "name": "Recap",
           "title": "What you built",
-          "body": "Posts stored once, fanned out on write to ready-made timelines in Redis, feeds read in two lookups, and a pull path for celebrities so one post never means millions of writes.",
+          "body": "Posts stored once, fanned out on write to ready-made timelines in {timelineCache}, feeds read in two lookups, and a pull path for celebrities so one post never means millions of writes.",
           "keyIdea": "Precompute for the many, compute on demand for the few."
         }
       }
@@ -1799,10 +1816,10 @@
         "upload": {
           "name": "Upload",
           "title": "Upload straight to storage",
-          "body": "A 10 GB file should not pass through our API servers. The upload API creates the video's record and returns a presigned URL: a temporary permission to write one file into S3.\n\nThe studio then sends the file directly to S3, which is built for exactly that.",
+          "body": "A 10 GB file should not pass through our API servers. The upload API creates the video's record and returns a presigned URL: a temporary permission to write one file into {rawUploads}.\n\nThe studio then sends the file directly to {rawUploads}, which is built for exactly that.",
           "keyIdea": "Let the client talk to storage directly; keep servers for decisions.",
           "cardTitle": "Presigned URL",
-          "card": "POST /videos → { id, uploadUrl }\nPUT the file → S3\nthe URL works for 15 minutes",
+          "card": "POST /videos → { id, uploadUrl }\nPUT the file → object storage\nthe URL works for 15 minutes",
           "metrics": {
             "uploadThroughApi": "0 bytes"
           }
@@ -1810,7 +1827,7 @@
         "transcode": {
           "name": "Transcode",
           "title": "Transcode in the background",
-          "body": "A raw file plays badly on a phone with a weak signal. When the upload lands, S3 adds a job to a queue; a fleet of workers converts the video into several qualities, cut into short segments.\n\nThe queue absorbs bursts: if 10,000 videos arrive at once, they wait their turn instead of overwhelming the workers.",
+          "body": "A raw file plays badly on a phone with a weak signal. When the upload lands, {rawUploads} adds a job to a queue; a fleet of workers converts the video into several qualities, cut into short segments.\n\nThe queue absorbs bursts: if 10,000 videos arrive at once, they wait their turn instead of overwhelming the workers.",
           "watchOut": "Transcoding is the most expensive step. Do it once per video and keep the result.",
           "cardTitle": "One file, many versions",
           "card": "1080p · 720p · 480p · 240p\ncut into 4-second segments"
@@ -1883,8 +1900,8 @@
         },
         "buckets": {
           "name": "Buckets",
-          "title": "A shared token bucket in Redis",
-          "body": "Each client has a bucket of tokens in Redis, refilled at a steady rate. Every request takes one token in a single atomic step (a small Lua script), shared by all gateway servers.\n\nAn empty bucket means 429 Too Many Requests, before the request ever reaches a service. Bursts are fine as long as tokens remain.",
+          "title": "A shared token bucket in {tokenBuckets}",
+          "body": "Each client has a bucket of tokens in {tokenBuckets}, refilled at a steady rate. Every request takes one token in a single atomic step (a small Lua script), shared by all gateway servers.\n\nAn empty bucket means 429 Too Many Requests, before the request ever reaches a service. Bursts are fine as long as tokens remain.",
           "keyIdea": "A token bucket gives a steady rate with room for bursts.",
           "cardTitle": "Token bucket",
           "card": "bucket: 100 tokens, +100 per minute\neach request takes 1 token\nempty → 429 Too Many Requests",
@@ -1900,22 +1917,22 @@
         },
         "failure": {
           "name": "Failure",
-          "title": "What if Redis goes down?",
-          "body": "Every request depends on Redis now. If it fails, the gateway must choose: let traffic through without limits (fail open) or reject it (fail closed).\n\nMost APIs fail open, with a rough limit on each server as a fallback: a short loss of fairness beats a full outage.",
+          "title": "What if {tokenBuckets} goes down?",
+          "body": "Every request depends on {tokenBuckets} now. If it fails, the gateway must choose: let traffic through without limits (fail open) or reject it (fail closed).\n\nMost APIs fail open, with a rough limit on each server as a fallback: a short loss of fairness beats a full outage.",
           "watchOut": "Decide this in advance and test it: an accidental fail-closed takes the whole API down.",
-          "cardTitle": "If Redis is down",
+          "cardTitle": "If {tokenBuckets} is down",
           "card": "fail open   → everyone served, unprotected\nfail closed → everyone rejected, outage"
         },
         "metrics": {
           "name": "Metrics",
           "title": "Watch the rejections",
-          "body": "Prometheus collects how many requests each client had rejected. A sudden rise shows an attack, a broken client, or a limit set too low for a real customer.",
+          "body": "{metrics} collects how many requests each client had rejected. A sudden rise shows an attack, a broken client, or a limit set too low for a real customer.",
           "keyIdea": "A limit you cannot see is a limit you cannot tune."
         },
         "recap": {
           "name": "Recap",
           "title": "What you built",
-          "body": "Limits enforced at the gateway every request crosses, counted in shared Redis token buckets in about a millisecond, rules kept per plan, a deliberate choice for when Redis fails, and metrics to tune it all.",
+          "body": "Limits enforced at the gateway every request crosses, counted in shared token buckets in {tokenBuckets} in about a millisecond, rules kept per plan, a deliberate choice for when the cache fails, and metrics to tune it all.",
           "keyIdea": "Protect shared capacity at the entrance, with a counter everyone shares."
         }
       }
@@ -1953,12 +1970,12 @@
         "events": {
           "name": "Events",
           "title": "Publish an event, let services subscribe",
-          "body": "The order service publishes OrderPlaced to Kafka. Billing, shipping and emails each read it at their own pace, each keeping its own place in the stream.\n\nA new team can start listening tomorrow without anyone touching the order service."
+          "body": "The order service publishes OrderPlaced to {orderEvents}. Billing, shipping and emails each read it at their own pace, each keeping its own place in the stream.\n\nA new team can start listening tomorrow without anyone touching the order service."
         },
         "outbox": {
           "name": "Outbox",
           "title": "Never save without publishing",
-          "body": "If the service saves the order and crashes before publishing, the order exists but nobody hears about it. The outbox pattern writes the order and the event in the same database transaction.\n\nA relay then sends the outbox rows to Kafka, retrying until they are delivered.",
+          "body": "If the service saves the order and crashes before publishing, the order exists but nobody hears about it. The outbox pattern writes the order and the event in the same database transaction.\n\nA relay then sends the outbox rows to {orderEvents}, retrying until they are delivered.",
           "keyIdea": "One transaction for the change and its event: both happen or neither does.",
           "cardTitle": "Outbox",
           "card": "BEGIN\n  insert the order\n  insert the event into outbox\nCOMMIT → a relay sends it to Kafka"
@@ -1966,7 +1983,7 @@
         "ownData": {
           "name": "Own data",
           "title": "Each consumer owns its data",
-          "body": "Shipping keeps its own database and the email worker talks to SendGrid. No service reads another's tables, so each team can change its storage freely.",
+          "body": "Shipping keeps its own database and the email worker talks to {emailProvider}. No service reads another's tables, so each team can change its storage freely.",
           "watchOut": "Events can arrive twice. Every consumer must be idempotent: handling the same event twice must change nothing."
         },
         "failures": {
@@ -2007,7 +2024,7 @@
         "database": {
           "name": "Database",
           "title": "One relational database",
-          "body": "PostgreSQL stores everything, with transactions that keep related changes consistent. A connection pool lets the app share a few connections between many requests.\n\nOne server like this handles thousands of requests per second: enough for a long time.",
+          "body": "{database} stores everything, with transactions that keep related changes consistent. A connection pool lets the app share a few connections between many requests.\n\nOne server like this handles thousands of requests per second: enough for a long time.",
           "metrics": {
             "parts": "1 app + 1 database",
             "capacity": "thousands of requests/s"
@@ -2104,7 +2121,12 @@
             "explain": "No other server will get these IDs: codes made from them can never collide."
           },
           "5": {
-            "message": "PutItem { code: \"x7Kp2Qa\", long_url: \"https://shop.example/summer-sale\" }",
+            "message": {
+              "sql": "INSERT INTO links (code, long_url) VALUES ('x7Kp2Qa', 'https://shop.example/summer-sale')",
+              "dynamodb": "PutItem { code: \"x7Kp2Qa\", long_url: \"https://shop.example/summer-sale\" }",
+              "document": "SET links/x7Kp2Qa { long_url: \"https://shop.example/summer-sale\" }",
+              "wide-column": "INSERT INTO links (code, long_url) VALUES ('x7Kp2Qa', 'https://shop.example/summer-sale') IF NOT EXISTS"
+            },
             "explain": "The next ID, written in base62, gives the 7-character code. The pair is saved for good."
           },
           "6": {
@@ -2141,7 +2163,7 @@
             "explain": "Hit: the long URL comes back from memory. On a miss it would read the URL store, then fill the cache."
           },
           "5": {
-            "message": "Click { code: \"x7Kp2Qa\", country: \"FR\", at: \"18:42:07\" }",
+            "message": "ClickRecorded { code: \"x7Kp2Qa\", country: \"FR\", at: \"18:42:07\" }",
             "explain": "The click is dropped in the log and the API moves on: counting must never slow a redirect."
           },
           "6": {
@@ -2185,7 +2207,7 @@
             "explain": "A gateway accepts. From now on, this connection always lands on it."
           },
           "3": {
-            "message": "Heartbeat(user: \"tom\")",
+            "message": "SendHeartbeat(user: \"tom\")",
             "explain": "Every 10 s the gateway says Tom is still there."
           },
           "4": {
@@ -2198,7 +2220,7 @@
         "name": "Tom writes to his group",
         "hops": {
           "1": {
-            "message": "WS frame · { type: \"send\", room: \"weekend\", text: \"See you at 7?\" }",
+            "message": "WS frame · { type: \"message.send\", room: \"weekend\", text: \"See you at 7?\" }",
             "explain": "Tom types in the “Weekend” group. The message goes over the WebSocket he just opened, no new request."
           },
           "2": {
@@ -2210,7 +2232,12 @@
             "explain": "The gateway does not store anything: it passes the message on."
           },
           "4": {
-            "message": "INSERT INTO messages (room, ts, author, text)",
+            "message": {
+              "sql": "INSERT INTO messages (room, ts, author, text) VALUES ('weekend', now(), 'tom', 'See you at 7?')",
+              "dynamodb": "PutItem { room: \"weekend\", ts: 1781290920, author: \"tom\", text: \"See you at 7?\" }",
+              "document": "ADD messages { room: \"weekend\", author: \"tom\", text: \"See you at 7?\" }",
+              "wide-column": "INSERT INTO messages (room, ts, author, text) VALUES ('weekend', now(), 'tom', 'See you at 7?')"
+            },
             "explain": "Stored first, so the message survives even if delivery fails."
           },
           "5": {
@@ -2226,7 +2253,7 @@
             "explain": "Every gateway holding a member of “weekend” receives it, Léa's included."
           },
           "8": {
-            "message": "WS frame · { type: \"message\", from: \"Tom\" }",
+            "message": "WS frame · { type: \"message.new\", from: \"Tom\" }",
             "explain": "Léa's gateway pushes it down her open connection."
           },
           "9": {
@@ -2266,7 +2293,7 @@
             "explain": "Sam clicks Pay. The key makes a second click return the same order instead of a new one."
           },
           "2": {
-            "message": "Verify(session token)",
+            "message": "POST /sessions/verify · { token: … }",
             "explain": "Is this session valid, and whose is it?"
           },
           "3": {
@@ -2349,7 +2376,12 @@
             "explain": "A write goes to the write path."
           },
           "3": {
-            "message": "INSERT post 9001",
+            "message": {
+              "sql": "INSERT INTO posts (id, author, photo) VALUES (9001, 'nina', '…/p.jpg')",
+              "dynamodb": "PutItem { id: 9001, author: \"nina\", photo: \"…/p.jpg\" }",
+              "document": "SET posts/9001 { author: \"nina\", photo: \"…/p.jpg\" }",
+              "wide-column": "INSERT INTO posts (id, author, photo) VALUES (9001, 'nina', '…/p.jpg')"
+            },
             "explain": "The post is saved for good."
           },
           "4": {
@@ -2402,7 +2434,7 @@
             "explain": "50 post IDs, newest first."
           },
           "5": {
-            "message": "get_multi post:9001 post:8995 …",
+            "message": "MGET post:9001 post:8995 …",
             "explain": "One round trip for all 50 posts, plus the recent posts of the celebrities she follows."
           },
           "6": {
@@ -2445,11 +2477,11 @@
             "explain": "The video exists, empty for now."
           },
           "3": {
-            "message": "{ id: \"v_77\", uploadUrl: \"https://s3…?X-Amz-Signature=…\" }",
+            "message": "{ id: \"v_77\", uploadUrl: \"https://uploads.example/raw/v_77.mp4?signature=…\" }",
             "explain": "A signed URL lets Kim write one file to storage for one hour."
           },
           "4": {
-            "message": "PUT raw/v_77.mp4 · 240 parts of 5 MB",
+            "message": "PUT /raw/v_77.mp4 · 240 parts of 5 MB",
             "explain": "1.2 GB go straight to storage, in parts that can resume after a drop."
           },
           "5": {
@@ -2457,11 +2489,11 @@
             "explain": "Storage signals the new file; a job is queued."
           },
           "6": {
-            "message": "Job { video: \"v_77\" }",
+            "message": "TranscodeVideo { video: \"v_77\" }",
             "explain": "A free transcoder takes the job."
           },
           "7": {
-            "message": "PUT v_77/720p/seg_0001.ts … × 5 qualities",
+            "message": "PUT /v_77/720p/seg_0001.ts … × 5 qualities",
             "explain": "About 10 minutes later: 5 qualities in 2-second segments, plus playlists."
           },
           "8": {
@@ -2494,7 +2526,7 @@
             "explain": "On Kim's 4G, the player starts at 720p, 2 seconds at a time."
           },
           "6": {
-            "message": "GET v_77/720p/seg_0001.ts",
+            "message": "GET /v_77/720p/seg_0001.ts",
             "explain": "First viewer near Kim: the CDN fetches the segment once from the origin."
           },
           "7": {
@@ -2531,7 +2563,7 @@
             "explain": "Any gateway will do: none keeps a count of its own."
           },
           "3": {
-            "message": "GetLimits(\"key_acme\")",
+            "message": "GET /limits/key_acme",
             "explain": "Which plan is this key on? The answer is cached 60 s."
           },
           "4": {
@@ -2648,7 +2680,12 @@
             "explain": "Shipping reads the same event, independently."
           },
           "9": {
-            "message": "insertOne({ order: 501, status: \"to_pack\" })",
+            "message": {
+              "sql": "INSERT INTO shipments (order_id, status) VALUES (501, 'to_pack')",
+              "dynamodb": "PutItem { order: 501, status: \"to_pack\" }",
+              "document": "SET shipments/501 { status: \"to_pack\" }",
+              "wide-column": "INSERT INTO shipments (order_id, status) VALUES (501, 'to_pack')"
+            },
             "explain": "A parcel to pack, in shipping's own database."
           },
           "10": {

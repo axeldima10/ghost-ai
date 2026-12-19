@@ -79,7 +79,12 @@ import {
   MAX_SCENARIO_HOPS,
   MIN_SCENARIO_HOPS,
   SCENARIO_READ_MS,
+  hopMessage,
+  lessonTechnologies,
+  type HopMessage,
 } from "@/lib/lessons"
+import { isRequestLabel, isVagueLabel } from "@/lib/request-label"
+import { slotTechnologies, STORE_DIALECTS } from "@/lib/starter-templates/stacks"
 import { packetProgress, stepDurationMs, STEP_TRAVEL_MS } from "@/lib/flow-timing"
 import { MAX_VIDEO_SECONDS, VIDEO_SPEEDS, gifDelayMs } from "@/lib/flow-video"
 import {
@@ -106,7 +111,15 @@ import { matchesShortcut, shortcutSheet, SHORTCUT_GROUPS } from "@/lib/shortcuts
 import enMessages from "@/messages/en.json"
 import frMessages from "@/messages/fr.json"
 import {
+  applyStack,
   CANVAS_TEMPLATES,
+  parseTemplateStack,
+  STACK_CLOUDS,
+  STACK_DATA,
+  STACK_LANGUAGES,
+  STACK_MOBILE,
+  STACK_WEB,
+  type TemplateStack,
   instantiateTemplate,
   localizeTemplate,
   placeBeside,
@@ -260,16 +273,24 @@ function legacyNode(id: string, color: string): Record<string, unknown> {
 
 type MessageTree = { [key: string]: string | MessageTree }
 
+/** Fills a message's {arguments}, failing on one without a value. */
+function fillText(text: string, values: Readonly<Record<string, string>>): string {
+  return text.replace(/\{(\w+)\}/g, (_, name: string) => {
+    assert.ok(values[name], `no value for {${name}} in "${text}"`)
+    return values[name]
+  })
+}
+
 /** A template's canvas text in one language, failing on a missing key. */
 function templateText(messages: MessageTree, template: CanvasTemplate): TemplateText {
   const items = (messages.editor as MessageTree).templates as MessageTree
   const own = (items.items as MessageTree)[template.messageKey] as MessageTree | undefined
   assert.ok(own, `${template.id}: no messages`)
   const canvas = own.canvas as MessageTree
-  return (key) => {
+  return (key, values) => {
     const text = canvas[key]
     assert.equal(typeof text, "string", `${template.id}: missing canvas message "${key}"`)
-    return text as string
+    return fillText(text as string, values)
   }
 }
 
@@ -368,6 +389,155 @@ check("templates have no overlaps or zone conflicts in either language", () => {
       assert.deepEqual(review.changed, [], `${locale} ${template.id} needed fixes: ${review.changed.join(", ")}`)
     }
   }
+})
+
+// ---------------------------------------------------------------------------
+// Stacks (spec 51)
+
+/** The stacks that change a template's drawing: labels follow cloud and store. */
+function stacksOf(template: CanvasTemplate): TemplateStack[] {
+  const hasStore = Object.values(template.slots).includes("mainStore")
+  return STACK_CLOUDS.flatMap((cloud) =>
+    (hasStore ? STACK_DATA : [template.stack.data]).map((data) => ({ ...template.stack, cloud, data })),
+  )
+}
+
+check("stacks: every slot becomes a catalog technology, of one kind family, in every stack", () => {
+  for (const template of CANVAS_TEMPLATES) {
+    for (const [id, slot] of Object.entries(template.slots)) {
+      const node = template.nodes.find((item) => item.id === id) as ComponentNode | undefined
+      assert.ok(node?.data.kind, `${template.id}: slot ${id} is not a component`)
+      const category = componentKindOf(node.data.kind).category
+      for (const tech of slotTechnologies(slot)) {
+        const entry = TECHNOLOGIES.find((item) => item.id === tech)
+        assert.ok(entry, `${slot}: ${tech} is not in the catalog`)
+        if (slot !== "service") assert.equal(componentKindOf(entry.kind).category, category, `${template.id}.${id}: ${tech}`)
+      }
+    }
+    // One back-end language on the recommended canvas.
+    const services = Object.entries(template.slots).filter(([, slot]) => slot === "service")
+    const languages = new Set(services.map(([id]) => (template.nodes.find((node) => node.id === id) as ComponentNode).data.tech))
+    assert.ok(languages.size <= 1, `${template.id} mixes ${[...languages].join(", ")}`)
+  }
+})
+
+check("stacks: applying one keeps layout, IDs, zones and notes; only technologies, labels and protocols follow", () => {
+  for (const template of CANVAS_TEMPLATES) {
+    assert.deepEqual(applyStack(template, template.stack), template, `${template.id} recommended`)
+    for (const language of STACK_LANGUAGES) {
+      for (const cloud of STACK_CLOUDS) {
+        const stack: TemplateStack = { cloud, language, web: STACK_WEB[2], mobile: STACK_MOBILE[2], data: "relational" }
+        const applied = applyStack(template, stack)
+        const strip = (nodes: CanvasTemplate["nodes"]) =>
+          nodes.map((node) => (node.type === CANVAS_NODE_TYPE ? { ...node, data: { ...node.data, tech: null, kind: null } } : node))
+        assert.deepEqual(strip(applied.nodes), strip(template.nodes))
+        for (const node of applied.nodes) {
+          if (template.slots[node.id] === "service") assert.equal((node as ComponentNode).data.tech, language)
+        }
+        assert.deepEqual(applyStack(applied, template.stack), template, "and back")
+      }
+    }
+  }
+})
+
+check("stacks: every template in every cloud and store, EN and FR: request labels, short notes, no overlap", () => {
+  for (const template of CANVAS_TEMPLATES) {
+    for (const stack of stacksOf(template)) {
+      for (const [locale, messages] of LOCALES) {
+        const where = `${locale} ${template.id} ${stack.cloud} ${stack.data}`
+        const { nodes, edges } = localizeTemplate(applyStack(template, stack), templateText(messages, template))
+        for (const edge of edges) {
+          assert.ok(isRequestLabel(edge.data?.label ?? ""), `${where} ${edge.id}: "${edge.data?.label}"`)
+          assert.ok((edge.data?.label ?? "").split(" · ").length <= 2, `${where} ${edge.id}: two requests at most`)
+          assert.ok(edge.data?.note && edge.data.note.length <= 40, `${where} ${edge.id}: note`)
+          assert.ok(edge.data?.protocol, `${where} ${edge.id}: protocol`)
+        }
+        const touched = { nodes: new Set(nodes.map((node) => node.id)), edges: new Set(edges.map((edge) => edge.id)) }
+        const review = reviewDesign(nodes, edges, touched)
+        assert.ok(!hasDesignIssues(review.issues), `${where}: ${review.details.join("; ")}`)
+        assert.ok(parseCanvasSnapshot(JSON.parse(JSON.stringify(toCanvasSnapshot(nodes, edges)))), where)
+      }
+    }
+  }
+})
+
+check("stacks: texts name no product a stack can replace", () => {
+  for (const template of CANVAS_TEMPLATES) {
+    const names = new Set(
+      Object.entries(template.slots)
+        .filter(([, slot]) => slot !== "service" && slot !== "web" && slot !== "mobile")
+        .map(([id]) => TECHNOLOGIES.find((item) => item.id === (template.nodes.find((node) => node.id === id) as ComponentNode).data.tech)!.name),
+    )
+    for (const [locale, messages] of LOCALES) {
+      const item = (((messages.editor as MessageTree).templates as MessageTree).items as MessageTree)[template.messageKey]
+      const texts = JSON.stringify([item, messageAt(messages, `lessons.${template.messageKey}`), messageAt(messages, `scenarios.${template.messageKey}`)])
+      for (const name of [...names, "Redis", "Cassandra", "PostgreSQL", "RabbitMQ", "Memcached", "S3", "SQS", "DynamoDB", "Prometheus", "Clerk"]) {
+        const at = texts.search(new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`))
+        assert.ok(at === -1, `${locale} ${template.id} names ${name}: …${texts.slice(Math.max(0, at - 50), at + 50)}…`)
+      }
+    }
+  }
+})
+
+check("stacks: requests and lessons follow the technologies on the canvas", () => {
+  const template = CANVAS_TEMPLATES.find((item) => item.id === "url-shortener")!
+  const messageIn = (change: (node: ComponentNode) => string | undefined) => {
+    const copy = instantiateTemplate(template)
+    const nodes = copy.nodes.map((node) =>
+      node.type === CANVAS_NODE_TYPE ? { ...node, data: { ...node.data, tech: change(node as ComponentNode) } } : node,
+    )
+    const byId = new Map(nodes.map((node) => [node.id, node]))
+    const flow = findScenarioFlows(nodes, copy.edges).find((item) => item.scenario?.scenarioId === "createLink")!
+    const index = flow.steps.findIndex((step) => step.target.endsWith("-urlStore"))
+    const message = messageAt(enMessages, `scenarios.urlShortener.createLink.hops.${index + 1}.message`) as HopMessage
+    const prefix = nodes.find((node) => node.id.endsWith("-urlStore"))!.id.replace(/-urlStore$/, "")
+    return {
+      text: hopMessage(message, flow, flow.steps[index], (id) => byId.get(id)),
+      product: lessonTechnologies(template.id, prefix, (id) => byId.get(id)).urlStore,
+    }
+  }
+  const store = (tech: string | undefined) => messageIn((node) => (node.id.endsWith("-urlStore") ? tech : node.data.tech))
+  assert.match(store("postgresql").text, /^INSERT INTO links .*\)$/)
+  assert.equal(store("postgresql").product, "PostgreSQL")
+  assert.match(store("dynamodb").text, /^PutItem/)
+  assert.match(store("cosmos-db").text, /^SET links/)
+  assert.match(store("cassandra").text, /IF NOT EXISTS$/)
+  // Unknown or missing: the template's recommended store.
+  assert.match(store("our own store").text, /^PutItem/)
+  assert.equal(store("our own store").product, "our own store")
+  assert.match(store(undefined).text, /^PutItem/)
+
+  // Every lesson text finds a name for each of its arguments.
+  for (const lesson of TEMPLATE_LESSONS) {
+    const names = lessonTechnologies(lesson.templateId, "none", () => undefined)
+    for (const messages of [enMessages, frMessages]) {
+      for (const step of lesson.steps) {
+        for (const field of ["title", "body", "keyIdea", "watchOut", "cardTitle"]) {
+          const text = messageAt(messages, `lessons.${lesson.messageKey}.steps.${step.id}.${field}`)
+          if (typeof text === "string") fillText(text, names)
+        }
+      }
+    }
+  }
+})
+
+check("stacks: the remembered choice is read only when complete and known", () => {
+  const stack = CANVAS_TEMPLATES[0].stack
+  assert.deepEqual(parseTemplateStack(JSON.stringify(stack)), stack)
+  for (const raw of [null, "", "{", "[]", "null", JSON.stringify({ ...stack, cloud: "ibm" }), JSON.stringify({ cloud: "aws" })]) {
+    assert.equal(parseTemplateStack(raw), null, String(raw))
+  }
+})
+
+check("request labels: requests pass, loose verbs do not", () => {
+  for (const label of ["POST /api/links", "GET /{code}", "ReserveRange", "INSERT links", "GET url:{code}", "PutItem links", "OrderPlaced", "message.send", "POST /api/links · GET /{code}", "GET /videos/{id}/seg-42.ts"]) {
+    assert.ok(isRequestLabel(label), label)
+  }
+  for (const label of ["reads", "calls the API", "writes orders", "publishes OrderPlaced", "GET", "lit le fil", "POST /orders · reads"]) {
+    assert.ok(!isRequestLabel(label), label)
+  }
+  assert.ok(!isVagueLabel("replicates", "replication") && !isVagueLabel("uses", "dependency") && !isVagueLabel("", "sync"))
+  assert.ok(isVagueLabel("reads", undefined))
 })
 
 check("each import gets fresh IDs, zones keep their children, every field is kept", () => {
@@ -646,6 +816,8 @@ check("logo badges read on the dark theme (spec 48)", () => {
   assert.ok(badged.length > 0)
   for (const [id, icon] of badged) {
     const colors = [...icon.body.matchAll(/(?:fill|stop-color)="(#[0-9a-f]{6})"/gi)].map((m) => m[1])
+    // A logo without any color is black.
+    if (colors.length === 0) colors.push("#000000")
     assert.ok(colors.some((color) => contrastRatio(color, badge) >= 3), `${id}: no color reads on the badge`)
   }
 })
@@ -687,6 +859,7 @@ check("dropping a technology creates its kind with tech set", () => {
   assert.equal(node.data.shape, "cylinder")
   assert.equal(node.data.color, "orange")
   assert.equal(node.data.tech, "redis")
+  assert.equal(node.data.display, "icon")
   assert.equal(node.position.x + (node.width ?? 0) / 2, 100)
   assert.ok(parseCanvasSnapshot({ nodes: [node], edges: [] }))
   assert.equal(parseComponentPlacement(JSON.stringify({ kind: "nope" })), null)
@@ -768,7 +941,7 @@ check("invalid edge fields are rejected, empty texts dropped", () => {
     { arrowheads: "arrow" },
     { protocol: 7 },
     { protocol: "p".repeat(25) },
-    { note: "n".repeat(33) },
+    { note: "n".repeat(41) },
   ]) {
     assert.equal(
       parseCanvasSnapshot({ nodes: twoNodes, edges: [edgeRecord("e", { label: "", ...data })] }),
@@ -793,7 +966,7 @@ check("saving live edges cuts long texts and drops unknown values", () => {
   assert.deepEqual(saved.edges[0].data, {
     label: "x",
     protocol: "p".repeat(24),
-    note: "n".repeat(32),
+    note: "n".repeat(40),
   })
 })
 
@@ -1551,6 +1724,8 @@ check("design review counts zone conflicts and unlabeled connections", () => {
   assert.equal(review.issues.zoneConflicts, 2)
   // e3 was not touched by the run.
   assert.equal(review.issues.unlabeledEdges, 1)
+  // "reads" is a verb, not a request (spec 51).
+  assert.equal(review.issues.vagueLabels, 1)
   assert.ok(hasDesignIssues(review.issues))
   assert.ok(!hasDesignIssues(reviewDesign([box("solo", 0, 0)], [], touchedOnly(["solo"])).issues))
 })
@@ -1637,12 +1812,17 @@ checkAsync("design tools: catalog components, labeled edges, locked nodes", asyn
   assert.equal(cache.data.kind, "cache")
   assert.equal(cache.data.tech, "redis")
   assert.equal(cache.data.shape, componentKindOf("cache").shape)
+  // Components are drawn as their icon; an explicit shape is kept.
+  assert.equal(cache.data.display, "icon")
+  assert.deepEqual({ width: cache.width, height: cache.height }, ICON_NODE_SIZE)
 
   // A new edge needs its action; the protocol gives its usual flow.
   assert.equal((await call("addEdge", { source: "api", target: "cache" })).ok, false)
-  assert.ok((await call("addEdge", { source: "api", target: "cache", label: "reads links", protocol: "Redis" })).ok)
+  const linked = await call("addEdge", { source: "api", target: "cache", label: "GET url:{code}", protocol: "Redis" })
+  assert.ok(linked.ok)
+  assert.doesNotMatch(linked.message, /vague/)
   const edge = flow.edges[0]
-  assert.equal(edge.data?.label, "reads links")
+  assert.equal(edge.data?.label, "GET url:{code}")
   assert.equal(edge.data?.protocol, "redis")
   assert.equal(edge.data?.routing, undefined, "elbow by default")
   assert.ok((await call("updateEdge", { source: "api", target: "cache", note: "≈ 1 ms", arrowheads: { start: "arrow" } })).ok)
@@ -1667,7 +1847,9 @@ checkAsync("design tools: catalog components, labeled edges, locked nodes", asyn
   }
   assert.deepEqual((flow.getNode("guarded") as ComponentNode).position, { x: 0, y: 400 })
   assert.equal((flow.getNode("guarded") as ComponentNode).data.label, "Guarded")
-  assert.ok((await call("addEdge", { source: "api", target: "guarded", label: "audits" })).ok)
+  const audits = await call("addEdge", { source: "api", target: "guarded", label: "audits" })
+  assert.ok(audits.ok)
+  assert.match(audits.message, /vague/, "a verb alone is reported, not refused")
 
   assert.equal(tally.nodesAdded, 2)
   assert.equal(tally.edgesAdded, 2)
@@ -1684,8 +1866,8 @@ checkAsync("design tools: zones wrap nodes in place, refuse covering others, nes
   const { call, tally } = designTools(flow)
   await call("addNode", { id: "lb", label: "LB", kind: "load-balancer", x: 0, y: 0 })
   await call("addNode", { id: "api", label: "API", kind: "service", x: 480, y: 0 })
-  await call("addNode", { id: "db", label: "DB", kind: "sql-database", x: 480, y: 320 })
-  await call("addNode", { id: "mid", label: "Middle", kind: "worker", x: 480, y: 160 })
+  await call("addNode", { id: "db", label: "DB", kind: "sql-database", x: 480, y: 400 })
+  await call("addNode", { id: "mid", label: "Middle", kind: "worker", x: 480, y: 200 })
   const before = readHierarchy(flow.nodes).absolute
 
   // A zone around api and db would cover "mid", which is not listed.
@@ -1708,7 +1890,7 @@ checkAsync("design tools: zones wrap nodes in place, refuse covering others, nes
   assert.equal((flow.getNode("vpc") as ZoneNode).data.zoneKind, "vpc")
 
   // A component placed inside a zone's area joins it.
-  assert.ok((await call("addNode", { id: "worker", label: "Worker", kind: "worker", x: 480, y: 480 })).ok)
+  assert.ok((await call("addNode", { id: "worker", label: "Worker", kind: "worker", x: 480, y: 600 })).ok)
   // ...unless that spot is outside: it is at the top level.
   const outside = readHierarchy(flow.nodes).parents.get("worker")
   assert.ok(outside === undefined || outside === "private" || outside === "vpc")
@@ -1752,7 +1934,7 @@ checkAsync("design review applies its fixes through the writer", async () => {
   const { write } = designTools(flow)
   const outcome = await applyDesignReview("check", touchedOnly(["new"], ["e"]), write)
   assert.equal(outcome.fixed.overlaps, 1)
-  assert.deepEqual(outcome.issues, { unlabeledEdges: 1, overlaps: 0, zoneConflicts: 0, overlappingLines: 0 })
+  assert.deepEqual(outcome.issues, { unlabeledEdges: 1, vagueLabels: 0, overlaps: 0, zoneConflicts: 0, overlappingLines: 0 })
   assert.ok(!boxesOverlap(flow.getNode("new") as CanvasNode2, flow.getNode("old") as CanvasNode2))
 })
 
@@ -1770,7 +1952,7 @@ check("spec sections cover spec 41's outline in both languages", () => {
 
 check("design instructions follow the senior method in both languages", () => {
   const en = designInstructions("en")
-  for (const rule of [/Assumed:/, /never a bare "Database"/, /action label .* and a protocol/, /flow "async"/, /flow "replication"/, /public subnet/, /1 to 3 notes/, /about 20 components/, /LOCKED/]) {
+  for (const rule of [/Assumed:/, /never a bare "Database"/, /a label that is the concrete request/, /POST \/api\/links/, /drawn as its technology's icon/, /flow "async"/, /flow "replication"/, /public subnet/, /1 to 3 notes/, /about 20 components/, /LOCKED/]) {
     assert.match(en, rule)
   }
   assert.match(designInstructions("fr"), /Hypothèse/)
@@ -2386,6 +2568,12 @@ check("every scenario text and role exists in English and French", () => {
         scenario.hops.forEach((hop, index) => {
           for (const field of ["message", "explain"]) {
             const value = messageAt(messages, `${base}.${scenario.id}.hops.${index + 1}.${field}`)
+            // A message may have one variant per store dialect (spec 51).
+            if (field === "message" && typeof value === "object" && value !== null) {
+              assert.deepEqual(Object.keys(value).sort(), [...STORE_DIALECTS].sort(), `${base}.${scenario.id}.hops.${index + 1}`)
+              assert.ok(Object.values(value).every((text) => typeof text === "string" && text.trim() !== ""))
+              continue
+            }
             assert.ok(typeof value === "string" && value.trim().length > 0, `${base}.${scenario.id}.hops.${index + 1}.${field}`)
           }
           const edge = template.edges.find((item) => item.id === hop.edge)!

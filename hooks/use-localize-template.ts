@@ -20,8 +20,10 @@ export function useLocalizeTemplate(): (template: CanvasTemplate) => CanvasSnaps
       // Canvas keys are data in the template files, not literals next-intl
       // can type-check; `npm run canvas:check` checks every one exists in
       // both languages.
-      const translate = t as unknown as (key: string) => string
-      return localizeTemplate(template, (key) => translate(`${template.messageKey}.canvas.${key}`))
+      const translate = t as unknown as (key: string, values: Record<string, string>) => string
+      return localizeTemplate(template, (key, values) =>
+        translate(`${template.messageKey}.canvas.${key}`, values),
+      )
     },
     [t],
   )

@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react"
+import { useId, type CSSProperties } from "react"
 
 import { KindIcon } from "@/components/editor/kind-icons"
 import { logoColors } from "@/lib/brand-colors"
@@ -14,15 +14,24 @@ export interface ComponentIconProps {
   /** A stored `tech`: its icon replaces the kind's when it has one. */
   tech?: string
   /**
-   * `color` (Clean style, panels): full-color logos and two-tone kind icons.
-   * `mono` (Sketch style): monochrome logos in the text color and outline
-   * kind icons, to match the hand-drawn look. Cloud services keep their
-   * official icon in both.
+   * How a kind's own icon is drawn: two-tone (`color`; Clean style, panels)
+   * or outlined (`mono`; Sketch style, to match the hand-drawn look). A
+   * technology's logo keeps its brand colors in both.
    */
   variant?: "color" | "mono"
   /** Outline color of the kind icon (a palette stroke); the kind's category color otherwise. */
   ink?: string
   className?: string
+}
+
+/**
+ * Gives an icon's internal IDs (gradients, masks) a suffix of their own.
+ * Copies of one icon would otherwise share them, and a copy whose first
+ * occurrence sits in a hidden panel is drawn blank.
+ */
+function withOwnIds(body: string, techId: string, instance: string): string {
+  if (!body.includes(' id="')) return body
+  return body.replaceAll(`ti-${techId}-`, `ti-${techId}-${instance}-`)
 }
 
 /**
@@ -32,15 +41,16 @@ export interface ComponentIconProps {
  * the name is always shown next to it.
  */
 export function ComponentIcon({ kind, tech, variant = "color", ink, className }: ComponentIconProps) {
+  const instance = useId().replace(/\W/g, "")
   const technology = technologyOf(tech)
   const full = technology ? TECH_ICONS[technology.id] : undefined
   const mono = variant === "mono"
-  if (full && (!mono || technology?.provider)) {
+  if (technology && full) {
     return (
       <svg
         aria-hidden
         viewBox={full.viewBox}
-        data-tech-icon={technology?.id}
+        data-tech-icon={technology.id}
         className={cn(
           "size-4 shrink-0",
           // Too dark for the dark node fills: a small light badge there.
@@ -49,29 +59,24 @@ export function ComponentIcon({ kind, tech, variant = "color", ink, className }:
         )}
         // Generated at build time from vetted sources, sanitized and
         // prefixed by `scripts/generate-tech-icons.ts`.
-        dangerouslySetInnerHTML={{ __html: full.body }}
+        dangerouslySetInnerHTML={{ __html: withOwnIds(full.body, technology.id, instance) }}
       />
     )
   }
   const logo = technology?.logo
   if (logo) {
-    const colors = mono ? null : logoColors(logo.hex)
+    const colors = logoColors(logo.hex)
     return (
       <svg
         aria-hidden
         viewBox="0 0 24 24"
         fill="currentColor"
-        data-brand={colors ? "" : undefined}
+        data-brand=""
         className={cn(
-          "size-4 shrink-0",
-          colors && "text-(--logo-light) dark:text-(--logo-dark)",
+          "size-4 shrink-0 text-(--logo-light) dark:text-(--logo-dark)",
           className,
         )}
-        style={
-          colors
-            ? ({ "--logo-light": colors.light, "--logo-dark": colors.dark } as CSSProperties)
-            : undefined
-        }
+        style={{ "--logo-light": colors.light, "--logo-dark": colors.dark } as CSSProperties}
       >
         <path d={logo.path} />
       </svg>

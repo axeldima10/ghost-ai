@@ -88,10 +88,10 @@ function urlShortener(locale: Locale): CanvasSnapshot {
   const messages = (locale === "fr" ? frMessages : enMessages) as unknown as MessageTree
   const items = ((messages.editor as MessageTree).templates as MessageTree).items as MessageTree
   const canvas = (items[template.messageKey] as MessageTree).canvas as MessageTree
-  return localizeTemplate(template, (key) => {
+  return localizeTemplate(template, (key, values) => {
     const text = canvas[key]
     if (typeof text !== "string") throw new Error(`Missing canvas message ${key}`)
-    return text
+    return text.replace(/\{(\w+)\}/g, (_, name: string) => values[name])
   })
 }
 
@@ -378,7 +378,7 @@ async function main() {
   })
   check("prefill purpose: name and first prompt", fromCanvas.purpose === "Link shortener: Design a URL shortener")
   check("prefill users: Assumed notes", fromCanvas.users === "Assumed: 10 M links, 1 000 redirects/s")
-  check("prefill stack: canvas technologies", (fromCanvas.stack ?? "").includes("Redis"))
+  check("prefill stack: canvas technologies", (fromCanvas.stack ?? "").includes("DynamoDB"))
   check("prefill: no Assumed note, no users", canvasPrefill({ projectName: "x", firstPrompt: null, nodes: shortener.nodes }).users === undefined)
   const first = prefillBuildPackAnswers({ projectName: "Link shortener", firstPrompt: null, nodes: shortener.nodes }, null)
   check("prefill from the canvas first, split by default", first.layout === "split" && first.purpose === "Link shortener")

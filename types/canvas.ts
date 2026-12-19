@@ -371,7 +371,7 @@ export type EdgeLabelPosition = {
 }
 
 /** Longest `note` an edge may hold. */
-export const MAX_EDGE_NOTE_LENGTH = 32
+export const MAX_EDGE_NOTE_LENGTH = 40
 
 /**
  * Data carried by a canvas edge. A `type` alias for Liveblocks Storage.

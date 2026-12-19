@@ -10,6 +10,7 @@ import {
   Download,
   Grid3x3,
   Grip,
+  Languages,
   LayoutTemplate,
   Magnet,
   Menu,
@@ -24,7 +25,7 @@ import {
   Sun,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useTranslations } from "next-intl"
+import { useLocale, useTranslations } from "next-intl"
 
 import { ShortcutKeys } from "@/components/shell/shortcut-keys"
 import {
@@ -42,6 +43,7 @@ import {
 import type { SaveStatus } from "@/hooks/use-canvas-autosave"
 import { useCanvasPreferences } from "@/hooks/use-canvas-preferences"
 import { useProjectRename } from "@/hooks/use-project-rename"
+import { useSwitchLocale } from "@/hooks/use-switch-locale"
 import { useTheme } from "@/hooks/use-theme"
 import {
   CANVAS_GRIDS,
@@ -56,6 +58,7 @@ import {
 } from "@/lib/canvas-preferences"
 import { FONT_CLASS } from "@/lib/canvas-fonts"
 import { EDITOR_HOME_PATH } from "@/lib/editor-routes"
+import { LOCALE_LABELS, LOCALES } from "@/lib/i18n/config"
 import { shortcutKeys } from "@/lib/shortcuts"
 import {
   isThemePreference,
@@ -111,7 +114,7 @@ interface WorkspaceTitleIslandProps {
 /**
  * Top-left island: the menu (back to projects, rename, templates, command
  * palette, export image, canvas style, grid and snap to grid (this user's
- * view only, never synced), theme),
+ * view only, never synced), theme, app language),
  * the project name (click to rename inline, owner only) and the save status
  * as a dot and a word. Renders inside the Liveblocks room (connection state).
  */
@@ -132,6 +135,9 @@ export function WorkspaceTitleIsland({
 }: WorkspaceTitleIslandProps) {
   const t = useTranslations("editor.workspace")
   const tTheme = useTranslations("common.theme")
+  const tCommon = useTranslations("common")
+  const locale = useLocale()
+  const { switchLocale } = useSwitchLocale()
   const router = useRouter()
   const { preference } = useTheme()
   const canvasPreferences = useCanvasPreferences()
@@ -368,6 +374,31 @@ export function WorkspaceTitleIsland({
                     </DropdownMenuRadioItem>
                   )
                 })}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuLabel className="kicker px-2 py-1">
+                {tCommon("language")}
+              </DropdownMenuLabel>
+              <DropdownMenuRadioGroup
+                value={locale}
+                onValueChange={(value) => {
+                  const next = LOCALES.find((option) => option === value)
+                  if (next && next !== locale) switchLocale(next)
+                }}
+              >
+                {LOCALES.map((option) => (
+                  <DropdownMenuRadioItem
+                    key={option}
+                    value={option}
+                    lang={option}
+                    className={menuItemClass}
+                  >
+                    <Languages />
+                    {LOCALE_LABELS[option]}
+                  </DropdownMenuRadioItem>
+                ))}
               </DropdownMenuRadioGroup>
             </DropdownMenuGroup>
           </DropdownMenuContent>

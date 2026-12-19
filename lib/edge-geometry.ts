@@ -384,8 +384,17 @@ function straightenEnds(
   }
 }
 
+/** How far an end stays from the bottom of an icon's label box. */
+const LABEL_BOTTOM_INSET = 4
+
 function placeEnd(spec: EndSpec): EdgeEnd {
-  const box = spec.node.attach ?? spec.node.box
+  const attach = spec.node.attach
+  // The name sits under an icon's tile: a line at the bottom starts below
+  // the name instead of crossing it.
+  const box =
+    attach && spec.side === "bottom"
+      ? { ...attach, height: spec.node.box.height - LABEL_BOTTOM_INSET }
+      : (attach ?? spec.node.box)
   const point = outlinePoint(spec.node.outline, box, spec.side, spec.at)
   const normal = normalOf(spec.side)
   const gap = spec.head ? END_GAP : 0
@@ -851,7 +860,8 @@ export function layoutEdges(
   const ordered = [...edges].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
   const ends = resolveEnds(byId, ordered)
   const obstacles = nodes.flatMap((node) => [
-    ...(node.obstacle ? [{ id: node.id, box: node.attach ?? node.box }] : []),
+    // The whole box: a line must not cross the name under an icon either.
+    ...(node.obstacle ? [{ id: node.id, box: node.box }] : []),
     ...(node.title ? [{ id: node.id, box: node.title }] : []),
   ])
   const routed: RoutedLine[] = []

@@ -1,6 +1,7 @@
 import type { NodeBox } from "@/lib/canvas-edges"
 import { geometryEdgeOf, geometryNodeOf } from "@/lib/canvas-geometry"
 import { layoutEdges, overlappingEdges } from "@/lib/edge-geometry"
+import { isVagueLabel } from "@/lib/request-label"
 import { findFreePosition, type Point } from "@/lib/canvas-layout"
 import {
   DEFAULT_NOTE_WIDTH,
@@ -20,7 +21,7 @@ import type { CanvasEdge, CanvasNode } from "@/types/canvas"
 
 /**
  * The design agent's final pass (spec 41), checked with code rather than by
- * the model: no connection without an action label, no item overlapping
+ * the model: no connection without a label or with a vague one, no item overlapping
  * another, no item outside its zone, no two connections drawn on top of each
  * other (spec 50). What can be fixed is fixed here
  * (overlapping items move to the nearest free spot, zones grow around what
@@ -32,6 +33,8 @@ import type { CanvasEdge, CanvasNode } from "@/types/canvas"
 export interface DesignIssues {
   /** Connections the run made or changed that have no action label. */
   unlabeledEdges: number
+  /** Connections the run made or changed whose label is not a request (spec 51). */
+  vagueLabels: number
   /** Items that still overlap another item. */
   overlaps: number
   /** Zones overlapping another zone, or covering an item that is not in them. */
@@ -238,14 +241,22 @@ export function reviewDesign(
   }
 
   let unlabeledEdges = 0
+  let vagueLabels = 0
   for (const edge of edges) {
-    if (!touched.edges.has(edge.id) || edge.data?.label.trim()) continue
-    unlabeledEdges += 1
+    if (!touched.edges.has(edge.id)) continue
+    const label = edge.data?.label.trim() ?? ""
+    const isVague = isVagueLabel(label, edge.data?.flow)
+    if (label && !isVague) continue
     const from = byId.get(edge.source)
     const to = byId.get(edge.target)
-    details.push(
-      `the connection ${from ? nameOf(from) : `"${edge.source}"`} → ${to ? nameOf(to) : `"${edge.target}"`} has no action label`,
-    )
+    const ends = `${from ? nameOf(from) : `"${edge.source}"`} → ${to ? nameOf(to) : `"${edge.target}"`}`
+    if (isVague) {
+      vagueLabels += 1
+      details.push(`the connection ${ends} has a vague label ("${label}")`)
+    } else {
+      unlabeledEdges += 1
+      details.push(`the connection ${ends} has no label`)
+    }
   }
 
   // Lines drawn as the canvas draws them, on the fixed positions.
@@ -279,12 +290,12 @@ export function reviewDesign(
     changed,
     moved: [...moved],
     fixed: { overlaps: fixedOverlaps, zonesGrown: grown.size },
-    issues: { unlabeledEdges, overlaps, zoneConflicts, overlappingLines },
+    issues: { unlabeledEdges, vagueLabels, overlaps, zoneConflicts, overlappingLines },
     details,
   }
 }
 
 /** Whether a review left something unfixed. */
 export function hasDesignIssues(issues: DesignIssues): boolean {
-  return issues.unlabeledEdges + issues.overlaps + issues.zoneConflicts + issues.overlappingLines > 0
+  return Object.values(issues).some((count) => count > 0)
 }
