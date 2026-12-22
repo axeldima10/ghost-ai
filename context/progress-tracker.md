@@ -12,7 +12,7 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Completed
 
-- 52a Landing redesign and guided example (`context/feature-specs/52a-landing-redesign-and-guided-example.md`, 2026-12-22): complete in code, not committed. Approved by the user with R1–R6 as proposed ("ok, commite la 52 et commence la 52a"); 52 was committed first (0b97018).
+- 52a Landing redesign and guided example (`context/feature-specs/52a-landing-redesign-and-guided-example.md`, 2026-12-22): complete in code, committed (7dcf8b3). Approved by the user with R1–R6 as proposed ("ok, commite la 52 et commence la 52a"); 52 was committed first (0b97018).
   - **Look** (after paykko.com's design language, not its brand): Clash Grotesk headings on the home page only (fetched from Fontshare at `dev` / `build`, gitignored: its license forbids redistributing the files and the repository is public), deep ink blocks (`dark ink-block`) for the hero and the AI key, an accent closing block, colour tiles for the features, pill buttons, FAQ as filled rows with a round "+".
   - **Header**: section anchors (menu button below `lg`), `LanguageMenu` (flag + code, SVG flags) and `ThemeButton` (sun / moon), which replace `LanguageSwitch` and `ThemeToggle` everywhere (deleted).
   - **How it works**: pinned picture with 01 / 02 / 03 tabs from `lg` (`HowStory`), inline pictures below.
