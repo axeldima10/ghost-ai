@@ -1,7 +1,8 @@
 /**
  * Public auth routes, read from Clerk's own env vars
  * (NEXT_PUBLIC_CLERK_SIGN_IN_URL / NEXT_PUBLIC_CLERK_SIGN_UP_URL).
- * Every other route requires a signed-in user.
+ * Besides them, only the home page and the files search engines ask for are
+ * public. Every other route requires a signed-in user.
  */
 function readRoute(name: string, value: string | undefined): string {
   if (!value) {
@@ -28,14 +29,24 @@ function toPathname(url: string): string {
 
 const publicRoutes = [signInUrl, signUpUrl].map(toPathname)
 
+/** The public home page (spec 52). */
+export const LANDING_PATH = "/"
+
+/** Public as they are: nothing under them opens up. */
+const exactPublicRoutes: readonly string[] = [LANDING_PATH, "/robots.txt", "/sitemap.xml"]
+
 /** True for route handlers under `/api`, which answer 401 instead of redirecting. */
 export function isApiRoute(pathname: string): boolean {
   return pathname === "/api" || pathname.startsWith("/api/")
 }
 
-/** True for the auth pages and anything under them (Clerk's catch-all steps). */
+/**
+ * True for the home page and the search engine files (exact paths), and for
+ * the auth pages and anything under them (Clerk's catch-all steps).
+ */
 export function isPublicRoute(pathname: string): boolean {
-  return publicRoutes.some(
-    (route) => pathname === route || pathname.startsWith(`${route}/`),
+  return (
+    exactPublicRoutes.includes(pathname) ||
+    publicRoutes.some((route) => pathname === route || pathname.startsWith(`${route}/`))
   )
 }

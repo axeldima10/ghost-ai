@@ -34,3 +34,10 @@ The icons are used unmodified: no cropping, flipping, rotating, distorting or re
   - Terms: Google allows these icons to be used to reference Google Cloud products accurately, for instance in architecture diagrams.
 
 Amazon Web Services, AWS and the AWS service names are trademarks of Amazon.com, Inc. or its affiliates. Microsoft, Azure and the Azure service names are trademarks of the Microsoft group of companies. Google Cloud and the Google Cloud service names are trademarks of Google LLC.
+
+## Typefaces
+
+- **Clash Grotesk** (Indian Type Foundry, through Fontshare).
+  - License: ITF Free Font License (FFL), kept next to the files as `FFL.txt`.
+  - Use: the home page headings, self-hosted and unmodified.
+  - Not in this repository: the license forbids redistributing the font files, so `scripts/fetch-display-font.mjs` downloads them from Fontshare before `dev` and `build`.

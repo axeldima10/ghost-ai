@@ -8,6 +8,13 @@
 export const STACK_CLOUDS = ["aws", "azure", "gcp", "agnostic"] as const
 export type StackCloud = (typeof STACK_CLOUDS)[number]
 
+/** Product names: the same in every language ("agnostic" is translated). */
+export const CLOUD_NAMES: Record<Exclude<StackCloud, "agnostic">, string> = {
+  aws: "AWS",
+  azure: "Azure",
+  gcp: "Google Cloud",
+}
+
 /** Back-end languages, as catalog technology IDs. */
 export const STACK_LANGUAGES = ["nodejs", "go", "spring-boot", "python", "dotnet"] as const
 export type StackLanguage = (typeof STACK_LANGUAGES)[number]

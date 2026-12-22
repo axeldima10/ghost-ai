@@ -1,10 +1,9 @@
-import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 
-import { AppProviders } from "@/components/shell/app-providers";
 import { ThemeScript } from "@/components/shell/theme-script";
 import { DEFAULT_LOCALE } from "@/lib/i18n/config";
+import { siteUrl } from "@/lib/site-url";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -18,6 +17,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: "Ghost AI",
   description: "Design systems together, with AI.",
 };
@@ -39,11 +39,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           attributes to <body> before hydration; ignore those mismatches on
           this element only (children are still checked). */}
       <body className="min-h-full flex flex-col" suppressHydrationWarning>
-        {/* The locale comes from a cookie or Accept-Language (dynamic), so the
-            locale-aware providers render inside Suspense (Cache Components). */}
-        <Suspense fallback={<div className="min-h-dvh bg-page" />}>
-          <AppProviders>{children}</AppProviders>
-        </Suspense>
+        {children}
       </body>
     </html>
   );

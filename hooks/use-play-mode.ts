@@ -8,12 +8,12 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type RefObject,
 } from "react"
 
 import { applyNodeChanges, type NodeChange } from "@xyflow/react"
 
+import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion"
 import type { CanvasFlow, FlowStep } from "@/lib/canvas-flows"
 import { stepDurationMs, stepTravelMs } from "@/lib/flow-timing"
 import { findLessons, lessonFrameAt, playableFlows, type ResolvedLesson } from "@/lib/lessons"
@@ -44,23 +44,6 @@ export interface PlaySession {
   edges: CanvasEdge[]
   flows: CanvasFlow[]
   lessons: ResolvedLesson[]
-}
-
-const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)"
-
-function subscribeReducedMotion(onChange: () => void) {
-  const query = window.matchMedia(REDUCED_MOTION_QUERY)
-  query.addEventListener("change", onChange)
-  return () => query.removeEventListener("change", onChange)
-}
-
-/** Whether the person asked for less motion (live). */
-export function usePrefersReducedMotion(): boolean {
-  return useSyncExternalStore(
-    subscribeReducedMotion,
-    () => window.matchMedia(REDUCED_MOTION_QUERY).matches,
-    () => false,
-  )
 }
 
 /** What the canvas offers to play (reported by the canvas). */

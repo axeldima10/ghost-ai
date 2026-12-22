@@ -59,13 +59,16 @@ let importCounter = 0
  * `parentId` links follow their zone's new ID, and every node and edge
  * field is kept. `diagram` is the template as it will be imported (in the
  * user's language, maybe moved); the template's own data by default.
+ * `stamp` replaces the current time for a copy that never reaches a room
+ * (the prerendered home page cannot read the clock).
  */
 export function instantiateTemplate(
   template: { id: string } & CanvasSnapshot,
   diagram: CanvasSnapshot = template,
+  stamp: string = Date.now().toString(36),
 ): CanvasSnapshot {
   importCounter += 1
-  const prefix = `${template.id}-${Date.now().toString(36)}-${importCounter}`
+  const prefix = `${template.id}-${stamp}-${importCounter}`
   const scoped = (id: string) => `${prefix}-${id}`
 
   function scopedNode(node: CanvasNode): CanvasNode {

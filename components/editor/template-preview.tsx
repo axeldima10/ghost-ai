@@ -23,7 +23,30 @@ function isShownAsIcon(node: CanvasNode): boolean {
   return isComponentNode(node) && node.data.display === "icon" && node.data.kind !== undefined
 }
 
-interface Box {
+/** The preview's drawing area, in SVG units. */
+export interface PreviewViewport {
+  width: number
+  height: number
+  padding: number
+}
+
+const PREVIEW_VIEWPORT: PreviewViewport = {
+  width: PREVIEW_WIDTH,
+  height: PREVIEW_HEIGHT,
+  padding: PREVIEW_PADDING,
+}
+
+/** Where things are drawn, in diagram units, for `renderOverlay`. */
+export interface PreviewGeometry {
+  /** Screen units per diagram unit: divide by it to get a constant size. */
+  scale: number
+  /** A node's drawn box (its tile when shown as an icon). */
+  boxOf: (nodeId: string) => Box | undefined
+  /** A connection's drawn line, from its source to its target. */
+  lineOf: (edgeId: string) => { from: Point; to: Point } | null
+}
+
+export interface Box {
   x: number
   y: number
   width: number
@@ -44,7 +67,7 @@ function boxesOf(diagram: CanvasSnapshot): Map<string, Box> {
   )
 }
 
-interface Point {
+export interface Point {
   x: number
   y: number
 }
@@ -212,6 +235,36 @@ function PreviewNode({
 }
 
 /**
+ * Where a diagram is drawn in a viewport: the drawn box of every node (its
+ * tile when shown as an icon), in diagram units, and the scale and offset
+ * that fit them in the viewport. Exported so a page can place HTML over the
+ * picture (the home page's explanation card, spec 52a).
+ */
+export function previewLayout(diagram: CanvasSnapshot, viewport: PreviewViewport = PREVIEW_VIEWPORT) {
+  const boxes = boxesOf(diagram)
+  const bounds = boundsOf([...boxes.values()])
+  // Components shown as icons are their tile: lines end at its border.
+  for (const node of diagram.nodes) {
+    const box = boxes.get(node.id)
+    if (box && isShownAsIcon(node)) boxes.set(node.id, tileOf(box))
+  }
+  const scale = Math.min(
+    (viewport.width - viewport.padding * 2) / bounds.width,
+    (viewport.height - viewport.padding * 2) / bounds.height,
+  )
+  const offsetX = (viewport.width - bounds.width * scale) / 2 - bounds.x * scale
+  const offsetY = (viewport.height - bounds.height * scale) / 2 - bounds.y * scale
+  /** A box in viewport units. */
+  const inViewport = (box: Box): Box => ({
+    x: offsetX + box.x * scale,
+    y: offsetY + box.y * scale,
+    width: box.width * scale,
+    height: box.height * scale,
+  })
+  return { boxes, scale, offsetX, offsetY, inViewport }
+}
+
+/**
  * A static picture of a diagram (a starter template or a saved canvas):
  * zones as faint rounded frames (dashed for network boundaries), components
  * drawn as their icon tile or their kind's shape and color (dashed outline for external
@@ -224,6 +277,8 @@ export function TemplatePreview({
   diagram,
   label,
   renderIcon,
+  renderOverlay,
+  viewport = PREVIEW_VIEWPORT,
   className,
 }: {
   diagram: CanvasSnapshot
@@ -232,29 +287,30 @@ export function TemplatePreview({
    * would only weigh (the home page): tiles then show their color alone.
    */
   renderIcon?: (node: ComponentNode) => ReactNode
+  /** Extra drawing above the connections and under the nodes. */
+  renderOverlay?: (geometry: PreviewGeometry) => ReactNode
+  /** Another drawing area than the 16:9 card's (set the same ratio in `className`). */
+  viewport?: PreviewViewport
   /** Accessible name of the picture; without one it is decorative. */
   label?: string
   className?: string
 }) {
-  const boxes = boxesOf(diagram)
-  const bounds = boundsOf([...boxes.values()])
-  // Components shown as icons are their tile: lines end at its border.
-  for (const node of diagram.nodes) {
-    const box = boxes.get(node.id)
-    if (box && isShownAsIcon(node)) boxes.set(node.id, tileOf(box))
-  }
+  const { boxes, scale, offsetX, offsetY } = previewLayout(diagram, viewport)
   const boxOf = (id: string): Box => boxes.get(id) ?? { x: 0, y: 0, width: 0, height: 0 }
-  const scale = Math.min(
-    (PREVIEW_WIDTH - PREVIEW_PADDING * 2) / bounds.width,
-    (PREVIEW_HEIGHT - PREVIEW_PADDING * 2) / bounds.height,
-  )
-  const offsetX = (PREVIEW_WIDTH - bounds.width * scale) / 2 - bounds.x * scale
-  const offsetY =
-    (PREVIEW_HEIGHT - bounds.height * scale) / 2 - bounds.y * scale
+  const lineOf: PreviewGeometry["lineOf"] = (edgeId) => {
+    const edge = diagram.edges.find(({ id }) => id === edgeId)
+    const source = edge && boxes.get(edge.source)
+    const target = edge && boxes.get(edge.target)
+    if (!source || !target) return null
+    return {
+      from: borderPoint(source, centerOf(target)),
+      to: borderPoint(target, centerOf(source)),
+    }
+  }
 
   return (
     <svg
-      viewBox={`0 0 ${PREVIEW_WIDTH} ${PREVIEW_HEIGHT}`}
+      viewBox={`0 0 ${viewport.width} ${viewport.height}`}
       className={cn(
         "aspect-[16/9] w-full rounded-xl border border-surface-border bg-page",
         className,
@@ -286,11 +342,9 @@ export function TemplatePreview({
           )
         })}
         {diagram.edges.map((edge) => {
-          const source = boxes.get(edge.source)
-          const target = boxes.get(edge.target)
-          if (!source || !target) return null
-          const from = borderPoint(source, centerOf(target))
-          const to = borderPoint(target, centerOf(source))
+          const line = lineOf(edge.id)
+          if (!line) return null
+          const { from, to } = line
           const heads = edgeArrowheadsOf(edge.data)
           const headSize = PREVIEW_HEAD_SIZE / scale
           return (
@@ -315,6 +369,7 @@ export function TemplatePreview({
             </g>
           )
         })}
+        {renderOverlay?.({ scale, boxOf: (id) => boxes.get(id), lineOf })}
         {diagram.nodes.map((node) => {
           const box = boxOf(node.id)
           if (isZoneNode(node)) return null

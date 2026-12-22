@@ -7,8 +7,8 @@ import Link from "next/link"
 import { useTranslations } from "next-intl"
 
 import { GhostMark } from "@/components/shell/ghost-mark"
-import { LanguageSwitch } from "@/components/shell/language-switch"
-import { ThemeToggle } from "@/components/shell/theme-toggle"
+import { LanguageMenu } from "@/components/shell/language-menu"
+import { ThemeButton } from "@/components/shell/theme-button"
 import { UserMenu } from "@/components/shell/user-menu"
 import { Button } from "@/components/ui/button"
 import { EDITOR_HOME_PATH } from "@/lib/editor-routes"
@@ -69,8 +69,8 @@ export function EditorNavbar({
         </Title>
         <div className="flex shrink-0 items-center gap-2">
           {actions}
-          <ThemeToggle className="max-md:hidden" />
-          <LanguageSwitch className="max-lg:hidden" />
+          <ThemeButton className="max-md:hidden" />
+          <LanguageMenu className="max-lg:hidden" />
           <UserMenu />
         </div>
       </header>

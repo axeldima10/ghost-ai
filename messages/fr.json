@@ -9,7 +9,9 @@
       "label": "Thème",
       "light": "Clair",
       "dark": "Sombre",
-      "system": "Système"
+      "system": "Système",
+      "toDark": "Passer au thème sombre",
+      "toLight": "Passer au thème clair"
     },
     "errors": {
       "generic": "Un problème est survenu. Veuillez réessayer.",
@@ -89,7 +91,8 @@
       "illustration": "Quelques composants reliés sur un canevas",
       "description": "Vos projets apparaîtront ici dès que vous aurez créé le premier.",
       "action": "Créer un projet"
-    }
+    },
+    "openingTemplate": "Ouverture de {name}…"
   },
   "projects": {
     "sidebar": {
@@ -2091,34 +2094,34 @@
   "scenarios": {
     "urlShortener": {
       "roles": {
-        "browser": "Là où l'on colle des liens longs et clique sur des liens courts. Il ne parle qu'en HTTPS au load balancer.",
-        "loadBalancer": "L'unique porte d'entrée publique : il envoie les créations à l'API de création et les clics à l'API de redirection, et écarte un serveur qui échoue à son contrôle de santé.",
-        "shortenApi": "Crée les liens : obtient un code neuf, enregistre code → URL, renvoie le lien court. Elle traite environ 1 requête sur 100.",
-        "redirectApi": "Répond à chaque clic par une redirection 302, le plus vite possible. Elle traite 99 requêtes sur 100, donc elle passe à l'échelle seule.",
-        "idGenerator": "Distribue des plages de 1 000 ID : chaque serveur de création fabrique des codes uniques sans rien demander à chaque lien.",
-        "urlCache": "Garde les codes populaires en mémoire : environ 95 % des clics sont servis d'ici en 1 ms environ.",
-        "urlStore": "La source de vérité de chaque paire code → URL, des milliards, lue seulement quand le cache ne l'a pas.",
-        "clickEvents": "Un journal des clics : l'API de redirection y dépose un clic et répond aussitôt, sans attendre l'analytique.",
-        "analytics": "Range les clics par gros lots pour que les auteurs de liens les comptent par jour, pays ou appareil."
+        "browser": "Le navigateur du visiteur. On y colle des liens longs et on y clique sur des liens courts. Il ne parle qu'au répartiteur de charge, en HTTPS (du HTTP chiffré).",
+        "loadBalancer": "La porte d'entrée du système. Un répartiteur de charge partage les requêtes entre plusieurs serveurs. Ici, il envoie les nouveaux liens à l'API de création et les clics à l'API de redirection, et évite tout serveur qui ne répond plus.",
+        "shortenApi": "Crée les liens courts. Elle prend un code neuf, enregistre la paire code → URL longue et renvoie le lien court. Seule environ 1 requête sur 100 est une création.",
+        "redirectApi": "Répond aux clics. Elle retrouve l'URL longue et dit au navigateur d'y aller (une redirection 302). Les clics font 99 % du trafic : elle a donc ses propres serveurs et grandit seule.",
+        "idGenerator": "Distribue des numéros uniques par blocs de 1 000. Chaque serveur de création transforme ses numéros en codes : deux serveurs ne peuvent jamais fabriquer le même code, et personne n'a besoin d'être consulté à chaque lien.",
+        "urlCache": "Un cache est une mémoire rapide qui garde les réponses déjà connues. Les codes populaires y vivent : environ 95 % des clics sont servis en 1 ms environ, sans toucher à la base de données.",
+        "urlStore": "La base de données qui garde toutes les paires code → URL, des milliards. C'est la source de vérité : si le cache oublie quelque chose, la réponse est toujours ici.",
+        "clickEvents": "Un journal où les clics sont notés sous forme d'événements. L'API de redirection y dépose chaque clic et répond aussitôt, sans attendre les statistiques.",
+        "analytics": "Range les clics par gros lots et les compte, pour que les propriétaires de liens voient leurs clics par jour, par pays ou par appareil."
       },
       "createLink": {
         "name": "Bob raccourcit un lien",
         "hops": {
           "1": {
             "message": "POST /api/links · { \"url\": \"https://shop.example/summer-sale\" }",
-            "explain": "Bob colle son lien long et appuie sur Raccourcir."
+            "explain": "Bob colle son lien long et appuie sur Raccourcir. Son navigateur envoie une requête POST : en HTTP, POST veut dire « créer quelque chose »."
           },
           "2": {
             "message": "POST /api/links",
-            "explain": "Un POST sur /api/links est une création : il part vers l'API de création, jamais vers les serveurs de redirection."
+            "explain": "Le répartiteur de charge lit la requête. POST /api/links demande de créer un lien : elle part vers l'API de création. Les clics iront ailleurs."
           },
           "3": {
             "message": "ReserveRange(size: 1000)",
-            "explain": "Ce serveur a épuisé ses ID : il réserve les 1 000 suivants. Cela arrive une fois tous les 1 000 liens, pas à chaque lien."
+            "explain": "Ce serveur a utilisé tous ses numéros : il demande le bloc suivant de 1 000. Cela arrive une fois tous les 1 000 liens, pas à chaque lien."
           },
           "4": {
             "message": "{ from: 125000, to: 125999 }",
-            "explain": "Aucun autre serveur n'aura ces ID : les codes qui en sortent ne peuvent jamais entrer en collision."
+            "explain": "Le serveur reçoit les numéros 125 000 à 125 999, et aucun autre serveur ne les aura. Les codes qui en sortent ne peuvent jamais se répéter."
           },
           "5": {
             "message": {
@@ -2127,19 +2130,19 @@
               "document": "SET links/x7Kp2Qa { long_url: \"https://shop.example/summer-sale\" }",
               "wide-column": "INSERT INTO links (code, long_url) VALUES ('x7Kp2Qa', 'https://shop.example/summer-sale') IF NOT EXISTS"
             },
-            "explain": "L'ID suivant, écrit en base62, donne le code de 7 caractères. La paire est enregistrée pour de bon."
+            "explain": "Le numéro suivant, écrit en base 62 (chiffres et lettres minuscules et majuscules), devient le code de 7 caractères. La paire code → URL est enregistrée pour de bon."
           },
           "6": {
             "message": "200 OK",
-            "explain": "Le stockage confirme l'écriture."
+            "explain": "La base de données confirme l'écriture. Désormais, le lien existe même si un serveur redémarre."
           },
           "7": {
             "message": "201 Created · { \"short\": \"https://sho.rt/x7Kp2Qa\" }",
-            "explain": "L'API répond avec le lien court."
+            "explain": "L'API répond 201 Created, le code HTTP pour « c'est créé », avec le lien court dedans."
           },
           "8": {
             "message": "201 Created · https://sho.rt/x7Kp2Qa",
-            "explain": "Bob copie son lien court. Le cache n'est pas touché : il se remplira au premier clic."
+            "explain": "Bob copie son lien court. Remarquez que le cache n'a pas été touché : il apprendra ce lien au premier clic."
           }
         }
       },
@@ -2148,71 +2151,71 @@
         "hops": {
           "1": {
             "message": "GET https://sho.rt/x7Kp2Qa",
-            "explain": "Plus tard, Bob ouvre son lien court. Son navigateur envoie une requête HTTPS à l'adresse publique."
+            "explain": "Plus tard, Bob ouvre son lien court. Son navigateur envoie une requête GET, la façon HTTP de dire « donne-moi ça »."
           },
           "2": {
             "message": "GET /x7Kp2Qa",
-            "explain": "Un chemin avec un code est un clic : le load balancer choisit un serveur de redirection en bonne santé."
+            "explain": "Un chemin avec un simple code, c'est un clic. Le répartiteur de charge choisit un serveur de redirection disponible et lui passe la requête."
           },
           "3": {
             "message": "GET url:x7Kp2Qa",
-            "explain": "L'API de redirection interroge d'abord le cache : il est environ 10 fois plus rapide que le stockage."
+            "explain": "L'API de redirection demande d'abord au cache. La mémoire répond environ 10 fois plus vite que la base de données, et la plupart des clics portent sur des liens populaires."
           },
           "4": {
             "message": "\"https://shop.example/summer-sale\" · trouvé, 1 ms",
-            "explain": "Trouvé : l'URL longue revient de la mémoire. Sinon, elle lirait le stockage puis remplirait le cache."
+            "explain": "Gagné : le cache connaissait le code et renvoie l'URL longue en 1 ms. Sinon, l'API lirait la base de données, puis l'apprendrait au cache pour la prochaine fois."
           },
           "5": {
             "message": "ClickRecorded { code: \"x7Kp2Qa\", country: \"FR\", at: \"18:42:07\" }",
-            "explain": "Le clic est déposé dans le journal et l'API continue : compter ne doit jamais ralentir une redirection."
+            "explain": "L'API note le clic dans le journal et continue sans attendre. Compter les clics ne doit jamais ralentir une redirection."
           },
           "6": {
             "message": "302 Found · Location: https://shop.example/summer-sale",
-            "explain": "La réponse est une redirection, pas une page : elle dit au navigateur où aller."
+            "explain": "La réponse n'est pas une page mais une redirection 302 : une réponse courte dont l'en-tête Location dit où le navigateur doit aller."
           },
           "7": {
             "message": "302 Found · Location: https://shop.example/summer-sale",
-            "explain": "Le navigateur de Bob suit l'en-tête Location et ouvre la boutique. Environ 5 ms se sont écoulées chez nous."
+            "explain": "Le navigateur de Bob suit l'en-tête Location et ouvre la boutique. Tout cela a pris environ 5 ms de notre côté."
           },
           "8": {
             "message": "INSERT de 5 000 clics (un lot)",
-            "explain": "Quelques secondes plus tard, les clics sont chargés en bloc : une écriture pour des milliers de clics."
+            "explain": "Quelques secondes plus tard, les clics sont chargés en un seul lot. Écrire des milliers de clics d'un coup coûte bien moins qu'une écriture par clic."
           }
         }
       }
     },
     "realtimeChat": {
       "roles": {
-        "mobileApp": "Garde une WebSocket ouverte tant que l'app est au premier plan, pour envoyer et recevoir des messages instantanément.",
-        "webApp": "Le client navigateur : le même protocole WebSocket que l'app mobile.",
-        "loadBalancer": "Répartit les nouvelles connexions entre les passerelles, puis garde chaque connexion sur la même passerelle toute sa vie.",
-        "gateway": "Tient des centaines de milliers de connexions ouvertes. Elle sait qui y est connecté, rien d'autre.",
-        "presence": "Transforme les battements de cœur en « en ligne » et « vu à » pour la liste de contacts de chacun.",
-        "presenceStore": "Des indicateurs « en ligne » qui expirent seuls après 30 s sans battement : un téléphone planté passe hors ligne tout seul.",
-        "messageService": "Vérifie un message, l'enregistre, puis le confie à la salle pour la livraison.",
-        "messageStore": "Tous les messages, partitionnés par conversation et par date : « charger les 50 derniers » est une lecture rapide.",
-        "roomEvents": "Diffuse chaque message à chaque passerelle qui tient un membre de la salle.",
-        "pushWorker": "Trouve les membres sans connexion ouverte et demande une notification push.",
-        "pushProvider": "Les services push d'Apple et de Google : le seul moyen de réveiller un téléphone en veille."
+        "mobileApp": "L'application mobile. Tant qu'elle est ouverte, elle garde une WebSocket : une connexion qui reste ouverte, pour que les messages circulent instantanément dans les deux sens.",
+        "webApp": "Le chat dans un navigateur web. Il utilise la même connexion WebSocket que l'application mobile.",
+        "loadBalancer": "Partage les nouvelles connexions entre les passerelles. Ensuite, il garde chaque connexion sur la même passerelle tant qu'elle dure.",
+        "gateway": "Tient des centaines de milliers de connexions ouvertes. Elle sait qui est connecté chez elle, rien de plus : elle ne stocke aucun message.",
+        "presence": "Transforme les battements de cœur, de petits signaux « je suis toujours là », en « en ligne » et « vu à » dans la liste de contacts de chacun.",
+        "presenceStore": "Des marqueurs « en ligne » qui s'effacent seuls après 30 secondes sans battement de cœur. Si un téléphone plante, son propriétaire passe hors ligne tout seul.",
+        "messageService": "Vérifie chaque message, l'enregistre, puis le confie au salon pour qu'il atteigne chaque membre.",
+        "messageStore": "Tous les messages, rangés par conversation et par date. Charger les 50 derniers messages d'une discussion, c'est une seule lecture rapide.",
+        "roomEvents": "Copie chaque message vers toutes les passerelles qui tiennent un membre du salon. On appelle cela la diffusion (fan-out).",
+        "pushWorker": "Repère les membres qui n'ont pas de connexion ouverte et demande une notification push pour eux.",
+        "pushProvider": "Les services de notification d'Apple et de Google. C'est le seul moyen de réveiller un téléphone en veille."
       },
       "goesOnline": {
         "name": "Tom passe en ligne",
         "hops": {
           "1": {
             "message": "GET /ws · Upgrade: websocket",
-            "explain": "Tom ouvre l'app : elle demande à transformer une requête HTTPS en WebSocket."
+            "explain": "Tom ouvre l'application. Elle envoie une requête HTTPS normale qui demande à devenir une WebSocket, une connexion qui reste ouverte."
           },
           "2": {
             "message": "101 Switching Protocols",
-            "explain": "Une passerelle accepte. Désormais, cette connexion arrive toujours chez elle."
+            "explain": "Une passerelle accepte avec 101 Switching Protocols. Désormais, tout ce qui passe sur cette connexion arrive à cette même passerelle."
           },
           "3": {
             "message": "SendHeartbeat(user: \"tom\")",
-            "explain": "Toutes les 10 s, la passerelle signale que Tom est toujours là."
+            "explain": "Toutes les 10 secondes, la passerelle envoie un battement de cœur : un tout petit message qui dit que Tom est toujours là."
           },
           "4": {
             "message": "SET online:tom 1 EX 30",
-            "explain": "L'indicateur vit 30 s. Sans nouveau battement, Tom apparaît hors ligne tout seul."
+            "explain": "Le marqueur « en ligne » de Tom vit 30 secondes. Si aucun battement ne le renouvelle, il disparaît et Tom apparaît hors ligne, sans que personne ne fasse le ménage."
           }
         }
       },
@@ -2221,15 +2224,15 @@
         "hops": {
           "1": {
             "message": "Trame WS · { type: \"message.send\", room: \"weekend\", text: \"On se voit à 19h ?\" }",
-            "explain": "Tom écrit dans le groupe « Week-end ». Le message passe par la WebSocket qu'il vient d'ouvrir, sans nouvelle requête."
+            "explain": "Tom écrit dans le groupe « Week-end ». Le message passe par la WebSocket déjà ouverte : pas besoin de nouvelle requête."
           },
           "2": {
             "message": "même trame, sur la connexion de Tom",
-            "explain": "Le load balancer garde Tom sur la passerelle qui tient sa connexion."
+            "explain": "Le répartiteur de charge l'envoie à la passerelle qui tient la connexion de Tom. Une connexion reste toujours sur sa passerelle."
           },
           "3": {
             "message": "SendMessage(room: \"weekend\", from: \"tom\")",
-            "explain": "La passerelle ne stocke rien : elle transmet le message."
+            "explain": "La passerelle ne garde rien. Elle passe le message au service de messages, dont le travail est de l'enregistrer et de le distribuer."
           },
           "4": {
             "message": {
@@ -2238,142 +2241,142 @@
               "document": "ADD messages { room: \"weekend\", author: \"tom\", text: \"On se voit à 19h ?\" }",
               "wide-column": "INSERT INTO messages (room, ts, author, text) VALUES ('weekend', now(), 'tom', 'On se voit à 19h ?')"
             },
-            "explain": "Enregistré d'abord : le message survit même si la livraison échoue."
+            "explain": "Le message est enregistré avant tout. Même si la livraison échoue ensuite, il n'est pas perdu et pourra être rechargé."
           },
           "5": {
             "message": "MessageSent { id: \"m_8812\", room: \"weekend\" }",
-            "explain": "Puis publié dans la salle. Le service n'a pas besoin de savoir où sont les membres."
+            "explain": "Puis il est publié dans le salon. Le service n'a pas besoin de savoir où les membres sont connectés."
           },
           "6": {
             "message": "ack { id: \"m_8812\" }",
-            "explain": "L'app de Tom affiche le message comme envoyé."
+            "explain": "Un accusé de réception (ack) revient vers Tom. Son application affiche maintenant le message comme envoyé."
           },
           "7": {
             "message": "MessageSent { id: \"m_8812\" }",
-            "explain": "Chaque passerelle qui tient un membre de « week-end » le reçoit, celle de Léa comprise."
+            "explain": "Chaque passerelle qui tient un membre de « Week-end » en reçoit une copie, y compris celle de Léa."
           },
           "8": {
             "message": "Trame WS · { type: \"message.new\", from: \"Tom\" }",
-            "explain": "La passerelle de Léa le pousse sur sa connexion ouverte."
+            "explain": "La passerelle de Léa pousse le message dans sa connexion ouverte. C'est le serveur qui parle en premier : Léa n'a rien demandé."
           },
           "9": {
             "message": "« On se voit à 19h ? »",
-            "explain": "Léa le voit dans son navigateur en environ 100 ms, sans rien demander."
+            "explain": "Léa voit le message dans son navigateur environ 100 ms après que Tom a appuyé sur Envoyer."
           },
           "10": {
             "message": "MessageSent { id: \"m_8812\" }",
-            "explain": "Max n'a aucune connexion ouverte : le worker push s'occupe de lui."
+            "explain": "Max n'a pas de connexion ouverte en ce moment. Le service de push s'occupe des membres comme lui."
           },
           "11": {
             "message": "POST /3/device/… · { alert: \"Tom : On se voit à 19h ?\" }",
-            "explain": "Une notification réveille le téléphone de Max. Quand il ouvre l'app, elle charge les messages récents."
+            "explain": "Une notification push réveille le téléphone de Max. Quand il ouvre l'application, elle charge les derniers messages depuis le stockage."
           }
         }
       }
     },
     "checkout": {
       "roles": {
-        "storefront": "Le site de la boutique : il envoie la commande une fois, avec une clé qui rend un double clic sans effet.",
-        "identity": "Dit si un jeton de session est valide et à qui il appartient.",
-        "gateway": "La porte d'entrée : vérifie la session, puis envoie l'appel au bon service.",
-        "orderService": "Possède la commande et pilote la saga : il demande le stock et le paiement, puis confirme ou annule.",
-        "orderDb": "Les commandes et leur statut : PENDING, CONFIRMED ou CANCELLED.",
-        "sagaCommands": "Une file de commandes : paiement et stock travaillent à leur rythme, et rien n'est perdu si l'un est arrêté.",
-        "orderEvents": "Là où les services annoncent ce qu'ils ont fait, pour que le service de commandes fasse avancer la saga.",
-        "paymentService": "Parle à Stripe et rien d'autre : un seul endroit pour l'argent, les nouvelles tentatives et les remboursements.",
-        "inventoryService": "Réserve les articles d'une commande pour que deux clients n'achètent pas la dernière tasse.",
-        "inventoryDb": "Le stock par produit : disponible et réservé.",
-        "stripe": "Débite la carte. Lent (environ 300 ms) et hors de notre réseau : jamais dans la requête du client."
+        "storefront": "Le site de la boutique. Il envoie chaque commande avec une clé d'idempotence, une étiquette unique qui rend un double clic sans danger.",
+        "identity": "Vérifie si un jeton de session, la preuve que quelqu'un est connecté, est valide, et dit à qui il appartient.",
+        "gateway": "La porte d'entrée du back-end. Elle vérifie qui appelle, puis envoie l'appel au bon service.",
+        "orderService": "Possède la commande et pilote la saga : une suite d'étapes (réserver le stock, encaisser) qui sont toutes confirmées, ou toutes annulées.",
+        "orderDb": "Les commandes et leur statut : PENDING pendant les étapes, puis CONFIRMED ou CANCELLED.",
+        "sagaCommands": "Une file de commandes. Chaque service prend son travail quand il est prêt, et rien n'est perdu si l'un d'eux tombe un instant.",
+        "orderEvents": "L'endroit où les services annoncent ce qu'ils ont fait, pour que le service de commandes sache quand faire avancer la saga.",
+        "paymentService": "Le seul service qui parle à Stripe. L'argent, les nouvelles tentatives et les remboursements sont au même endroit.",
+        "inventoryService": "Réserve les articles d'une commande, pour que deux clients ne puissent jamais acheter tous les deux la dernière tasse.",
+        "inventoryDb": "Le stock de chaque produit, en deux nombres : combien sont disponibles, et combien sont réservés pour des commandes.",
+        "stripe": "Le prestataire de paiement qui débite la carte. Il est hors de notre réseau et met environ 300 ms : le client ne l'attend donc jamais."
       },
       "placeOrder": {
         "name": "Sam achète deux tasses",
         "hops": {
           "1": {
             "message": "POST /orders · Idempotency-Key: 7f3c… · { sku: \"MUG-01\", qty: 2 }",
-            "explain": "Sam clique sur Payer. La clé fait qu'un second clic renvoie la même commande au lieu d'en créer une autre."
+            "explain": "Sam clique sur Payer. La requête porte une clé d'idempotence : si Sam clique deux fois, le second clic récupère la même commande, pas une nouvelle."
           },
           "2": {
             "message": "POST /sessions/verify · { token: … }",
-            "explain": "Cette session est-elle valide, et à qui est-elle ?"
+            "explain": "Avant tout, la passerelle demande au service d'identité : ce jeton de session est-il valide, et à qui appartient-il ?"
           },
           "3": {
             "message": "{ user: \"user_42\", valid: true }",
-            "explain": "C'est celle de Sam."
+            "explain": "Le jeton est valide et appartient à Sam (user_42). La passerelle sait maintenant qui achète."
           },
           "4": {
             "message": "CreateOrder(user_42, MUG-01 × 2, key 7f3c…)",
-            "explain": "La passerelle transmet la commande avec l'ID de Sam."
+            "explain": "La passerelle transmet la commande au service de commandes, avec l'identifiant de Sam."
           },
           "5": {
             "message": "INSERT order 1042 · status PENDING",
-            "explain": "La commande existe, mais rien n'est encore promis."
+            "explain": "La commande 1042 est enregistrée en PENDING. Elle existe, mais rien n'est promis : pas de stock réservé, pas d'argent encaissé."
           },
           "6": {
             "message": "ReserveStock{1042} · ChargeCard{1042, 24.00 €}",
-            "explain": "Deux commandes sont mises en file. Le service de commandes ne les attend pas."
+            "explain": "Deux commandes partent dans la file : réserver le stock et débiter la carte. Le service de commandes n'attend pas qu'elles soient finies."
           },
           "7": {
             "message": "202 Accepted · { order: 1042, status: \"PENDING\" }",
-            "explain": "202 veut dire « acceptée, toujours en cours »."
+            "explain": "Il répond 202 Accepted. En HTTP, 202 veut dire « j'ai bien votre demande, je travaille encore dessus »."
           },
           "8": {
             "message": "202 Accepted · commande 1042",
-            "explain": "Sam voit « Confirmation de votre commande… » après environ 80 ms."
+            "explain": "Environ 80 ms après son clic, Sam voit « Confirmation de votre commande… ». Le travail lent continue en arrière-plan."
           },
           "9": {
             "message": "ReserveStock{ order: 1042, MUG-01 × 2 }",
-            "explain": "Le stock prend sa commande dans la file."
+            "explain": "Le service de stock prend sa commande dans la file, à son rythme."
           },
           "10": {
             "message": "UPDATE stock SET held = held + 2 WHERE sku = 'MUG-01' AND available >= 2",
-            "explain": "Une seule instruction vérifie et réserve : deux acheteurs ne peuvent pas avoir les dernières tasses."
+            "explain": "Une seule instruction en base vérifie le stock et réserve 2 tasses. Comme c'est une seule étape, deux acheteurs ne peuvent jamais prendre les mêmes dernières tasses."
           },
           "11": {
             "message": "StockReserved{ order: 1042 }",
-            "explain": "Le stock annonce qu'il a réservé les articles."
+            "explain": "Le stock annonce « stock réservé » pour la commande 1042 : le service de commandes sait que cette étape est faite."
           },
           "12": {
             "message": "ChargeCard{ order: 1042, amount: 2400, currency: \"eur\" }",
-            "explain": "Le paiement prend sa commande."
+            "explain": "Le service de paiement prend à son tour sa commande dans la file."
           },
           "13": {
             "message": "POST /v1/payment_intents · Idempotency-Key: order-1042",
-            "explain": "Stripe débite 24 €. Si l'appel est rejoué, la clé empêche un second débit."
+            "explain": "Stripe débite 24 €. L'appel a sa propre clé d'idempotence : s'il est renvoyé après un délai dépassé, Sam n'est pas débité deux fois."
           },
           "14": {
             "message": "PaymentSucceeded{ order: 1042 }",
-            "explain": "Le paiement annonce que c'est payé."
+            "explain": "Le paiement annonce « paiement réussi » pour la commande 1042."
           },
           "15": {
             "message": "StockReserved + PaymentSucceeded → CONFIRMED",
-            "explain": "Les deux étapes sont faites : la commande 1042 est confirmée et Sam reçoit son e-mail. Si l'une avait échoué, l'autre aurait été annulée."
+            "explain": "Les deux étapes sont faites : la commande 1042 passe en CONFIRMED et Sam reçoit son e-mail. Si une étape avait échoué, l'autre aurait été annulée."
           }
         }
       }
     },
     "newsFeed": {
       "roles": {
-        "mobileApp": "Publie des photos et fait défiler le fil. On lit environ 100 fois plus souvent qu'on ne publie.",
-        "gateway": "Envoie les écritures au service de publications et les lectures au service de fil.",
-        "postService": "Enregistre une publication et l'annonce. Il ne touche lui-même au fil de personne.",
-        "postStore": "Toutes les publications jamais écrites, par ID.",
-        "newPosts": "Permet au service de publications de répondre tout de suite pendant que la diffusion tourne en arrière-plan.",
-        "fanoutWorkers": "Copient l'ID de chaque publication dans le fil de chaque abonné, pour que la lecture coûte peu ensuite.",
+        "mobileApp": "L'application où l'on publie des photos et fait défiler son fil. On lit environ 100 fois plus souvent qu'on ne publie.",
+        "gateway": "Envoie les écritures (nouveaux posts) au service de posts, et les lectures (ouvrir le fil) au service de fil.",
+        "postService": "Enregistre un nouveau post et l'annonce. Il ne modifie jamais lui-même le fil de quelqu'un.",
+        "postStore": "Tous les posts jamais écrits, retrouvés par leur identifiant.",
+        "newPosts": "Une file de nouveaux posts. Le service de posts répond tout de suite, et le travail lent de remplir les fils se fait en arrière-plan.",
+        "fanoutWorkers": "Copient l'identifiant de chaque nouveau post dans la timeline de chaque abonné. C'est la diffusion à l'écriture : plus de travail en publiant, pour que lire coûte peu.",
         "socialGraph": "Qui suit qui.",
-        "feedService": "Construit un fil à partir d'un fil tout prêt et des publications des quelques célébrités suivies.",
-        "timelineCache": "Une liste des 800 derniers ID de publication par utilisateur : un fil se lit en une seule lecture.",
-        "postCache": "Les publications elles-mêmes, pour charger les 50 du fil en un aller-retour."
+        "feedService": "Construit un fil à partir de la timeline déjà préparée, plus les derniers posts des quelques célébrités que vous suivez.",
+        "timelineCache": "Une liste par utilisateur avec les identifiants de ses 800 derniers posts du fil, gardée en mémoire. Ouvrir son fil, c'est une seule lecture.",
+        "postCache": "Les posts eux-mêmes, gardés en mémoire, pour que les 50 posts d'un fil se chargent en un seul aller-retour."
       },
       "post": {
         "name": "Nina publie une photo",
         "hops": {
           "1": {
             "message": "POST /posts · { text: \"Coucher de soleil à Porto\", photo: \"…/p.jpg\" }",
-            "explain": "Nina partage une photo."
+            "explain": "Nina partage une photo de coucher de soleil. Son application envoie une requête POST pour créer un post."
           },
           "2": {
             "message": "CreatePost(author: \"nina\")",
-            "explain": "Une écriture part vers le chemin d'écriture."
+            "explain": "Créer un post est une écriture : la passerelle l'envoie au service de posts."
           },
           "3": {
             "message": {
@@ -2382,35 +2385,35 @@
               "document": "SET posts/9001 { author: \"nina\", photo: \"…/p.jpg\" }",
               "wide-column": "INSERT INTO posts (id, author, photo) VALUES (9001, 'nina', '…/p.jpg')"
             },
-            "explain": "La publication est enregistrée pour de bon."
+            "explain": "Le post est enregistré dans le stockage avec l'identifiant 9001. Il est maintenant en sécurité, quoi qu'il arrive."
           },
           "4": {
             "message": "PostCreated{ id: 9001, author: \"nina\" }",
-            "explain": "Annoncée, sans attendre le fil d'aucun abonné."
+            "explain": "Le service annonce « post créé » dans une file. Il n'attend pas que le fil de qui que ce soit soit mis à jour."
           },
           "5": {
             "message": "201 Created · publication 9001",
-            "explain": "Le service de publications répond tout de suite."
+            "explain": "Le service de posts répond 201 Created tout de suite."
           },
           "6": {
             "message": "201 Created",
-            "explain": "Nina voit sa publication après environ 40 ms."
+            "explain": "Nina voit son post environ 40 ms après avoir appuyé sur Partager."
           },
           "7": {
             "message": "PostCreated{ id: 9001 }",
-            "explain": "En arrière-plan, un worker de diffusion prend l'événement."
+            "explain": "Pendant ce temps, en arrière-plan, un worker de diffusion prend l'événement."
           },
           "8": {
             "message": "SELECT follower_id FROM follows WHERE followee = 'nina'",
-            "explain": "Qui suit Nina ?"
+            "explain": "Le worker demande au graphe social : qui suit Nina ?"
           },
           "9": {
             "message": "320 abonnés",
-            "explain": "320 personnes. Une célébrité avec des millions d'abonnés serait sautée et lue au moment du fil."
+            "explain": "320 personnes. Pour une célébrité suivie par des millions de gens, on sauterait cette copie : ses posts sont ajoutés au moment de lire le fil."
           },
           "10": {
             "message": "LPUSH timeline:<follower> 9001 · × 320",
-            "explain": "La publication 9001 passe en tête de 320 fils, prête pour leur prochaine lecture."
+            "explain": "L'identifiant 9001 est placé en haut de 320 timelines. Le prochain fil de chaque abonné est déjà prêt."
           }
         }
       },
@@ -2419,86 +2422,86 @@
         "hops": {
           "1": {
             "message": "GET /feed?limit=50",
-            "explain": "Nina ouvre l'app."
+            "explain": "Nina ouvre l'application. Elle demande les 50 derniers posts de son fil."
           },
           "2": {
             "message": "GetFeed(user: \"nina\", limit: 50)",
-            "explain": "Une lecture part vers le chemin de lecture."
+            "explain": "Lire le fil est une lecture : la passerelle l'envoie au service de fil."
           },
           "3": {
             "message": "LRANGE timeline:nina 0 49",
-            "explain": "Son fil a été construit à l'avance : aucune requête sur tous ceux qu'elle suit."
+            "explain": "Sa timeline a été préparée à l'avance. Au lieu de chercher les posts de tous ceux qu'elle suit, le service lit une seule liste toute prête."
           },
           "4": {
             "message": "[9001, 8995, 8990, …] · 50 ID, 5 ms",
-            "explain": "50 ID de publication, les plus récents en premier."
+            "explain": "Reviennent 50 identifiants de posts, du plus récent au plus ancien, en 5 ms environ."
           },
           "5": {
             "message": "MGET post:9001 post:8995 …",
-            "explain": "Un aller-retour pour les 50 publications, plus les publications récentes des célébrités qu'elle suit."
+            "explain": "Le service récupère les 50 posts en un seul aller-retour, plus les posts récents des célébrités qu'elle suit."
           },
           "6": {
             "message": "50 publications (texte, URL de photo, j'aime)",
-            "explain": "Toutes les publications reviennent de la mémoire."
+            "explain": "Chaque post revient de la mémoire, avec son texte, l'adresse de la photo et ses likes."
           },
           "7": {
             "message": "Fil · 50 publications",
-            "explain": "Le fil est prêt."
+            "explain": "Le service de fil assemble le tout : le fil est prêt."
           },
           "8": {
             "message": "200 OK · 50 publications",
-            "explain": "Nina fait défiler après environ 50 ms."
+            "explain": "Environ 50 ms après avoir ouvert l'application, Nina peut faire défiler son fil."
           }
         }
       }
     },
     "videoStreaming": {
       "roles": {
-        "creatorStudio": "Là où les créateurs envoient leurs vidéos : le fichier part directement vers le stockage, jamais par notre API.",
-        "uploadApi": "Crée la fiche de la vidéo et fournit une URL d'envoi signée. Elle ne touche jamais aux octets de la vidéo.",
-        "rawUploads": "Garde les fichiers d'origine et signale chaque nouvel envoi.",
-        "transcodeJobs": "Une file des vidéos à convertir : un pic d'envois attend au lieu de surcharger les workers.",
-        "transcoders": "Transforment un envoi en 5 qualités découpées en segments de 2 secondes.",
-        "segments": "Les segments que lit chaque lecteur : l'origine derrière le CDN.",
-        "metadataDb": "Titre, statut et liste des qualités de chaque vidéo.",
-        "videoApi": "Donne au lecteur la page de la vidéo et l'adresse de sa playlist.",
-        "viewerApp": "Lit segment après segment et change de qualité selon le réseau.",
-        "cdn": "Des copies des segments populaires près des spectateurs : environ 95 % des lectures n'atteignent jamais nos serveurs."
+        "creatorStudio": "L'endroit où les créateurs envoient leurs vidéos. Le fichier va directement dans le stockage, jamais par nos serveurs d'API.",
+        "uploadApi": "Crée la fiche de la vidéo et donne une URL d'envoi signée : un lien temporaire qui autorise un seul envoi. Elle ne touche jamais la vidéo elle-même.",
+        "rawUploads": "Garde les fichiers d'origine tels qu'ils ont été envoyés, et signale chaque nouveau fichier.",
+        "transcodeJobs": "Une file de vidéos en attente de conversion. Quand beaucoup d'envois arrivent en même temps, ils attendent simplement leur tour.",
+        "transcoders": "Transcoder, c'est convertir une vidéo. Ces workers transforment un envoi en 5 qualités, découpées en segments de 2 secondes.",
+        "segments": "Le stockage des petits morceaux de vidéo que lisent tous les lecteurs. C'est l'origine : la source d'où le CDN copie.",
+        "metadataDb": "Le titre, le statut et la liste des qualités disponibles de chaque vidéo.",
+        "videoApi": "Donne au lecteur les informations de la vidéo et l'adresse de sa playlist.",
+        "viewerApp": "Le lecteur vidéo. Il joue un segment après l'autre et change de qualité quand le réseau accélère ou ralentit.",
+        "cdn": "Un CDN garde des copies des fichiers populaires sur des serveurs proches des spectateurs. Environ 95 % des lectures n'atteignent jamais nos propres serveurs."
       },
       "upload": {
         "name": "Kim envoie une vidéo",
         "hops": {
           "1": {
             "message": "POST /videos · { title: \"Voyage à Lisbonne\", size: \"1,2 Go\" }",
-            "explain": "Kim choisit son fichier."
+            "explain": "Kim choisit une vidéo de 1,2 Go. Son studio demande d'abord à l'API d'envoi de créer la vidéo."
           },
           "2": {
             "message": "INSERT video v_77 · status UPLOADING",
-            "explain": "La vidéo existe, vide pour l'instant."
+            "explain": "La vidéo reçoit une fiche, v_77, avec le statut UPLOADING. Elle existe, mais elle est encore vide."
           },
           "3": {
             "message": "{ id: \"v_77\", uploadUrl: \"https://uploads.example/raw/v_77.mp4?signature=…\" }",
-            "explain": "Une URL signée permet à Kim d'écrire un fichier dans le stockage pendant une heure."
+            "explain": "L'API renvoie une URL signée. Elle permet à Kim d'écrire ce seul fichier dans le stockage, et elle expire au bout d'une heure."
           },
           "4": {
             "message": "PUT /raw/v_77.mp4 · 240 morceaux de 5 Mo",
-            "explain": "1,2 Go partent directement vers le stockage, en morceaux qui reprennent après une coupure."
+            "explain": "Les 1,2 Go partent directement dans le stockage en 240 morceaux de 5 Mo. Si la connexion coupe, seuls les morceaux manquants sont renvoyés."
           },
           "5": {
             "message": "ObjectCreated · raw/v_77.mp4",
-            "explain": "Le stockage signale le nouveau fichier ; une tâche est mise en file."
+            "explain": "Le stockage signale le nouveau fichier, et une tâche de transcodage entre dans la file."
           },
           "6": {
             "message": "TranscodeVideo { video: \"v_77\" }",
-            "explain": "Un convertisseur libre prend la tâche."
+            "explain": "Un transcodeur libre prend la tâche dans la file."
           },
           "7": {
             "message": "PUT /v_77/720p/seg_0001.ts … × 5 qualités",
-            "explain": "Environ 10 minutes plus tard : 5 qualités en segments de 2 secondes, plus les playlists."
+            "explain": "Environ 10 minutes plus tard, la vidéo existe en 5 qualités, chacune découpée en segments de 2 secondes, avec une playlist qui les liste."
           },
           "8": {
             "message": "UPDATE videos SET status = 'READY' WHERE id = 'v_77'",
-            "explain": "La vidéo peut maintenant être regardée."
+            "explain": "Le statut passe à READY : la vidéo peut maintenant être regardée."
           }
         }
       },
@@ -2507,92 +2510,92 @@
         "hops": {
           "1": {
             "message": "GET /videos/v_77",
-            "explain": "Kim ouvre sa vidéo sur son téléphone."
+            "explain": "Kim ouvre sa vidéo sur son téléphone. Le lecteur la demande à l'API vidéo."
           },
           "2": {
             "message": "SELECT title, status, renditions FROM videos WHERE id = 'v_77'",
-            "explain": "Est-elle prête, et dans quelles qualités ?"
+            "explain": "L'API vérifie dans la base : cette vidéo est-elle prête, et dans quelles qualités ?"
           },
           "3": {
             "message": "READY · 1080p, 720p, 480p, 360p, 240p",
-            "explain": "Prête en 5 qualités."
+            "explain": "Elle est prête, en 5 qualités de 240p à 1080p."
           },
           "4": {
             "message": "200 OK · manifest: https://cdn…/v_77/master.m3u8",
-            "explain": "Le lecteur reçoit l'adresse d'une playlist sur le CDN, pas la vidéo."
+            "explain": "Le lecteur ne reçoit pas la vidéo elle-même, seulement l'adresse de sa playlist sur le CDN."
           },
           "5": {
             "message": "GET /v_77/720p/seg_0001.ts",
-            "explain": "Sur la 4G de Kim, le lecteur démarre en 720p, 2 secondes à la fois."
+            "explain": "Sur la 4G de Kim, le lecteur démarre en 720p et demande le premier segment : 2 secondes de vidéo."
           },
           "6": {
             "message": "GET /v_77/720p/seg_0001.ts",
-            "explain": "Premier spectateur près de Kim : le CDN va chercher le segment une fois à l'origine."
+            "explain": "Personne près de Kim ne l'a encore regardée : le CDN va chercher le segment une fois à l'origine."
           },
           "7": {
             "message": "200 OK · 1,1 Mo",
-            "explain": "Le CDN garde une copie pour les prochains spectateurs proches."
+            "explain": "Le CDN en garde une copie. Les prochains spectateurs du coin l'obtiendront directement du CDN."
           },
           "8": {
             "message": "200 OK · 2 s en 720p",
-            "explain": "La vidéo démarre. Les segments suivants viennent du CDN ; sur un réseau faible, le lecteur demande du 480p."
+            "explain": "La vidéo démarre. Les segments suivants viennent du CDN, et si le réseau faiblit, le lecteur passe en 480p."
           }
         }
       }
     },
     "rateLimiter": {
       "roles": {
-        "apiClients": "Les apps partenaires qui appellent l'API publique, chacune avec sa clé et son offre.",
-        "loadBalancer": "Répartit les appels entre les passerelles. Il ne compte rien.",
-        "gateway": "Vérifie chaque appel par rapport à la limite de sa clé avant qu'un service ne le voie.",
-        "tokenBuckets": "Un seau de jetons par clé, partagé par toutes les passerelles : le compte est le même quelle que soit la passerelle.",
-        "limitRules": "La limite de chaque offre : gratuite 100 appels par minute, pro 1 000.",
-        "metrics": "Compte les refus par clé, pour repérer les abus et les offres trop serrées.",
-        "ordersService": "Fait le vrai travail, seulement pour les appels autorisés.",
-        "usersService": "Un autre service protégé derrière la même vérification."
+        "apiClients": "Les applications partenaires qui appellent l'API publique. Chacune a sa propre clé d'API et son forfait.",
+        "loadBalancer": "Partage les appels entre les passerelles. Il ne compte rien.",
+        "gateway": "Vérifie chaque appel par rapport à la limite de sa clé avant qu'un service ne le voie. Les appels en trop s'arrêtent ici.",
+        "tokenBuckets": "Un seau de jetons par clé. Chaque appel prend un jeton, et les jetons se rechargent avec le temps. Toutes les passerelles partagent les mêmes seaux : le compte est juste, quelle que soit la passerelle qui reçoit l'appel.",
+        "limitRules": "La limite de chaque forfait : le gratuit a droit à 100 appels par minute, le pro à 1 000.",
+        "metrics": "Compte les appels refusés pour chaque clé, pour repérer les abus et les forfaits trop serrés.",
+        "ordersService": "Fait le vrai travail, et seulement pour les appels autorisés.",
+        "usersService": "Un autre service protégé par la même vérification à la passerelle."
       },
       "allowed": {
         "name": "L'app d'Acme fait un appel",
         "hops": {
           "1": {
             "message": "GET /v1/orders · Authorization: Bearer key_acme",
-            "explain": "L'app d'Acme liste ses commandes avec sa clé d'API."
+            "explain": "L'application d'Acme demande sa liste de commandes. Sa clé d'API, dans l'en-tête Authorization, dit qui appelle."
           },
           "2": {
             "message": "GET /v1/orders",
-            "explain": "N'importe quelle passerelle convient : aucune ne garde son propre compte."
+            "explain": "Le répartiteur peut choisir n'importe quelle passerelle : aucune ne tient de compte à elle seule."
           },
           "3": {
             "message": "GET /limits/key_acme",
-            "explain": "Quelle offre pour cette clé ? La réponse est gardée 60 s."
+            "explain": "La passerelle demande à quel forfait cette clé appartient. La réponse est gardée 60 secondes, pour ne pas la redemander à chaque appel."
           },
           "4": {
             "message": "pro · 1 000/min · rafale 20",
-            "explain": "Pro : 1 000 appels par minute, jusqu'à 20 d'un coup."
+            "explain": "Forfait pro : 1 000 appels par minute, avec des rafales de 20 appels maximum d'un coup."
           },
           "5": {
             "message": "EVAL take_token bucket:key_acme",
-            "explain": "Un script atomique remplit le seau selon le temps écoulé, puis prend un jeton."
+            "explain": "Un script atomique, une étape qui ne peut pas être coupée en deux, recharge le seau selon le temps écoulé, puis prend un jeton."
           },
           "6": {
             "message": "autorisé · 13 jetons restants",
-            "explain": "Il restait un jeton : l'appel peut passer. Environ 1 ms dépensée."
+            "explain": "Il y avait un jeton : l'appel peut passer. La vérification a pris environ 1 ms."
           },
           "7": {
             "message": "ListOrders(partner: \"acme\")",
-            "explain": "Ce n'est que maintenant que le service voit l'appel."
+            "explain": "C'est seulement maintenant que le service de commandes voit l'appel. Il n'a jamais à penser aux limites."
           },
           "8": {
             "message": "42 commandes",
-            "explain": "Le service répond."
+            "explain": "Le service répond avec les 42 commandes d'Acme."
           },
           "9": {
             "message": "200 OK · X-RateLimit-Remaining: 13",
-            "explain": "Les en-têtes disent au client combien de marge il lui reste."
+            "explain": "La réponse porte un en-tête X-RateLimit-Remaining : il indique au client combien d'appels il lui reste."
           },
           "10": {
             "message": "200 OK · 42 commandes",
-            "explain": "Le partenaire reçoit ses commandes."
+            "explain": "L'application d'Acme reçoit ses commandes."
           }
         }
       },
@@ -2601,83 +2604,83 @@
         "hops": {
           "1": {
             "message": "GET /v1/orders · key_acme · 1 001e appel cette minute",
-            "explain": "Un script bogué chez Acme tourne en boucle sur l'API avec la même clé."
+            "explain": "Un bug dans un script d'Acme le fait appeler l'API en boucle, avec la même clé. C'est le 1 001e appel de la minute."
           },
           "2": {
             "message": "GET /v1/orders",
-            "explain": "L'appel arrive à une passerelle."
+            "explain": "L'appel arrive à une passerelle, comme n'importe quel autre."
           },
           "3": {
             "message": "EVAL take_token bucket:key_acme",
-            "explain": "Prendre un jeton, s'il en reste un."
+            "explain": "La passerelle essaie de prendre un jeton dans le seau d'Acme."
           },
           "4": {
             "message": "refusé · 0 jeton · prochain dans 0,6 s",
-            "explain": "Le seau est vide."
+            "explain": "Le seau est vide. Le prochain jeton arrive dans 0,6 seconde."
           },
           "5": {
             "message": "429 Too Many Requests · Retry-After: 1",
-            "explain": "Refusé à la passerelle : le service de commandes ne le voit jamais."
+            "explain": "La passerelle répond 429 Too Many Requests. Le service de commandes ne voit jamais cet appel : il reste rapide pour tous les autres."
           },
           "6": {
             "message": "429 Too Many Requests",
-            "explain": "Un client bien élevé attend 1 s et ralentit."
+            "explain": "L'en-tête Retry-After dit « réessayez dans 1 seconde ». Un client bien élevé attend, puis ralentit."
           },
           "7": {
             "message": "ratelimit_rejected_total{key=\"key_acme\"} 1204",
-            "explain": "Toutes les 15 s, la supervision lit les compteurs : une clé avec 1 204 refus se remarque."
+            "explain": "Toutes les 15 secondes, le système de métriques lit les compteurs. Une clé avec 1 204 refus se remarque : quelqu'un devrait y jeter un œil."
           }
         }
       }
     },
     "eventDriven": {
       "roles": {
-        "webApp": "Le site de la boutique : il n'attend que l'enregistrement de la commande.",
-        "gateway": "Envoie l'appel au service de commandes.",
-        "orderService": "Enregistre la commande et son événement ensemble, puis répond. Il ne sait pas qui écoute.",
-        "orderDb": "Les commandes plus une table outbox : l'événement est écrit dans la même transaction que la commande, donc aucun des deux ne se perd.",
-        "orderEvents": "Garde chaque OrderPlaced pour que chaque consommateur le lise à son rythme, même après une panne.",
-        "billing": "Émet la facture. S'il est arrêté, les commandes passent quand même.",
-        "shipping": "Prépare le colis dans sa propre base.",
-        "emails": "Envoie le reçu, et réessaie si le fournisseur échoue.",
-        "shippingDb": "Les données propres à l'expédition : aucun autre service ne les lit.",
-        "emailProvider": "Le service d'e-mail externe.",
-        "deadLetters": "Les événements qui échouent encore après 5 tentatives attendent ici une correction et un rejeu."
+        "webApp": "Le site de la boutique. Il attend seulement que la commande soit enregistrée, pas la facture, le colis ou l'e-mail.",
+        "gateway": "Envoie chaque appel au bon service. Ici, les commandes vont au service de commandes.",
+        "orderService": "Enregistre la commande et son événement ensemble, puis répond. Il ne sait pas qui écoute l'événement, et n'a pas à le savoir.",
+        "orderDb": "Les commandes, plus une table outbox (boîte d'envoi) : l'événement est écrit dans la même transaction que la commande, on n'a donc jamais l'un sans l'autre.",
+        "orderEvents": "Garde chaque événement « commande passée », pour que chaque service le lise à son rythme, même après une panne.",
+        "billing": "Émet la facture. Si la facturation est en panne, les commandes passent quand même : elle rattrape son retard ensuite.",
+        "shipping": "Prépare le colis, avec sa propre base de données.",
+        "emails": "Envoie le reçu par e-mail, et réessaie si le prestataire d'e-mail échoue.",
+        "shippingDb": "Les données propres à l'expédition. Aucun autre service ne les lit directement.",
+        "emailProvider": "Le service externe qui livre vraiment les e-mails.",
+        "deadLetters": "Une file de lettres mortes : les événements qui échouent encore après 5 essais attendent ici qu'on corrige le problème et qu'on les rejoue."
       },
       "placeOrder": {
         "name": "Ana passe une commande",
         "hops": {
           "1": {
             "message": "POST /orders · { items: 3, total: 58.90 € }",
-            "explain": "Ana valide son panier."
+            "explain": "Ana valide son panier : 3 articles pour 58,90 €. Son navigateur envoie un POST pour créer la commande."
           },
           "2": {
             "message": "CreateOrder(user: \"ana\")",
-            "explain": "La passerelle la transmet au service de commandes."
+            "explain": "La passerelle transmet la commande au service de commandes."
           },
           "3": {
             "message": "BEGIN · INSERT order 501 · INSERT outbox OrderPlaced{501} · COMMIT",
-            "explain": "Commande et événement dans une seule transaction : les deux enregistrés, ou aucun."
+            "explain": "La commande et son événement « commande passée » sont enregistrés dans une seule transaction : soit les deux, soit aucun."
           },
           "4": {
             "message": "201 Created · commande 501",
-            "explain": "Enregistrée : le service de commandes répond."
+            "explain": "La commande est bien enregistrée : le service de commandes répond 201 Created."
           },
           "5": {
             "message": "201 Created",
-            "explain": "Ana voit « Merci » après environ 60 ms. Facturation, expédition et e-mail n'ont pas commencé."
+            "explain": "Ana voit « Merci » après environ 60 ms. La facturation, l'expédition et l'e-mail n'ont même pas commencé, et elle n'a pas besoin de les attendre."
           },
           "6": {
             "message": "OrderPlaced{ order: 501 }",
-            "explain": "Un relais lit l'outbox et publie l'événement."
+            "explain": "Un relais lit la table outbox et publie l'événement dans le journal d'événements."
           },
           "7": {
             "message": "OrderPlaced{ order: 501 }",
-            "explain": "La facturation le lit et émet la facture."
+            "explain": "La facturation lit l'événement et émet la facture."
           },
           "8": {
             "message": "OrderPlaced{ order: 501 }",
-            "explain": "L'expédition lit le même événement, de son côté."
+            "explain": "L'expédition lit le même événement, de son côté. Aucun service n'attend l'autre."
           },
           "9": {
             "message": {
@@ -2686,46 +2689,191 @@
               "document": "SET shipments/501 { status: \"to_pack\" }",
               "wide-column": "INSERT INTO shipments (order_id, status) VALUES (501, 'to_pack')"
             },
-            "explain": "Un colis à préparer, dans la base de l'expédition."
+            "explain": "L'expédition ajoute un colis à préparer dans sa propre base de données."
           },
           "10": {
             "message": "OrderPlaced{ order: 501 }",
-            "explain": "Le worker d'e-mails le lit aussi."
+            "explain": "Le service d'e-mails lit lui aussi l'événement."
           },
           "11": {
             "message": "POST /v3/mail/send · to: ana@…",
-            "explain": "Le reçu part. Après 5 échecs, il irait dans la file des messages en échec."
+            "explain": "Le reçu est envoyé à Ana. Si l'envoi échouait 5 fois de suite, l'événement partirait dans la file de lettres mortes, pour être corrigé et rejoué."
           }
         }
       }
     },
     "monolith": {
       "roles": {
-        "browser": "Le navigateur de l'utilisateur : pages et appels d'API vont au même endroit.",
-        "app": "Un seul programme avec toutes les fonctions : un déploiement, un seul endroit où chercher un bug.",
-        "database": "Une seule base, avec de vraies transactions sur toutes les données."
+        "browser": "Le navigateur de l'utilisateur. Les pages et les appels d'API vont tous au même endroit.",
+        "app": "Un monolithe : un seul programme qui contient toutes les fonctionnalités. Une seule chose à déployer, un seul endroit où chercher quand ça casse.",
+        "database": "Une seule base pour toutes les données, avec de vraies transactions : une modification sur plusieurs tables réussit ou échoue d'un seul bloc."
       },
       "loadPage": {
         "name": "Eva ouvre son tableau de bord",
         "hops": {
           "1": {
             "message": "GET /dashboard",
-            "explain": "Eva ouvre l'application."
+            "explain": "Eva ouvre l'application. Son navigateur demande sa page de tableau de bord."
           },
           "2": {
             "message": "SELECT … FROM projects JOIN tasks … WHERE owner = 'eva'",
-            "explain": "Une requête joint projets et tâches : les deux sont dans la même base."
+            "explain": "Une seule requête récupère ses projets et leurs tâches ensemble, avec une jointure (JOIN). C'est simple, car les deux sont dans la même base."
           },
           "3": {
             "message": "12 lignes · 4 ms",
-            "explain": "Les lignes reviennent par une connexion du pool."
+            "explain": "12 lignes reviennent en 4 ms, par une connexion que l'application garde ouverte et réutilise (un pool de connexions)."
           },
           "4": {
             "message": "200 OK · page du tableau de bord",
-            "explain": "La page est prête en environ 30 ms. Aucun saut réseau entre services."
+            "explain": "La page est prête en environ 30 ms. Tout s'est passé dans un seul programme, sans aller-retour réseau entre des services."
           }
         }
       }
+    }
+  },
+  "landing": {
+    "meta": {
+      "title": "Ghost AI : de l'idée à une architecture prête à construire",
+      "description": "Décrivez un système avec vos mots. Ghost AI dessine l'architecture sur un canevas partagé, puis rédige la spécification et le build pack pour votre agent de code."
+    },
+    "header": {
+      "signIn": "Se connecter",
+      "start": "Commencer",
+      "skip": "Aller au contenu",
+      "sections": "Sections de la page",
+      "menu": "Menu",
+      "nav": {
+        "example": "Exemple",
+        "how": "Comment ça marche",
+        "templates": "Modèles",
+        "faq": "FAQ"
+      }
+    },
+    "hero": {
+      "title": "De l'idée à une architecture prête à construire",
+      "lead": "Décrivez votre système avec vos mots. Ghost AI dessine l'architecture, puis rédige la spécification et le build pack pour votre agent de code.",
+      "example": "Voir un exemple",
+      "kicker": "Pour les développeurs et les étudiants",
+      "stacks": "Des modèles dans votre stack"
+    },
+    "demo": {
+      "title": "Suivez une requête dans un raccourcisseur d'URL",
+      "lead": "C'est un vrai modèle de Ghost AI. Changez le cloud ou le langage : les icônes et les requêtes suivent.",
+      "diagram": "Diagramme d'un raccourcisseur d'URL : un navigateur, un load balancer, deux API, un générateur d'identifiants, un cache, une base de liens, les clics et leur analyse.",
+      "requestPicker": "Choisir la requête à suivre",
+      "steps": "Étapes de la requête",
+      "eyebrow": "Exemple en direct"
+    },
+    "how": {
+      "title": "Comment ça marche",
+      "steps": {
+        "describe": {
+          "title": "Décrire",
+          "text": "Dites ce que fait le système et qui l'utilise. Ghost AI place les composants et nomme chaque connexion."
+        },
+        "refine": {
+          "title": "Affiner sur le canevas",
+          "text": "Déplacez, renommez ou remplacez n'importe quelle partie, ou demandez un changement dans le chat. Votre équipe modifie le même canevas que vous."
+        },
+        "export": {
+          "title": "Exporter",
+          "text": "Générez une spécification technique, puis un build pack : les fichiers qu'un agent de code lit pour construire le système étape par étape."
+        }
+      },
+      "eyebrow": "Trois étapes",
+      "tabs": "Étapes",
+      "pictures": {
+        "prompt": "Un raccourcisseur d'URL qui encaisse 10 millions de clics par jour, avec des statistiques de clics.",
+        "parts": {
+          "browser": "Navigateur",
+          "loadBalancer": "Répartiteur de charge",
+          "cache": "Cache",
+          "database": "Stockage des liens"
+        },
+        "packTree": "Fichiers d'un build pack"
+      }
+    },
+    "features": {
+      "title": "Ce que vous obtenez",
+      "items": {
+        "diagrams": {
+          "title": "Des diagrammes dignes d'un ingénieur senior",
+          "text": "De vraies technologies, des zones réseau et des connexions qui disent quelle requête circule et comment. Des notes expliquent les compromis derrière chaque choix."
+        },
+        "playback": {
+          "title": "Des leçons et des requêtes animées",
+          "text": "Regardez une requête passer d'une partie à l'autre, avec le message qu'elle transporte. Chaque modèle a une leçon qui construit l'architecture une décision à la fois."
+        },
+        "pack": {
+          "title": "Un build pack pour tout agent de code",
+          "text": "Des fichiers Markdown dans l'ordre où votre agent doit les lire : la vue d'ensemble, l'architecture, les règles de code et une spécification par fonctionnalité."
+        },
+        "together": {
+          "title": "Un seul canevas, modifié en direct",
+          "text": "Invitez des personnes par e-mail et concevez ensemble. Chacun voit les curseurs et les changements des autres en temps réel."
+        }
+      },
+      "eyebrow": "Fonctionnalités"
+    },
+    "templates": {
+      "title": "Ou partez d'un modèle",
+      "lead": "Huit architectures à ouvrir, animer et modifier.",
+      "use": "Commencer avec {name}",
+      "eyebrow": "Modèles"
+    },
+    "key": {
+      "title": "Fonctionne avec votre propre clé d'IA",
+      "lead": "Les fonctions d'IA demandent une clé API du fournisseur de votre choix. Connectez-la une fois dans les réglages IA.",
+      "providers": "Fournisseurs pris en charge",
+      "compatible": "Tout service compatible OpenAI",
+      "points": {
+        "required": {
+          "title": "Une clé est nécessaire pour l'IA",
+          "text": "Les modèles, le canevas, les leçons et l'animation des requêtes fonctionnent sans clé."
+        },
+        "stored": {
+          "title": "Stockée chiffrée",
+          "text": "Votre clé est chiffrée avec AES-256-GCM. Elle n'est déchiffrée que sur nos serveurs, pour tester la connexion ou pour les générations que vous lancez, et elle n'est plus jamais affichée."
+        },
+        "billed": {
+          "title": "Facturée par votre fournisseur",
+          "text": "L'usage de l'IA est facturé par votre fournisseur, à ses propres tarifs."
+        }
+      },
+      "eyebrow": "Votre clé d'IA"
+    },
+    "faq": {
+      "title": "Questions",
+      "items": {
+        "price": {
+          "question": "Combien coûte l'IA ?",
+          "answer": "Ghost AI utilise votre propre clé : votre fournisseur d'IA vous facture ce que vous consommez. Le coût dépend du modèle et de l'effort choisis, que vous pouvez changer avant chaque génération."
+        },
+        "stacks": {
+          "question": "Quelles stacks puis-je utiliser ?",
+          "answer": "Les modèles existent en version AWS, Azure, Google Cloud ou sans cloud imposé, avec Node.js, Go, Spring Boot, Python ou .NET côté back-end. Sur le canevas, vous pouvez utiliser n'importe quelle technologie, même absente du catalogue."
+        },
+        "languages": {
+          "question": "Quelles langues sont disponibles ?",
+          "answer": "Le français et l'anglais. L'interface, les modèles et les leçons existent dans les deux langues, et l'IA rédige vos architectures et vos spécifications dans la langue que vous utilisez."
+        },
+        "agents": {
+          "question": "Quels agents de code peuvent lire un build pack ?",
+          "answer": "Tout agent qui lit des fichiers Markdown, comme Claude Code, Codex ou Cursor. Le pack commence par un fichier AGENTS.md qui dit quoi lire et dans quel ordre."
+        },
+        "data": {
+          "question": "Qui peut voir mes architectures ?",
+          "answer": "Vous et les personnes que vous invitez, personne d'autre. Quand vous lancez une génération, votre demande et votre diagramme sont envoyés au fournisseur que vous avez connecté, avec votre clé."
+        }
+      },
+      "eyebrow": "FAQ"
+    },
+    "closing": {
+      "title": "Quel système allez-vous concevoir en premier ?",
+      "text": "Créez un compte, décrivez votre système et affinez le premier diagramme."
+    },
+    "footer": {
+      "tagline": "Concevez des systèmes ensemble, avec l'IA."
     }
   }
 }

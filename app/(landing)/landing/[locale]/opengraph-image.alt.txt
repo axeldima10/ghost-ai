@@ -1,0 +1,1 @@
+A URL shortener drawn in Ghost AI: a browser, a load balancer, two APIs, a cache, a link store and click analytics.

@@ -92,3 +92,30 @@ export function parsePendingStart(raw: string | null): PendingStart | null {
   }
   return null
 }
+
+// The template picked on the public home page (spec 52): no project exists
+// yet, so it waits under its own key until the visitor has signed up and the
+// projects home opens it.
+
+const LANDING_TEMPLATE_KEY = "ghost-landing-template"
+
+/** Keeps the picked template for after sign-up, or forgets the last one. */
+export function saveLandingTemplate(templateId: string | null) {
+  try {
+    if (templateId) sessionStorage.setItem(LANDING_TEMPLATE_KEY, templateId)
+    else sessionStorage.removeItem(LANDING_TEMPLATE_KEY)
+  } catch {
+    // Storage unavailable: sign-up still works, only without the template.
+  }
+}
+
+/** The template waiting to be opened, once: reading it removes it. */
+export function takeLandingTemplate(): string | null {
+  try {
+    const templateId = sessionStorage.getItem(LANDING_TEMPLATE_KEY)
+    sessionStorage.removeItem(LANDING_TEMPLATE_KEY)
+    return templateId
+  } catch {
+    return null
+  }
+}

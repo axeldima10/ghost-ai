@@ -59,7 +59,8 @@ Order: 45 → 45a → 46 → 47 → 48 → 49, then 44 last so the quality pass 
 | 49 | Premium video renderer (spec written, see the tracker) | 47 |
 | 50 | Connections like Excalidraw (done in code) | 38 |
 | 51 | Templates you can trust and stack picker (done in code) | 42 |
-| 52 | Landing page (public, premium) | 34 |
+| 52 | Landing page (public, premium; implemented 2026-12-19) | 34 |
+| 52a | Landing redesign and guided example (paykko-inspired look, sun / moon and flag controls, explanation card on the diagram, teacher-style texts; implemented 2026-12-22) | 52 |
 | 53 | LLD per component, on demand (data model, API, sequence flows), plus "all services"; feeds the build pack | 46 |
 | 44 | Accessibility and quality pass (moved last) | all |
 

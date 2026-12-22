@@ -280,6 +280,8 @@
   /* Canvas Sketch mode; the variable is set by the workspace only. */
   --font-sketch: var(--font-excalifont), var(--font-geist-sans), ui-sans-serif, sans-serif;
   --font-heading: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  /* Home page headings only (spec 52a); the variable is set by that page. */
+  --font-display: var(--font-clash), var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
 
   /* Do not name a color `base`: it collides with the text-base font size.
      Project utilities: bg-page, bg-surface, text-copy-primary,
@@ -924,4 +926,50 @@
 .ki[data-outline] .ki-t,
 .ki[data-outline] .ki-h {
   fill: none;
+}
+
+/* ------------------------------------------------------------------ */
+/* Home page (spec 52a)                                                */
+/* ------------------------------------------------------------------ */
+
+/* Deep ink blocks: full-width sections that stay dark in both themes. Put
+   `dark ink-block` on the section: `.dark` gives it the dark tokens (and
+   the `dark:` variant), `.ink-block` its own colour, a step above the dark
+   page so the block still reads as one in the dark theme. */
+:root {
+  --ink-block: #10131f;
+}
+html.dark {
+  --ink-block: #161a27;
+}
+.ink-block {
+  --bg-surface: #1b2030;
+  --bg-elevated: #222839;
+  --bg-subtle: #262c3d;
+  background: var(--ink-block);
+  color: var(--text-primary);
+}
+
+/* The theme button's sun and moon turn into each other. */
+.theme-icon {
+  transition:
+    rotate 300ms var(--ease-out-expo),
+    scale 300ms var(--ease-out-expo),
+    opacity 200ms ease;
+}
+
+/* The explanation card on the example's diagram: in with the packet. */
+.hop-card {
+  animation: hop-card-in var(--duration-base) var(--ease-out-expo) both;
+}
+@keyframes hop-card-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hop-card {
+    animation: none !important;
+  }
 }

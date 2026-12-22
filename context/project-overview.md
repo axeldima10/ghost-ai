@@ -16,6 +16,7 @@ Ghost AI is a real-time collaborative system design workspace. Users describe a 
 
 ## Core User Flow
 
+0. A visitor sees the public home page (spec 52): what Ghost AI does, a real example that plays, the templates. "Start designing" or a template opens sign-up.
 1. User signs in.
 2. User connects their own AI provider (Anthropic, OpenAI, Google or an OpenAI-compatible service) with their API key, once, in AI settings (spec 45). Without it the AI features ask them to connect first; the home's prompt box says so before they type anything (spec 45a).
 3. User creates or selects a project.

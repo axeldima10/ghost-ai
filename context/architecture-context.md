@@ -132,6 +132,16 @@
 
 AI runs happen only inside Trigger.dev tasks, on the model of the user who started them (`loadRunModel` → `createLanguageModel`, see AI Connections). The only other model call is the connection test in `PUT /api/ai/connection` (one short request, before saving). No provider key lives in the app's environment; `GOOGLE_GENERATIVE_AI_API_KEY` and the other provider variables are read only by `npm run eval:design`.
 
+## Public Home Page (since 52)
+
+- `/` is public. `proxy.ts` picks the language (`resolveLocale`) and rewrites to `/landing/[locale]`, prerendered for each locale; the address stays `/`, and `/landing/*` itself is not public. The only dynamic part is `SignedInRedirect` (`auth()` in its own Suspense), which sends signed-in people to `/editor`. No database, Liveblocks or AI call.
+- Public paths (`lib/auth-routes.ts`): exactly `/`, `/robots.txt` and `/sitemap.xml`, plus the auth pages and what is under them.
+- Two route groups under one root layout (`<html>`, fonts, theme script): `app/(app)` holds the app and the auth pages with `AppProviders` and `noindex`; `app/(landing)` has no Clerk provider and passes only the messages its client components use.
+- The example plays the URL shortener template with the pure flow code (`findScenarioFlows`, `hopMessage`, `applyStack`); never import React Flow, Liveblocks or editor hooks that use them in `components/landing/`.
+- A template picked while signed out waits in `sessionStorage` (`ghost-landing-template`, `lib/pending-start.ts`) until the projects home takes it (`useLandingTemplate`), creates the project and hands over to `PendingStart`.
+- Its heading typeface, Clash Grotesk (spec 52a), is not in the repository: its license (ITF Free Font License) forbids redistributing the files and the repository is public. `scripts/fetch-display-font.mjs` downloads it from Fontshare into `app/fonts/clash-grotesk/` (gitignored) before `dev` and `build`; a build without network access fails until the files are there. Only the home page loads it.
+- `lib/site-url.ts` gives the public address (`NEXT_PUBLIC_SITE_URL`, else Vercel's production domain).
+
 ## Projects Home
 
 - The home lists the sidebar's data (`getEditorProjects`): `ProjectSummary` is `{ id, name, updatedAt }` (ISO). `updatedAt` is Prisma's `@updatedAt`, which canvas saves also bump (`setProjectCanvasPath`), so it reads as "last edited". Recent project cards read their thumbnail and avatars through the existing routes (`GET /api/projects/[id]/canvas` and `/collaborators`, `hooks/use-project-preview.ts`); nothing new is stored.
@@ -141,7 +151,8 @@ AI runs happen only inside Trigger.dev tasks, on the model of the user who start
 ## Internationalization
 
 - Locales `en` and `fr` (`lib/i18n/config.ts`). No locale routing: URLs never carry a locale. `i18n/request.ts` resolves the locale per request from the `NEXT_LOCALE` cookie, then `Accept-Language` (by quality, region ignored), then `en`, and loads `messages/{locale}.json`. `next.config.ts` wraps the config with the next-intl plugin.
-- Reading the cookie and headers is dynamic, so the root layout renders `<html>`/`<body>` statically and puts the locale-aware providers (`AppProviders`: `ClerkProvider` with `@clerk/localizations`, `NextIntlClientProvider`) inside one `<Suspense>` (Cache Components). `<html lang>` starts as `en` and `DocumentLang` sets the real locale with an inline script as soon as the providers stream in, and again after a language switch.
+- The public home page is the exception: it is prerendered per locale and names it with `setRequestLocale`, which `i18n/request.ts` reads first. Its language switch also refreshes the route (`isPrerendered`), so the proxy picks the other version.
+- Reading the cookie and headers is dynamic, so the root layout renders `<html>`/`<body>` statically and `app/(app)/layout.tsx` puts the locale-aware providers (`AppProviders`: `ClerkProvider` with `@clerk/localizations`, `NextIntlClientProvider`) inside one `<Suspense>` (Cache Components). `<html lang>` starts as `en` and `DocumentLang` sets the real locale with an inline script as soon as the providers stream in, and again after a language switch.
 - Switching language calls the server action `setLocale` (`lib/i18n/actions.ts`): validates the locale, sets the cookie (1 year, `SameSite=Lax`) and calls `refresh()`, so the page re-renders in place without a full reload.
 - AI language: `POST /api/ai/design` and `POST /api/ai/spec` take an optional `locale` (`lib/i18n/locale-schema.ts`, default `en`) that the tasks receive in their payload: the design model writes labels and its summary in it, the spec model writes the whole spec with the headings of `SPEC_SECTIONS[locale]` (`trigger/spec/instructions.ts`). Text the tasks share with the room (status feed, spec run metadata) is a message code plus values, rendered by each client.
 - The request config sets no time zone (the server only knows UTC); client-rendered dates pass the browser's time zone explicitly (`hooks/use-local-date-format.ts`).

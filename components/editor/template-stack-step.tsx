@@ -1,18 +1,20 @@
 "use client"
 
-import { useMemo, useRef, useEffect, type ReactNode } from "react"
+import { useEffect, useMemo, useRef } from "react"
 
 import { ArrowLeft, RotateCcw } from "lucide-react"
 import { useTranslations } from "next-intl"
 
+import { ChoiceGroup } from "@/components/editor/choice-group"
 import { ComponentIcon } from "@/components/editor/component-icon"
+import { previewIcon } from "@/components/editor/preview-icon"
 import { TemplatePreview } from "@/components/editor/template-preview"
 import { Button } from "@/components/ui/button"
 import { useLocalizeTemplate } from "@/hooks/use-localize-template"
 import { isComponentNode } from "@/lib/canvas-nodes"
-import { TECH_ICONS } from "@/lib/generated/tech-icons"
 import {
   applyStack,
+  CLOUD_NAMES,
   STACK_CLOUDS,
   STACK_DATA,
   STACK_LANGUAGES,
@@ -23,32 +25,6 @@ import {
   type TemplateStack,
 } from "@/lib/starter-templates"
 import { technologyName, technologyOf } from "@/lib/technologies"
-import type { ComponentNode } from "@/types/canvas"
-
-/** Product names: the same in every language. */
-const CLOUD_NAMES: Record<Exclude<StackCloud, "agnostic">, string> = {
-  aws: "AWS",
-  azure: "Azure",
-  gcp: "Google Cloud",
-}
-
-/** A component's icon inside a preview tile, drawn in a 16 × 16 box. */
-export function previewIcon(node: ComponentNode): ReactNode {
-  const { kind, tech } = node.data
-  if (!kind) return null
-  const technology = technologyOf(tech)
-  return (
-    <>
-      {technology && TECH_ICONS[technology.id]?.badge && (
-        <rect x={-1.5} y={-1.5} width={19} height={19} rx={4} className="fill-(--logo-badge)" />
-      )}
-      {/* A nested <svg> ignores its CSS size and fills its viewport: give it one. */}
-      <svg width={16} height={16}>
-        <ComponentIcon kind={kind} tech={tech} />
-      </svg>
-    </>
-  )
-}
 
 /**
  * The gallery's last step (spec 51): the cloud, the back-end language and,
@@ -204,43 +180,5 @@ export function TemplateStackStep({
         </div>
       </div>
     </div>
-  )
-}
-
-/** One question: a radio group of chips (native radios, so arrows work). */
-function ChoiceGroup<V extends string>({
-  label,
-  options,
-  value,
-  onPick,
-  render,
-}: {
-  label: string
-  options: readonly V[]
-  value: V
-  onPick: (value: V) => void
-  render: (option: V) => ReactNode
-}) {
-  return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="kicker mb-2">{label}</legend>
-      <div className="flex flex-wrap gap-1.5">
-        {options.map((option) => (
-          <label key={option} className="cursor-pointer">
-            <input
-              type="radio"
-              name={label}
-              value={option}
-              checked={option === value}
-              onChange={() => onPick(option)}
-              className="peer sr-only"
-            />
-            <span className="inline-flex h-9 items-center gap-2 rounded-xl border border-surface-border px-3 text-sm text-copy-secondary transition-colors duration-(--duration-fast) hover:bg-subtle hover:text-copy-primary peer-checked:border-brand peer-checked:bg-accent-dim peer-checked:text-brand-ink peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50">
-              {render(option)}
-            </span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
   )
 }

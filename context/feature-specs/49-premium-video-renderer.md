@@ -49,6 +49,8 @@ The video is drawn from data, not captured from the DOM.
 
 The style is made for video: flat, calm, high contrast. It is not the editor's look.
 
+**Visual reference (added 2026-12-22, spec 52a, decision R6):** the home page's example (`components/landing/demo-player.tsx`), which the user likes as is: the diagram drawn from data, the lit connection in the accent, the packet moving along it, the halo on the two components of the step, and the explanation card anchored next to the component the request reaches, with an arrow (`HopCard`, placed by `placeHopCard`). Videos take this look and these texts (the teacher-style `scenarios.*` explanations of 52a) rather than patching the current export.
+
 - **Backdrop:** the theme's base color, a very soft vignette and a faint dot grid. No glows behind text.
 - **Components as cards:**
   - a rounded card (radius 14 units) in the palette's fill, with a 2-unit border in the palette stroke and a soft shadow;

@@ -1,6 +1,6 @@
 Read `AGENTS.md`, `context/ui-context.md`, `context/architecture-context.md` and `context/code-standards.md` before starting. Read the caching and metadata guides in `node_modules/next/dist/docs/` before writing the page.
 
-Status: draft (2026-12-19), waiting for the user's approval.
+Status: approved and implemented (2026-12-19); L1 to L4 as proposed. See the 52 entry of `progress-tracker.md`.
 
 Give Ghost AI a public home page. Today `/` sends visitors straight to sign-in, so nobody sees what the product does before creating an account. The page shows the product itself: a real diagram that plays, not stock pictures.
 

@@ -6,6 +6,7 @@ import { PromptBox } from "@/components/home/prompt-box"
 import { QuickStarts } from "@/components/home/quick-starts"
 import { RecentProjects } from "@/components/home/recent-projects"
 import { Backdrop } from "@/components/shell/backdrop"
+import { useLandingTemplate } from "@/hooks/use-landing-template"
 import type { EditorProjects } from "@/types/project"
 
 interface EditorHomeProps extends EditorProjects {
@@ -22,6 +23,7 @@ export function EditorHome({
   sharedProjects,
   firstName,
 }: EditorHomeProps) {
+  useLandingTemplate()
   const hasProjects = ownedProjects.length + sharedProjects.length > 0
 
   return (
