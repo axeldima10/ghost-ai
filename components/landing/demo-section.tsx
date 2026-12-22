@@ -1,0 +1,89 @@
+import { useMessages, useTranslations } from "next-intl"
+
+import { DemoDiagram } from "@/components/landing/demo-diagram"
+import { DemoCaption, DemoFrame } from "@/components/landing/demo-frame"
+import { DemoLoader } from "@/components/landing/demo-loader"
+import { sectionLead, sectionTitle } from "@/components/landing/styles"
+import { isComponentNode } from "@/lib/canvas-nodes"
+import type { Locale } from "@/lib/i18n/config"
+import { findScenarioFlows, hopMessage } from "@/lib/lessons"
+import { instantiateTemplate, localizeTemplate } from "@/lib/starter-templates"
+import { urlShortener } from "@/lib/starter-templates/url-shortener"
+
+export const DEMO_ID = "example"
+
+/**
+ * The example (spec 52). The server draws its first step as a still picture,
+ * which is all there is without JavaScript; `DemoLoader` brings the player.
+ */
+export function DemoSection({ locale }: { locale: Locale }) {
+  const t = useTranslations("landing.demo")
+
+  return (
+    <section id={DEMO_ID} aria-labelledby="example-title" className="flex scroll-mt-24 flex-col gap-6">
+      <div className="flex flex-col gap-2">
+        <h2 id="example-title" className={sectionTitle}>
+          {t("title")}
+        </h2>
+        <p className={sectionLead}>{t("lead")}</p>
+      </div>
+      {/* Keyed by language: the player keeps nothing from the other one. */}
+      <DemoLoader key={locale}>
+        <DemoStill />
+      </DemoLoader>
+    </section>
+  )
+}
+
+/** The first request in the recommended stack: its first step, and the others as a list. */
+function DemoStill() {
+  const t = useTranslations("landing.demo")
+  const tTemplates = useTranslations("editor.templates.items")
+  const hops = useMessages().scenarios.urlShortener.createLink.hops
+
+  const translate = tTemplates as unknown as (key: string, values: Record<string, string>) => string
+  const diagram = instantiateTemplate(
+    urlShortener,
+    localizeTemplate(urlShortener, (key, values) =>
+      translate(`${urlShortener.messageKey}.canvas.${key}`, values),
+    ),
+    "still",
+  )
+  const [flow] = findScenarioFlows(diagram.nodes, diagram.edges)
+  const [first] = flow.steps
+  const nodeOf = (id: string) => diagram.nodes.find((node) => node.id === id)
+  const nameOf = (id: string) => {
+    const node = nodeOf(id)
+    return node && isComponentNode(node) ? node.data.label : ""
+  }
+  const messages = Object.values(hops).map(({ message }, index) =>
+    hopMessage(message, flow, flow.steps[index], nodeOf),
+  )
+
+  return (
+    <DemoFrame
+      diagram={<DemoDiagram diagram={diagram} label={t("diagram")} hop={first} />}
+      caption={
+        <DemoCaption
+          number={first.number}
+          total={flow.steps.length}
+          source={nameOf(first.source)}
+          target={nameOf(first.target)}
+          isResponse={false}
+          message={messages[0]}
+          explain={hops["1"].explain}
+        />
+      }
+      side={
+        <ol aria-label={t("steps")} className="flex flex-col">
+          {messages.map((message, index) => (
+            <li key={index} className="flex h-8 items-center gap-2.5 px-2.5 text-xs text-copy-secondary">
+              <span className="tabular w-3 shrink-0 font-semibold">{index + 1}</span>
+              <span className="truncate font-mono">{message}</span>
+            </li>
+          ))}
+        </ol>
+      }
+    />
+  )
+}

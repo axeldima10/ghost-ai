@@ -23,7 +23,30 @@ function isShownAsIcon(node: CanvasNode): boolean {
   return isComponentNode(node) && node.data.display === "icon" && node.data.kind !== undefined
 }
 
-interface Box {
+/** The preview's drawing area, in SVG units. */
+export interface PreviewViewport {
+  width: number
+  height: number
+  padding: number
+}
+
+const PREVIEW_VIEWPORT: PreviewViewport = {
+  width: PREVIEW_WIDTH,
+  height: PREVIEW_HEIGHT,
+  padding: PREVIEW_PADDING,
+}
+
+/** Where things are drawn, in diagram units, for `renderOverlay`. */
+export interface PreviewGeometry {
+  /** Screen units per diagram unit: divide by it to get a constant size. */
+  scale: number
+  /** A node's drawn box (its tile when shown as an icon). */
+  boxOf: (nodeId: string) => Box | undefined
+  /** A connection's drawn line, from its source to its target. */
+  lineOf: (edgeId: string) => { from: Point; to: Point } | null
+}
+
+export interface Box {
   x: number
   y: number
   width: number
@@ -44,7 +67,7 @@ function boxesOf(diagram: CanvasSnapshot): Map<string, Box> {
   )
 }
 
-interface Point {
+export interface Point {
   x: number
   y: number
 }
@@ -224,6 +247,8 @@ export function TemplatePreview({
   diagram,
   label,
   renderIcon,
+  renderOverlay,
+  viewport = PREVIEW_VIEWPORT,
   className,
 }: {
   diagram: CanvasSnapshot
@@ -232,6 +257,10 @@ export function TemplatePreview({
    * would only weigh (the home page): tiles then show their color alone.
    */
   renderIcon?: (node: ComponentNode) => ReactNode
+  /** Extra drawing above the connections and under the nodes. */
+  renderOverlay?: (geometry: PreviewGeometry) => ReactNode
+  /** Another drawing area than the 16:9 card's (set the same ratio in `className`). */
+  viewport?: PreviewViewport
   /** Accessible name of the picture; without one it is decorative. */
   label?: string
   className?: string
@@ -245,16 +274,26 @@ export function TemplatePreview({
   }
   const boxOf = (id: string): Box => boxes.get(id) ?? { x: 0, y: 0, width: 0, height: 0 }
   const scale = Math.min(
-    (PREVIEW_WIDTH - PREVIEW_PADDING * 2) / bounds.width,
-    (PREVIEW_HEIGHT - PREVIEW_PADDING * 2) / bounds.height,
+    (viewport.width - viewport.padding * 2) / bounds.width,
+    (viewport.height - viewport.padding * 2) / bounds.height,
   )
-  const offsetX = (PREVIEW_WIDTH - bounds.width * scale) / 2 - bounds.x * scale
+  const offsetX = (viewport.width - bounds.width * scale) / 2 - bounds.x * scale
   const offsetY =
-    (PREVIEW_HEIGHT - bounds.height * scale) / 2 - bounds.y * scale
+    (viewport.height - bounds.height * scale) / 2 - bounds.y * scale
+  const lineOf: PreviewGeometry["lineOf"] = (edgeId) => {
+    const edge = diagram.edges.find(({ id }) => id === edgeId)
+    const source = edge && boxes.get(edge.source)
+    const target = edge && boxes.get(edge.target)
+    if (!source || !target) return null
+    return {
+      from: borderPoint(source, centerOf(target)),
+      to: borderPoint(target, centerOf(source)),
+    }
+  }
 
   return (
     <svg
-      viewBox={`0 0 ${PREVIEW_WIDTH} ${PREVIEW_HEIGHT}`}
+      viewBox={`0 0 ${viewport.width} ${viewport.height}`}
       className={cn(
         "aspect-[16/9] w-full rounded-xl border border-surface-border bg-page",
         className,
@@ -286,11 +325,9 @@ export function TemplatePreview({
           )
         })}
         {diagram.edges.map((edge) => {
-          const source = boxes.get(edge.source)
-          const target = boxes.get(edge.target)
-          if (!source || !target) return null
-          const from = borderPoint(source, centerOf(target))
-          const to = borderPoint(target, centerOf(source))
+          const line = lineOf(edge.id)
+          if (!line) return null
+          const { from, to } = line
           const heads = edgeArrowheadsOf(edge.data)
           const headSize = PREVIEW_HEAD_SIZE / scale
           return (
@@ -315,6 +352,7 @@ export function TemplatePreview({
             </g>
           )
         })}
+        {renderOverlay?.({ scale, boxOf: (id) => boxes.get(id), lineOf })}
         {diagram.nodes.map((node) => {
           const box = boxOf(node.id)
           if (isZoneNode(node)) return null

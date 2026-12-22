@@ -89,7 +89,8 @@
       "illustration": "A few components connected on a canvas",
       "description": "Your projects will show up here once you create your first one.",
       "action": "Create a project"
-    }
+    },
+    "openingTemplate": "Opening {name}…"
   },
   "projects": {
     "sidebar": {
@@ -2726,6 +2727,126 @@
           }
         }
       }
+    }
+  },
+  "landing": {
+    "meta": {
+      "title": "Ghost AI: from an idea to a system design you can build",
+      "description": "Describe a system in plain words. Ghost AI draws the architecture on a shared canvas, then writes the spec and the build pack your coding agent needs."
+    },
+    "header": {
+      "label": "Main",
+      "signIn": "Sign in",
+      "start": "Start designing",
+      "skip": "Skip to content"
+    },
+    "hero": {
+      "title": "From an idea to a system design you can build",
+      "lead": "Describe your system in plain words. Ghost AI draws the architecture, then writes the spec and the build pack for your coding agent.",
+      "example": "See an example"
+    },
+    "demo": {
+      "title": "Follow one request through a URL shortener",
+      "lead": "This is a real Ghost AI template. Switch the cloud or the language: the icons and the requests follow.",
+      "diagram": "Diagram of a URL shortener: a browser, a load balancer, two APIs, an ID generator, a cache, a link store, click events and click analytics.",
+      "requestPicker": "Choose a request to follow",
+      "steps": "Steps of the request"
+    },
+    "how": {
+      "title": "How it works",
+      "steps": {
+        "describe": {
+          "title": "Describe",
+          "text": "Say what the system does and who uses it. Ghost AI places the components and names every connection."
+        },
+        "refine": {
+          "title": "Refine on the canvas",
+          "text": "Move, rename or replace any part, or ask for a change in the chat. Your team edits the same canvas with you."
+        },
+        "export": {
+          "title": "Export",
+          "text": "Generate a technical spec, then a build pack: the files a coding agent reads to build the system step by step."
+        }
+      }
+    },
+    "features": {
+      "title": "What you get",
+      "items": {
+        "diagrams": {
+          "title": "Diagrams a senior engineer would draw",
+          "text": "Real technologies, network zones, and connections that say which request travels and how. Notes record the trade-offs behind each choice."
+        },
+        "playback": {
+          "title": "Lessons and request playback",
+          "text": "Watch a request travel from part to part, with the message it carries. Every template has a lesson that builds the design one decision at a time."
+        },
+        "pack": {
+          "title": "A build pack for any coding agent",
+          "text": "Markdown files in the order your agent should read them: the overview, the architecture, the code rules, and one spec per feature."
+        },
+        "together": {
+          "title": "One canvas, edited live",
+          "text": "Invite people by email and design together. You see each other's cursors and changes as they happen."
+        }
+      },
+      "packTree": "Files in a build pack"
+    },
+    "templates": {
+      "title": "Or start from a template",
+      "lead": "Eight designs you can open, play and change.",
+      "use": "Start with {name}"
+    },
+    "key": {
+      "title": "Runs on your own AI key",
+      "lead": "The AI features need an API key from a provider you choose. Connect it once in the AI settings.",
+      "providers": "Supported providers",
+      "compatible": "Any OpenAI-compatible service",
+      "points": {
+        "required": {
+          "title": "A key is required for AI",
+          "text": "Templates, the canvas, lessons and playback work without one."
+        },
+        "stored": {
+          "title": "Stored encrypted",
+          "text": "Your key is encrypted with AES-256-GCM. It is decrypted only on our servers, to test the connection or for the runs you start, and it is never shown again."
+        },
+        "billed": {
+          "title": "Billed by your provider",
+          "text": "AI use goes on your provider's bill, at your provider's prices."
+        }
+      }
+    },
+    "faq": {
+      "title": "Questions",
+      "items": {
+        "price": {
+          "question": "How much does the AI cost?",
+          "answer": "Ghost AI runs on your own key, so your AI provider bills you for what you use. The cost depends on the model and effort you pick, and you can change both before each run."
+        },
+        "stacks": {
+          "question": "Which stacks can I use?",
+          "answer": "Templates come in AWS, Azure, Google Cloud and cloud-agnostic versions, with Node.js, Go, Spring Boot, Python or .NET on the back end. On the canvas you can use any technology, even one that isn't in the catalog."
+        },
+        "languages": {
+          "question": "Which languages does it speak?",
+          "answer": "English and French. The interface, the templates and the lessons exist in both, and the AI writes your designs and specs in the language you work in."
+        },
+        "agents": {
+          "question": "Which coding agents can read a build pack?",
+          "answer": "Any agent that reads Markdown files, such as Claude Code, Codex or Cursor. The pack starts with an AGENTS.md file that says what to read and in what order."
+        },
+        "data": {
+          "question": "Who can see my designs?",
+          "answer": "Only you and the people you invite. When you start an AI run, your prompt and your diagram are sent to the provider you connected, with your key."
+        }
+      }
+    },
+    "closing": {
+      "title": "What will you design first?",
+      "text": "Create an account, describe your system and refine the first diagram."
+    },
+    "footer": {
+      "tagline": "Design systems together, with AI."
     }
   }
 }

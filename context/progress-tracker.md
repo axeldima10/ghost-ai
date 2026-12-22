@@ -12,6 +12,20 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Completed
 
+- 52a Landing redesign and guided example (`context/feature-specs/52a-landing-redesign-and-guided-example.md`): draft written 2026-12-22 after the user saw 52 (wants a premium look inspired by paykko.com, a sun / moon theme button, flags for languages, explanations in a card on the diagram, in a teacher's voice). Waiting for approval (R1–R6). Not committed: 52 is still uncommitted too.
+
+- 52 Landing page (`context/feature-specs/52-landing-page.md`, 2026-12-19): complete in code. The user's request to implement approved L1 to L4 as proposed.
+  - **Route**: `/` is public (exact path, with `/robots.txt` and `/sitemap.xml`). `proxy.ts` rewrites it to `/landing/{en|fr}`, prerendered per language, so the text shows without JavaScript; the address never changes. Signed-in people are redirected to `/editor` by a check in its own Suspense.
+  - **Layouts**: the app and auth pages moved to `app/(app)` (Clerk, all messages, `noindex`); the home page (`app/(landing)`) has neither Clerk nor the app's messages.
+  - **Example**: `DemoStill` (server) then `DemoPlayer` (loaded when the page is idle and the example is near). Cloud and language choices, two requests, pause, steps. `TemplatePreview` gained `renderOverlay` and `viewport`; `ChoiceGroup`, `previewIcon` and `usePrefersReducedMotion` are files of their own.
+  - **Template choice**: kept in `sessionStorage` (`ghost-landing-template`); the projects home then creates the project and opens it (`useLandingTemplate`), or opens the Create dialog if that fails. "Start designing" and "Sign in" forget an earlier choice.
+  - **After sign-in / sign-up**: straight to `/editor` (Clerk fallback URLs), not through `/`.
+  - **Open Graph image**: a PNG captured from the real example, beside the page; capture it again if the URL shortener template or the title changes.
+  - **Checks**: tsc, lint, build, `i18n:check` (1906 keys), `canvas:check` (120), `pack:check` (114), `ai:check`. Production build in headless Chrome: 12 combinations (EN / FR, light / dark, 390 / 768 / 1280 px) without overflow or console error; signed-out routes (redirect, API 401); keyboard, pause, reduced motion, no JavaScript, blocked scripts, language switch both ways, stack switch; no React Flow or Liveblocks in the page's scripts. The template handoff was checked on a temporary page with a stubbed API (removed).
+  - **Lighthouse (mobile, local production build)**: accessibility, SEO and best practices 100. Performance 88 with Clerk's development keys, whose first visit goes through two redirects (about 1.9 s); 94 without that redirect. Measure again on the deployed site with live keys.
+  - **Not checked**: a real sign-up followed by the template opening, and the redirect of a signed-in person from `/` to `/editor` (both need an account).
+  - **To do at deployment**: `NEXT_PUBLIC_SITE_URL` outside Vercel or with a custom address (sitemap, canonical link, previews).
+
 - 51 Templates you can trust (`context/feature-specs/51-trustworthy-templates-and-stack-picker.md`, 2026-12-19): complete in code.
   - **Stacks**: `stacks.ts`, `apply-stack.ts`, slots and links in the eight templates, the "Your stack" step, and the remembered choice. Four Google Cloud services and their official icons were added to the catalog.
   - **Choices not in the spec**: the cloud-agnostic load balancer is HAProxy (NGINX is a reverse proxy in the catalog); a `warehouse` slot (ClickHouse, BigQuery on Google Cloud); rows 200 px apart (`GRID_Y`) and notes up to 40 characters to fit icons and sentences; labels up to 280 px.

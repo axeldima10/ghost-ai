@@ -89,7 +89,8 @@
       "illustration": "Quelques composants reliés sur un canevas",
       "description": "Vos projets apparaîtront ici dès que vous aurez créé le premier.",
       "action": "Créer un projet"
-    }
+    },
+    "openingTemplate": "Ouverture de {name}…"
   },
   "projects": {
     "sidebar": {
@@ -2726,6 +2727,126 @@
           }
         }
       }
+    }
+  },
+  "landing": {
+    "meta": {
+      "title": "Ghost AI : de l'idée à une architecture prête à construire",
+      "description": "Décrivez un système avec vos mots. Ghost AI dessine l'architecture sur un canevas partagé, puis rédige la spécification et le build pack pour votre agent de code."
+    },
+    "header": {
+      "label": "Principal",
+      "signIn": "Se connecter",
+      "start": "Commencer",
+      "skip": "Aller au contenu"
+    },
+    "hero": {
+      "title": "De l'idée à une architecture prête à construire",
+      "lead": "Décrivez votre système avec vos mots. Ghost AI dessine l'architecture, puis rédige la spécification et le build pack pour votre agent de code.",
+      "example": "Voir un exemple"
+    },
+    "demo": {
+      "title": "Suivez une requête dans un raccourcisseur d'URL",
+      "lead": "C'est un vrai modèle de Ghost AI. Changez le cloud ou le langage : les icônes et les requêtes suivent.",
+      "diagram": "Diagramme d'un raccourcisseur d'URL : un navigateur, un load balancer, deux API, un générateur d'identifiants, un cache, une base de liens, les clics et leur analyse.",
+      "requestPicker": "Choisir la requête à suivre",
+      "steps": "Étapes de la requête"
+    },
+    "how": {
+      "title": "Comment ça marche",
+      "steps": {
+        "describe": {
+          "title": "Décrire",
+          "text": "Dites ce que fait le système et qui l'utilise. Ghost AI place les composants et nomme chaque connexion."
+        },
+        "refine": {
+          "title": "Affiner sur le canevas",
+          "text": "Déplacez, renommez ou remplacez n'importe quelle partie, ou demandez un changement dans le chat. Votre équipe modifie le même canevas que vous."
+        },
+        "export": {
+          "title": "Exporter",
+          "text": "Générez une spécification technique, puis un build pack : les fichiers qu'un agent de code lit pour construire le système étape par étape."
+        }
+      }
+    },
+    "features": {
+      "title": "Ce que vous obtenez",
+      "items": {
+        "diagrams": {
+          "title": "Des diagrammes dignes d'un ingénieur senior",
+          "text": "De vraies technologies, des zones réseau et des connexions qui disent quelle requête circule et comment. Des notes expliquent les compromis derrière chaque choix."
+        },
+        "playback": {
+          "title": "Des leçons et des requêtes animées",
+          "text": "Regardez une requête passer d'une partie à l'autre, avec le message qu'elle transporte. Chaque modèle a une leçon qui construit l'architecture une décision à la fois."
+        },
+        "pack": {
+          "title": "Un build pack pour tout agent de code",
+          "text": "Des fichiers Markdown dans l'ordre où votre agent doit les lire : la vue d'ensemble, l'architecture, les règles de code et une spécification par fonctionnalité."
+        },
+        "together": {
+          "title": "Un seul canevas, modifié en direct",
+          "text": "Invitez des personnes par e-mail et concevez ensemble. Chacun voit les curseurs et les changements des autres en temps réel."
+        }
+      },
+      "packTree": "Fichiers d'un build pack"
+    },
+    "templates": {
+      "title": "Ou partez d'un modèle",
+      "lead": "Huit architectures à ouvrir, animer et modifier.",
+      "use": "Commencer avec {name}"
+    },
+    "key": {
+      "title": "Fonctionne avec votre propre clé d'IA",
+      "lead": "Les fonctions d'IA demandent une clé API du fournisseur de votre choix. Connectez-la une fois dans les réglages IA.",
+      "providers": "Fournisseurs pris en charge",
+      "compatible": "Tout service compatible OpenAI",
+      "points": {
+        "required": {
+          "title": "Une clé est nécessaire pour l'IA",
+          "text": "Les modèles, le canevas, les leçons et l'animation des requêtes fonctionnent sans clé."
+        },
+        "stored": {
+          "title": "Stockée chiffrée",
+          "text": "Votre clé est chiffrée avec AES-256-GCM. Elle n'est déchiffrée que sur nos serveurs, pour tester la connexion ou pour les générations que vous lancez, et elle n'est plus jamais affichée."
+        },
+        "billed": {
+          "title": "Facturée par votre fournisseur",
+          "text": "L'usage de l'IA est facturé par votre fournisseur, à ses propres tarifs."
+        }
+      }
+    },
+    "faq": {
+      "title": "Questions",
+      "items": {
+        "price": {
+          "question": "Combien coûte l'IA ?",
+          "answer": "Ghost AI utilise votre propre clé : votre fournisseur d'IA vous facture ce que vous consommez. Le coût dépend du modèle et de l'effort choisis, que vous pouvez changer avant chaque génération."
+        },
+        "stacks": {
+          "question": "Quelles stacks puis-je utiliser ?",
+          "answer": "Les modèles existent en version AWS, Azure, Google Cloud ou sans cloud imposé, avec Node.js, Go, Spring Boot, Python ou .NET côté back-end. Sur le canevas, vous pouvez utiliser n'importe quelle technologie, même absente du catalogue."
+        },
+        "languages": {
+          "question": "Quelles langues sont disponibles ?",
+          "answer": "Le français et l'anglais. L'interface, les modèles et les leçons existent dans les deux langues, et l'IA rédige vos architectures et vos spécifications dans la langue que vous utilisez."
+        },
+        "agents": {
+          "question": "Quels agents de code peuvent lire un build pack ?",
+          "answer": "Tout agent qui lit des fichiers Markdown, comme Claude Code, Codex ou Cursor. Le pack commence par un fichier AGENTS.md qui dit quoi lire et dans quel ordre."
+        },
+        "data": {
+          "question": "Qui peut voir mes architectures ?",
+          "answer": "Vous et les personnes que vous invitez, personne d'autre. Quand vous lancez une génération, votre demande et votre diagramme sont envoyés au fournisseur que vous avez connecté, avec votre clé."
+        }
+      }
+    },
+    "closing": {
+      "title": "Quel système allez-vous concevoir en premier ?",
+      "text": "Créez un compte, décrivez votre système et affinez le premier diagramme."
+    },
+    "footer": {
+      "tagline": "Concevez des systèmes ensemble, avec l'IA."
     }
   }
 }

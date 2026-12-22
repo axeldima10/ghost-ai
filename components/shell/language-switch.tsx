@@ -11,6 +11,8 @@ import { cn } from "@/lib/utils"
 interface LanguageSwitchProps {
   /** Shows the language codes ("EN", "FR"); the names stay for assistive tech. */
   compact?: boolean
+  /** On a page with one prerendered version per language (the home page). */
+  isPrerendered?: boolean
   className?: string
 }
 
@@ -18,10 +20,14 @@ interface LanguageSwitchProps {
  * English / Français segmented control (a radio group). Each language is
  * written in itself, never as a flag.
  */
-export function LanguageSwitch({ compact = false, className }: LanguageSwitchProps) {
+export function LanguageSwitch({
+  compact = false,
+  isPrerendered = false,
+  className,
+}: LanguageSwitchProps) {
   const t = useTranslations("common")
   const current = useLocale()
-  const { switchLocale, isPending } = useSwitchLocale()
+  const { switchLocale, isPending } = useSwitchLocale({ isPrerendered })
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const step =
