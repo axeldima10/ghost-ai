@@ -6,6 +6,7 @@ import { notFound, redirect } from "next/navigation"
 import { NextIntlClientProvider } from "next-intl"
 import { getMessages, getTranslations, setRequestLocale } from "next-intl/server"
 
+import { clashGrotesk } from "@/app/fonts/clash-grotesk"
 import { ClosingSection } from "@/components/landing/closing-section"
 import { DemoSection } from "@/components/landing/demo-section"
 import { FaqSection } from "@/components/landing/faq-section"
@@ -66,7 +67,7 @@ async function clientMessages() {
   return {
     common,
     play,
-    landing: { demo: landing.demo },
+    landing: { demo: landing.demo, header: landing.header },
     editor: { templates: { stack, items: { urlShortener: items.urlShortener } } },
     scenarios: { urlShortener: scenarios.urlShortener },
   }
@@ -83,10 +84,10 @@ export default async function LandingPage({ params }: LandingPageProps) {
       <Suspense>
         <SignedInRedirect />
       </Suspense>
-      <div className="relative isolate flex flex-1 flex-col">
+      <div className={`${clashGrotesk.variable} relative isolate flex flex-1 flex-col`}>
         <Backdrop />
         <LandingHeader />
-        <main id="content" className="mx-auto flex w-full max-w-6xl flex-col gap-24 px-4 sm:gap-32 sm:px-6">
+        <main id="content" className="flex w-full flex-col gap-24 pb-3 sm:gap-36">
           <HeroSection />
           <DemoSection locale={locale} />
           <HowSection />

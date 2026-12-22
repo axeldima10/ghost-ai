@@ -5,7 +5,7 @@ import { getTranslations } from "next-intl/server"
 import { StoryDiagram } from "@/components/auth/story-diagram"
 import { Backdrop } from "@/components/shell/backdrop"
 import { GhostMark } from "@/components/shell/ghost-mark"
-import { LanguageSwitch } from "@/components/shell/language-switch"
+import { LanguageMenu } from "@/components/shell/language-menu"
 
 const BEATS = ["describe", "draw", "refine"] as const
 
@@ -27,7 +27,7 @@ export async function AuthLayout({ children }: AuthLayoutProps) {
     <div className="relative isolate flex min-h-dvh flex-1">
       <Backdrop />
       <div className="absolute top-4 right-4 z-10">
-        <LanguageSwitch />
+        <LanguageMenu />
       </div>
 
       <aside className="glass enter m-4 hidden w-full max-w-md flex-col justify-center gap-10 rounded-3xl px-12 py-10 lg:flex">

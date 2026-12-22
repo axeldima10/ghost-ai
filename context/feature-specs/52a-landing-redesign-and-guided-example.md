@@ -2,7 +2,7 @@ Read `AGENTS.md`, `context/feature-specs/52-landing-page.md`, `context/feature-s
 
 # 52a: Landing redesign and guided example
 
-Status: draft (2026-12-22), waiting for the user's approval (decisions R1–R6).
+Status: approved (2026-12-22, R1–R6 as proposed), implemented the same day. The rewritten texts are listed for review in `52a-explanations-review.md`.
 
 Asked by the user on 2026-12-22, after seeing 52 in the browser:
 
@@ -64,6 +64,14 @@ Not taken: their logo, photos, phone screens, texts, partner logos and their gre
 | R4 | Flags | Yes, with the code next to them (a flag alone names a country, not a language) |
 | R5 | Explanations | Rewrite all 8 templates' scenarios and roles, not only the URL shortener (the app shows the same texts) |
 | R6 | Videos | Fold this look into spec 49 rather than patching the current export |
+
+## How it was built
+
+- **Typeface:** Clash Grotesk 600 and 700, `app/fonts/clash-grotesk.ts` (`--font-clash`, used through the `font-display` utility), loaded by the home page only. Its license (ITF Free Font License) allows self-hosting for our own site but forbids redistributing the files, and the repository is public: the files are gitignored and `scripts/fetch-display-font.mjs` downloads them from Fontshare before `dev` and `build` (`predev`, `prebuild`).
+- **Ink blocks:** `dark ink-block` on a section (`app/globals.css`): `.dark` gives it the dark tokens, `.ink-block` a deep background a step above the dark page. Used by the hero, the AI key section and one feature tile. The closing block is `bg-brand`.
+- **Header:** `LandingHeader` (anchor links from `lg`, `LandingMenu` below), `LanguageMenu` and `ThemeButton` (`components/shell`), which replace the old segmented controls everywhere (navbar, sidebar, workspace island, auth pages).
+- **How it works:** `HowStory` (client): the picture column is `position: sticky` from `lg`, an `IntersectionObserver` on a band across the middle of the window picks the active step, the 01 / 02 / 03 tabs scroll to a step. Below `lg`, each step shows its picture.
+- **Guided example:** `placeDemoCard` (`demo-diagram.tsx`) uses `previewLayout` (exported from `template-preview.tsx`) and `placeHopCard` (`hop-card-placement.ts`): it tries below, above, right and left of the reached component, keeps the card inside the diagram, never over the two lit components (names included), and hides the fewest others. Positions are in the diagram's viewport units, written in CSS as `cqw` of the diagram box. The server places the still's card with an estimated size; the player measures the real card before paint and places it again. The card comes in with each step (not on the packet's arrival: the explanation describes the whole hop and needs the reading time).
 
 ## Scope limits
 

@@ -1,14 +1,14 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react"
 import { useTranslations } from "next-intl"
 
 import { ChoiceGroup } from "@/components/editor/choice-group"
 import { ComponentIcon } from "@/components/editor/component-icon"
-import { DemoDiagram } from "@/components/landing/demo-diagram"
-import { DemoCaption, DemoFrame } from "@/components/landing/demo-frame"
+import { DemoDiagram, placeDemoCard, shownDiagram, VIEWPORT } from "@/components/landing/demo-diagram"
+import { DemoFrame, ESTIMATED_HOP_CARD, HopCard } from "@/components/landing/demo-frame"
 import { useLocalizeTemplate } from "@/hooks/use-localize-template"
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion"
 import { isComponentNode } from "@/lib/canvas-nodes"
@@ -52,6 +52,11 @@ export function DemoPlayer() {
   const [isOnScreen, setIsOnScreen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const packetRef = useRef<SVGCircleElement>(null)
+  const cardRef = useRef<HTMLDivElement>(null)
+  /** The card's measured size, in the diagram's viewport units. */
+  const [cardSize, setCardSize] = useState(ESTIMATED_HOP_CARD)
+  /** The diagram's width in pixels: the card's size in units depends on it. */
+  const [boxWidth, setBoxWidth] = useState(0)
   /** Time spent in the current step, in milliseconds. */
   const clock = useRef(0)
 
@@ -126,6 +131,34 @@ export function DemoPlayer() {
     return () => cancelAnimationFrame(frame)
   }, [isRunning, step, flows])
 
+  const shown = useMemo(() => shownDiagram(diagram), [diagram])
+  const placement = useMemo(() => placeDemoCard(shown, step, cardSize), [shown, step, cardSize])
+
+  useEffect(() => {
+    const box = cardRef.current?.parentElement
+    if (!box) return
+    const observer = new ResizeObserver(([entry]) => setBoxWidth(entry.contentRect.width))
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [])
+
+  // Measures the card once it has its text, before it is painted, so it is
+  // placed with its real size.
+  useLayoutEffect(() => {
+    const card = cardRef.current
+    if (!card || boxWidth === 0) return
+    const perUnit = boxWidth / VIEWPORT.width
+    const size = {
+      width: Math.round((card.offsetWidth / perUnit) * 10) / 10,
+      height: Math.round((card.offsetHeight / perUnit) * 10) / 10,
+    }
+    setCardSize((current) =>
+      Math.abs(current.width - size.width) < 1 && Math.abs(current.height - size.height) < 1
+        ? current
+        : size,
+    )
+  }, [position, stack, boxWidth])
+
   const caption = {
     number: step.number,
     total: flow.steps.length,
@@ -150,7 +183,14 @@ export function DemoPlayer() {
             packetKey={`${position.flow}-${position.step}`}
           />
         }
-        caption={<DemoCaption {...caption} />}
+        card={
+          <HopCard
+            key={`${position.flow}-${position.step}-${stack.cloud}-${stack.language}`}
+            cardRef={cardRef}
+            placement={placement}
+            {...caption}
+          />
+        }
         controls={
           <div role="group" aria-label={tPlay("controls.label")} className="flex items-center gap-1.5">
             <button

@@ -19,8 +19,8 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useTranslations } from "next-intl"
 
-import { LanguageSwitch } from "@/components/shell/language-switch"
-import { ThemeToggle } from "@/components/shell/theme-toggle"
+import { LanguageMenu } from "@/components/shell/language-menu"
+import { ThemeButton } from "@/components/shell/theme-button"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -156,8 +156,8 @@ export function ProjectSidebar({
             footerExtra={
               // The navbar hides these on small screens.
               <div className="flex items-center justify-between gap-2 md:justify-end">
-                <LanguageSwitch />
-                <ThemeToggle className="md:hidden" />
+                <LanguageMenu align="start" />
+                <ThemeButton className="md:hidden" />
               </div>
             }
             headerAction={

@@ -1,9 +1,9 @@
 import { useMessages, useTranslations } from "next-intl"
 
-import { DemoDiagram } from "@/components/landing/demo-diagram"
-import { DemoCaption, DemoFrame } from "@/components/landing/demo-frame"
+import { DemoDiagram, placeDemoCard, shownDiagram } from "@/components/landing/demo-diagram"
+import { DemoFrame, ESTIMATED_HOP_CARD, HopCard } from "@/components/landing/demo-frame"
 import { DemoLoader } from "@/components/landing/demo-loader"
-import { sectionLead, sectionTitle } from "@/components/landing/styles"
+import { eyebrow, pageWidth, sectionLead, sectionTitle } from "@/components/landing/styles"
 import { isComponentNode } from "@/lib/canvas-nodes"
 import type { Locale } from "@/lib/i18n/config"
 import { findScenarioFlows, hopMessage } from "@/lib/lessons"
@@ -20,8 +20,13 @@ export function DemoSection({ locale }: { locale: Locale }) {
   const t = useTranslations("landing.demo")
 
   return (
-    <section id={DEMO_ID} aria-labelledby="example-title" className="flex scroll-mt-24 flex-col gap-6">
-      <div className="flex flex-col gap-2">
+    <section
+      id={DEMO_ID}
+      aria-labelledby="example-title"
+      className={`${pageWidth} flex scroll-mt-24 flex-col gap-8`}
+    >
+      <div className="flex flex-col gap-4">
+        <p className={eyebrow}>{t("eyebrow")}</p>
         <h2 id="example-title" className={sectionTitle}>
           {t("title")}
         </h2>
@@ -63,8 +68,9 @@ function DemoStill() {
   return (
     <DemoFrame
       diagram={<DemoDiagram diagram={diagram} label={t("diagram")} hop={first} />}
-      caption={
-        <DemoCaption
+      card={
+        <HopCard
+          placement={placeDemoCard(shownDiagram(diagram), first, ESTIMATED_HOP_CARD)}
           number={first.number}
           total={flow.steps.length}
           source={nameOf(first.source)}

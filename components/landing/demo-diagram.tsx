@@ -1,11 +1,13 @@
 import type { Ref } from "react"
 
 import { previewIcon } from "@/components/editor/preview-icon"
-import { TemplatePreview, type PreviewViewport } from "@/components/editor/template-preview"
+import { previewLayout, TemplatePreview, type PreviewViewport } from "@/components/editor/template-preview"
+import { cardObstacles, placeHopCard, type HopCardPlacement } from "@/components/landing/hop-card-placement"
 import { isComponentNode, isNoteNode } from "@/lib/canvas-nodes"
 import type { CanvasSnapshot } from "@/types/canvas"
 
-const VIEWPORT: PreviewViewport = { width: 320, height: 214, padding: 9 }
+/** Taller than the drawing needs: the room above and below holds the explanation card. */
+export const VIEWPORT: PreviewViewport = { width: 320, height: 236, padding: 9 }
 
 /** Sizes in SVG units: about twice as many pixels on a large screen. */
 const LABEL_SIZE = 5.2
@@ -19,6 +21,40 @@ export interface DemoHop {
   target: string
   /** Travels from the connection's target to its source (a response). */
   reversed: boolean
+}
+
+/** The diagram as the example draws it: notes would be blank cards here. */
+export function shownDiagram(diagram: CanvasSnapshot): CanvasSnapshot {
+  return { ...diagram, nodes: diagram.nodes.filter((node) => !isNoteNode(node)) }
+}
+
+/**
+ * Where the explanation card goes for a hop (spec 52a), given its size in
+ * viewport units. Pure, so the server places the still's card too.
+ */
+export function placeDemoCard(
+  shown: CanvasSnapshot,
+  hop: DemoHop,
+  card: { width: number; height: number },
+): HopCardPlacement {
+  const layout = previewLayout(shown, VIEWPORT)
+  const boxOf = (id: string) => {
+    const node = shown.nodes.find((item) => item.id === id)
+    const box = layout.boxes.get(id)
+    if (!node || !box) return { x: 0, y: 0, width: 0, height: 0 }
+    const label = isComponentNode(node) ? node.data.label : ""
+    return cardObstacles(layout.inViewport(box), label, LABEL_SIZE)
+  }
+  const others = shown.nodes
+    .filter((node) => isComponentNode(node) && node.id !== hop.source && node.id !== hop.target)
+    .map((node) => boxOf(node.id))
+  return placeHopCard({
+    target: boxOf(hop.target),
+    source: boxOf(hop.source),
+    others,
+    card,
+    viewport: VIEWPORT,
+  })
 }
 
 /**
@@ -42,14 +78,14 @@ export function DemoDiagram({
   /** Changes with the hop, so a new dot starts at the beginning. */
   packetKey?: string
 }) {
-  const shown = { ...diagram, nodes: diagram.nodes.filter((node) => !isNoteNode(node)) }
+  const shown = shownDiagram(diagram)
   return (
     <TemplatePreview
       diagram={shown}
       label={label}
       renderIcon={previewIcon}
       viewport={VIEWPORT}
-      className="aspect-[320/214] rounded-2xl"
+      className="aspect-[320/236] rounded-2xl"
       renderOverlay={({ scale, boxOf, lineOf }) => {
         const line = hop && lineOf(hop.edgeId)
         const start = line && (hop.reversed ? line.to : line.from)

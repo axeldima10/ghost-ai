@@ -235,6 +235,36 @@ function PreviewNode({
 }
 
 /**
+ * Where a diagram is drawn in a viewport: the drawn box of every node (its
+ * tile when shown as an icon), in diagram units, and the scale and offset
+ * that fit them in the viewport. Exported so a page can place HTML over the
+ * picture (the home page's explanation card, spec 52a).
+ */
+export function previewLayout(diagram: CanvasSnapshot, viewport: PreviewViewport = PREVIEW_VIEWPORT) {
+  const boxes = boxesOf(diagram)
+  const bounds = boundsOf([...boxes.values()])
+  // Components shown as icons are their tile: lines end at its border.
+  for (const node of diagram.nodes) {
+    const box = boxes.get(node.id)
+    if (box && isShownAsIcon(node)) boxes.set(node.id, tileOf(box))
+  }
+  const scale = Math.min(
+    (viewport.width - viewport.padding * 2) / bounds.width,
+    (viewport.height - viewport.padding * 2) / bounds.height,
+  )
+  const offsetX = (viewport.width - bounds.width * scale) / 2 - bounds.x * scale
+  const offsetY = (viewport.height - bounds.height * scale) / 2 - bounds.y * scale
+  /** A box in viewport units. */
+  const inViewport = (box: Box): Box => ({
+    x: offsetX + box.x * scale,
+    y: offsetY + box.y * scale,
+    width: box.width * scale,
+    height: box.height * scale,
+  })
+  return { boxes, scale, offsetX, offsetY, inViewport }
+}
+
+/**
  * A static picture of a diagram (a starter template or a saved canvas):
  * zones as faint rounded frames (dashed for network boundaries), components
  * drawn as their icon tile or their kind's shape and color (dashed outline for external
@@ -265,21 +295,8 @@ export function TemplatePreview({
   label?: string
   className?: string
 }) {
-  const boxes = boxesOf(diagram)
-  const bounds = boundsOf([...boxes.values()])
-  // Components shown as icons are their tile: lines end at its border.
-  for (const node of diagram.nodes) {
-    const box = boxes.get(node.id)
-    if (box && isShownAsIcon(node)) boxes.set(node.id, tileOf(box))
-  }
+  const { boxes, scale, offsetX, offsetY } = previewLayout(diagram, viewport)
   const boxOf = (id: string): Box => boxes.get(id) ?? { x: 0, y: 0, width: 0, height: 0 }
-  const scale = Math.min(
-    (viewport.width - viewport.padding * 2) / bounds.width,
-    (viewport.height - viewport.padding * 2) / bounds.height,
-  )
-  const offsetX = (viewport.width - bounds.width * scale) / 2 - bounds.x * scale
-  const offsetY =
-    (viewport.height - bounds.height * scale) / 2 - bounds.y * scale
   const lineOf: PreviewGeometry["lineOf"] = (edgeId) => {
     const edge = diagram.edges.find(({ id }) => id === edgeId)
     const source = edge && boxes.get(edge.source)

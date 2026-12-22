@@ -139,6 +139,7 @@ AI runs happen only inside Trigger.dev tasks, on the model of the user who start
 - Two route groups under one root layout (`<html>`, fonts, theme script): `app/(app)` holds the app and the auth pages with `AppProviders` and `noindex`; `app/(landing)` has no Clerk provider and passes only the messages its client components use.
 - The example plays the URL shortener template with the pure flow code (`findScenarioFlows`, `hopMessage`, `applyStack`); never import React Flow, Liveblocks or editor hooks that use them in `components/landing/`.
 - A template picked while signed out waits in `sessionStorage` (`ghost-landing-template`, `lib/pending-start.ts`) until the projects home takes it (`useLandingTemplate`), creates the project and hands over to `PendingStart`.
+- Its heading typeface, Clash Grotesk (spec 52a), is not in the repository: its license (ITF Free Font License) forbids redistributing the files and the repository is public. `scripts/fetch-display-font.mjs` downloads it from Fontshare into `app/fonts/clash-grotesk/` (gitignored) before `dev` and `build`; a build without network access fails until the files are there. Only the home page loads it.
 - `lib/site-url.ts` gives the public address (`NEXT_PUBLIC_SITE_URL`, else Vercel's production domain).
 
 ## Projects Home

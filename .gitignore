@@ -48,3 +48,6 @@ context.zip
 
 # trigger.dev
 .trigger
+
+# Clash Grotesk: license forbids redistribution, fetched by scripts/fetch-display-font.mjs
+/app/fonts/clash-grotesk/

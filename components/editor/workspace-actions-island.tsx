@@ -8,7 +8,7 @@ import { useTranslations } from "next-intl"
 import { useAiActivity } from "@/components/editor/ai-activity"
 import { dialogPrimaryAction } from "@/components/editor/editor-dialog"
 import { PresenceAvatars } from "@/components/editor/presence-avatars"
-import { LanguageSwitch } from "@/components/shell/language-switch"
+import { LanguageMenu } from "@/components/shell/language-menu"
 import { ShortcutKeys } from "@/components/shell/shortcut-keys"
 import { Button } from "@/components/ui/button"
 import {
@@ -176,7 +176,7 @@ export function WorkspaceActionsIsland({
       )}
     >
       <PresenceAvatars />
-      <LanguageSwitch compact className="max-xl:hidden" />
+      <LanguageMenu isIconOnly className="max-xl:hidden" />
       <PlayButton play={play} buttonRef={playButtonRef} />
       <Button
         onClick={onShare}
