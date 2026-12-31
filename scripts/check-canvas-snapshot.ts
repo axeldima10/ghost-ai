@@ -86,7 +86,7 @@ import {
 import { isRequestLabel, isVagueLabel } from "@/lib/request-label"
 import { slotTechnologies, STORE_DIALECTS } from "@/lib/starter-templates/stacks"
 import { packetProgress, stepDurationMs, STEP_TRAVEL_MS } from "@/lib/flow-timing"
-import { MAX_VIDEO_SECONDS, VIDEO_SPEEDS, gifDelayMs } from "@/lib/flow-video"
+import { gifDelayMs, MAX_VIDEO_SECONDS, VIDEO_SPEEDS } from "@/lib/video/formats"
 import {
   exportIdOfFlow,
   exportSources,
@@ -101,7 +101,7 @@ import {
   STORY_INTERLUDE_SECONDS,
   STORY_TITLE_SECONDS,
 } from "@/lib/story"
-import { videoFileName } from "@/lib/flow-video-capture"
+import { videoFileName } from "@/lib/video/files"
 import { copySelection, pastedItems, readClipboard } from "@/lib/canvas-clipboard"
 import { commandScore } from "@/lib/command-search"
 import { cssTimeToMs } from "@/lib/edge-draw-in"
@@ -2304,7 +2304,7 @@ check("flow timing: 1.4 s a step at 1×, two-way 2.3 s, +2 s to read a scenario 
   const fast = storyTimeline({ steps }, 2, MAX_VIDEO_SECONDS.mp4)
   assert.equal(fast.cut, 0)
   assert.ok(Math.abs(fast.total - (3 + 40 * 0.7 + 4)) < 1e-9, "the title and end are not sped up")
-  assert.deepEqual([...VIDEO_SPEEDS], [0.5, 1, 2])
+  assert.deepEqual([...VIDEO_SPEEDS], [0.5, 1, 1.5, 2])
   assert.equal(stepDurationMs({ twoWay: false, readMs: SCENARIO_READ_MS }), 3400)
   const hops = Array.from({ length: 10 }, () => ({ chapter: 0, durationMs: stepDurationMs({ twoWay: false, readMs: SCENARIO_READ_MS }) }))
   const slow = storyTimeline({ steps: hops }, 0.5, MAX_VIDEO_SECONDS.mp4)

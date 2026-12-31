@@ -1464,7 +1464,7 @@
   },
   "exportAnimation": {
     "title": "Export animation",
-    "description": "Save a story, a lesson or a request path as a video or a GIF to drop into a README, a slide or a chat.",
+    "description": "Save a story, a lesson or a request path as a video or a GIF, in the format of the place you'll post it.",
     "content": "Content",
     "groups": {
       "story": "Stories",
@@ -1472,25 +1472,59 @@
       "path": "Request paths"
     },
     "storyOption": "{name} · {count, plural, one {# chapter} other {# chapters}}",
-    "format": "Format",
+    "preset": "Format",
+    "presets": {
+      "wide": "YouTube, slides",
+      "square": "LinkedIn, X",
+      "portrait": "Instagram feed",
+      "vertical": "Reels, TikTok, Shorts"
+    },
+    "format": "File type",
     "formats": {
       "mp4": "MP4",
       "gif": "GIF"
     },
     "size": "Size",
     "sizeOption": "{width} × {height}",
+    "sizeOption4k": "{width} × {height} · 4K",
+    "sizeFallback": "Your browser can't encode {wanted} here. {best} is the best it can do.",
+    "gifWhy": "GIFs stop at {width} × {height}: a 4K GIF would weigh hundreds of megabytes.",
+    "gifOnly": "GIF is available in 16:9 and 1:1 only. In taller formats the file would be too heavy.",
+    "frameRate": "Frames per second",
+    "frameRateOption": "{fps} fps",
     "theme": "Theme",
     "themes": {
       "light": "Light",
-      "dark": "Dark"
+      "dark": "Dark",
+      "sketch": "Sketch"
     },
+    "look": "Look",
+    "looks": {
+      "new": "New",
+      "classic": "Classic look"
+    },
+    "classicNote": "The previous look: 16:9 only, 30 fps, no preview. It goes away in a later version.",
     "speed": "Speed",
     "caption": "Show the caption",
+    "length": "{time} long",
+    "estimate": "about {time} to make",
+    "platformLimit": "{platform} cuts most accounts at {limit}. This video lasts {time}.",
+    "memory": "A 4K video this long can need about 2 GB of memory. Close heavy tabs first, or pick a smaller size.",
+    "preview": {
+      "label": "Preview",
+      "play": "Play the preview",
+      "pause": "Pause the preview",
+      "scrub": "Position in the video",
+      "loading": "Preparing the preview…",
+      "failed": "We couldn't draw the preview.",
+      "none": "The classic look has no preview."
+    },
     "local": "Made on your computer. Nothing is uploaded.",
     "mp4Unavailable": "This browser can't make MP4 videos. GIF still works.",
     "export": "Export {format}",
     "preparing": "Preparing the frames…",
     "progress": "Making your {format}… {percent}%",
+    "timeLeft": "{time} left",
     "progressLabel": "Export progress",
     "cut": "Cut at {seconds} s: {count, plural, one {# more step} other {# more steps}} not shown.",
     "errors": {
@@ -1511,6 +1545,7 @@
       "chip": "{number} · {name}",
       "chapter": "Chapter {number} of {total}",
       "of": "of {total}",
+      "response": "← response",
       "lessonHeader": "Lesson · {name}",
       "stepOf": "Step {number} / {total}",
       "recap": "Recap",

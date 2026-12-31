@@ -2,7 +2,7 @@ import type { ReactNode, Ref } from "react"
 
 import { useTranslations } from "next-intl"
 
-import type { HopCardPlacement } from "@/components/landing/hop-card-placement"
+import type { HopCardPlacement } from "@/lib/hop-card-placement"
 import { cn } from "@/lib/utils"
 
 /**

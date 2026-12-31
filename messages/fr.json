@@ -1464,7 +1464,7 @@
   },
   "exportAnimation": {
     "title": "Exporter une animation",
-    "description": "Enregistrez une histoire, une leçon ou un chemin de requête en vidéo ou en GIF, à glisser dans un README, une présentation ou une discussion.",
+    "description": "Enregistrez une histoire, une leçon ou un chemin de requête en vidéo ou en GIF, au format de l'endroit où vous le publierez.",
     "content": "Contenu",
     "groups": {
       "story": "Histoires",
@@ -1472,25 +1472,59 @@
       "path": "Chemins de requête"
     },
     "storyOption": "{name} · {count, plural, one {# chapitre} other {# chapitres}}",
-    "format": "Format",
+    "preset": "Format",
+    "presets": {
+      "wide": "YouTube, présentation",
+      "square": "LinkedIn, X",
+      "portrait": "Fil Instagram",
+      "vertical": "Reels, TikTok, Shorts"
+    },
+    "format": "Type de fichier",
     "formats": {
       "mp4": "MP4",
       "gif": "GIF"
     },
     "size": "Taille",
     "sizeOption": "{width} × {height}",
+    "sizeOption4k": "{width} × {height} · 4K",
+    "sizeFallback": "Votre navigateur ne peut pas encoder en {wanted} ici. {best} est le mieux qu'il puisse faire.",
+    "gifWhy": "Les GIF s'arrêtent à {width} × {height} : un GIF en 4K pèserait des centaines de mégaoctets.",
+    "gifOnly": "Le GIF n'existe qu'en 16:9 et 1:1. Dans les formats plus hauts, le fichier serait trop lourd.",
+    "frameRate": "Images par seconde",
+    "frameRateOption": "{fps} i/s",
     "theme": "Thème",
     "themes": {
       "light": "Clair",
-      "dark": "Sombre"
+      "dark": "Sombre",
+      "sketch": "Croquis"
     },
+    "look": "Style",
+    "looks": {
+      "new": "Nouveau",
+      "classic": "Style classique"
+    },
+    "classicNote": "Le style précédent : 16:9 seulement, 30 images par seconde, sans aperçu. Il disparaîtra dans une prochaine version.",
     "speed": "Vitesse",
     "caption": "Afficher la légende",
+    "length": "dure {time}",
+    "estimate": "environ {time} de création",
+    "platformLimit": "{platform} coupe la plupart des comptes à {limit}. Cette vidéo dure {time}.",
+    "memory": "Une vidéo 4K aussi longue demande jusqu'à 2 Go de mémoire environ. Fermez d'abord les onglets lourds, ou choisissez une taille plus petite.",
+    "preview": {
+      "label": "Aperçu",
+      "play": "Lire l'aperçu",
+      "pause": "Mettre l'aperçu en pause",
+      "scrub": "Position dans la vidéo",
+      "loading": "Préparation de l'aperçu…",
+      "failed": "Nous n'avons pas pu dessiner l'aperçu.",
+      "none": "Le style classique n'a pas d'aperçu."
+    },
     "local": "Créé sur votre ordinateur. Rien n'est envoyé.",
     "mp4Unavailable": "Ce navigateur ne sait pas créer de vidéos MP4. Le GIF reste disponible.",
     "export": "Exporter en {format}",
     "preparing": "Préparation des images…",
-    "progress": "Création de votre {format}… {percent} %",
+    "progress": "Création de votre {format}… {percent} %",
+    "timeLeft": "encore {time}",
     "progressLabel": "Progression de l'export",
     "cut": "Coupé à {seconds} s : {count, plural, one {# étape non montrée} other {# étapes non montrées}}.",
     "errors": {
@@ -1511,6 +1545,7 @@
       "chip": "{number} · {name}",
       "chapter": "Chapitre {number} sur {total}",
       "of": "sur {total}",
+      "response": "← réponse",
       "lessonHeader": "Leçon · {name}",
       "stepOf": "Étape {number} / {total}",
       "recap": "Récapitulatif",

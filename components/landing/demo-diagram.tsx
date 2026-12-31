@@ -7,7 +7,7 @@ import {
   type PreviewGeometry,
   type PreviewViewport,
 } from "@/components/editor/template-preview"
-import { cardObstacles, placeHopCard, type HopCardPlacement } from "@/components/landing/hop-card-placement"
+import { cardObstacles, placeHopCard, type HopCardPlacement } from "@/lib/hop-card-placement"
 import { isComponentNode, isNoteNode } from "@/lib/canvas-nodes"
 import { cn } from "@/lib/utils"
 import type { CanvasSnapshot } from "@/types/canvas"

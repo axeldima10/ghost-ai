@@ -76,8 +76,11 @@ const FAR_STEPS = 8
 /** Two lines closer than this are drawn over each other. */
 const SHARED = 1.5
 
-/** The path's points: lines as they are, curves sampled. */
-export function pathPoints(path: string): Point[] {
+/**
+ * The path's points: lines as they are, curves sampled (`detail` times more
+ * finely for large drawings).
+ */
+export function pathPoints(path: string, detail = 1): Point[] {
   const tokens = path.match(/[MLQCmlqc]|-?\d*\.?\d+(?:e[-+]?\d+)?/g) ?? []
   const points: Point[] = []
   let command = "M"
@@ -97,8 +100,8 @@ export function pathPoints(path: string): Point[] {
       const from = last()
       const control = { x: read(), y: read() }
       const to = { x: read(), y: read() }
-      for (let step = 1; step <= 4; step += 1) {
-        const t = step / 4
+      for (let step = 1; step <= 4 * detail; step += 1) {
+        const t = step / (4 * detail)
         const a = (1 - t) ** 2
         const b = 2 * (1 - t) * t
         const c = t * t
@@ -109,8 +112,8 @@ export function pathPoints(path: string): Point[] {
       const one = { x: read(), y: read() }
       const two = { x: read(), y: read() }
       const to = { x: read(), y: read() }
-      for (let step = 1; step <= 24; step += 1) {
-        const t = step / 24
+      for (let step = 1; step <= 24 * detail; step += 1) {
+        const t = step / (24 * detail)
         const a = (1 - t) ** 3
         const b = 3 * (1 - t) ** 2 * t
         const c = 3 * (1 - t) * t * t
