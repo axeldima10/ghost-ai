@@ -11,6 +11,7 @@ import {
 
 import { AiActivityProvider } from "@/components/editor/ai-activity"
 import { CanvasErrorBoundary } from "@/components/editor/canvas-error-boundary"
+import { DesignFeedListener } from "@/components/editor/project-designs"
 import { CanvasError, CanvasLoading } from "@/components/editor/canvas-status"
 import {
   CollaborativeCanvas,
@@ -59,6 +60,7 @@ export function CanvasRoom({
         initialPresence={{ cursor: null, thinking: false }}
       >
         <AiActivityProvider>
+          <DesignFeedListener />
           <CanvasErrorBoundary fallback={<CanvasError />}>
             <RoomConnectionGuard>
               <ClientSideSuspense fallback={<CanvasLoading />}>

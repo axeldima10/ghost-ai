@@ -17,6 +17,8 @@ import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion"
 import type { CanvasFlow, FlowStep } from "@/lib/canvas-flows"
 import { stepDurationMs, stepTravelMs } from "@/lib/flow-timing"
 import { findLessons, lessonFrameAt, playableFlows, type ResolvedLesson } from "@/lib/lessons"
+import { designedPlayFlows } from "@/lib/lld/play"
+import type { DesignFlow } from "@/lib/lld/schema"
 import type { CanvasEdge, CanvasNode } from "@/types/canvas"
 
 /**
@@ -87,7 +89,8 @@ export interface PlayMode {
   availability: PlayAvailability
   setAvailability: (availability: PlayAvailability) => void
   /** Plays a request path on a copy of the canvas; false when it has no flow. */
-  start: (canvas: CanvasCopy) => boolean
+  /** Plays the request paths, the designed flows (spec 53) first. */
+  start: (canvas: CanvasCopy, designed?: readonly DesignFlow[]) => boolean
   /** Starts the lesson on a copy of the canvas; false when it has none. */
   startLesson: (canvas: CanvasCopy) => boolean
   exit: () => void
@@ -146,8 +149,8 @@ export function usePlayMode(): PlayMode {
     )
   }, [])
 
-  const start = useCallback((canvas: CanvasCopy) => {
-    const flows = playableFlows(canvas.nodes, canvas.edges)
+  const start = useCallback((canvas: CanvasCopy, designed: readonly DesignFlow[] = []) => {
+    const flows = [...designedPlayFlows(designed, canvas.edges), ...playableFlows(canvas.nodes, canvas.edges)]
     if (flows.length === 0) return false
     clock.current = 0
     setSession({ kind: "path", ...copyOf(canvas), flows, lessons: [] })

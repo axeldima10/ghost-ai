@@ -16,6 +16,7 @@ import { HowSection } from "@/components/landing/how-section"
 import { KeySection } from "@/components/landing/key-section"
 import { LandingFooter } from "@/components/landing/landing-footer"
 import { LandingHeader } from "@/components/landing/landing-header"
+import { MotionScript } from "@/components/landing/motion-script"
 import { TemplatesSection } from "@/components/landing/templates-section"
 import { Backdrop } from "@/components/shell/backdrop"
 import { DocumentLang } from "@/components/shell/document-lang"
@@ -27,6 +28,13 @@ type LandingPageProps = PageProps<"/landing/[locale]">
 
 /** Open Graph wants a region. */
 const OG_LOCALES: Record<Locale, string> = { en: "en_US", fr: "fr_FR" }
+
+/**
+ * The whole page depends on the language in the URL, so there is no shell to
+ * show before it: a `<Suspense>` around everything would only add an empty
+ * frame. Each language is prerendered whole (below), so the page may block.
+ */
+export const instant = false
 
 /** One prerendered page per language; `proxy.ts` picks it for `/`. */
 export function generateStaticParams() {
@@ -81,6 +89,7 @@ export default async function LandingPage({ params }: LandingPageProps) {
   return (
     <NextIntlClientProvider locale={locale} messages={await clientMessages()}>
       <DocumentLang locale={locale} />
+      <MotionScript />
       <Suspense>
         <SignedInRedirect />
       </Suspense>

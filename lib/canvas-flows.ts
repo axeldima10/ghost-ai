@@ -65,6 +65,17 @@ export interface FlowStep {
   back?: boolean
 }
 
+/** What a designed flow says (spec 53): written by the model, shown as is. */
+export interface DesignedFlowText {
+  name: string
+  /** Per played step: the message (or the response, on a step back). */
+  messages: string[]
+  /** Per played step: the step's note, "" when none. */
+  notes: string[]
+  /** Steps with no connection on the canvas, not played. */
+  skipped: number
+}
+
 /** What makes a flow a hand-written scenario (spec 47b); texts by these keys. */
 export interface FlowScenario {
   messageKey: string
@@ -80,6 +91,8 @@ export interface CanvasFlow {
   entryId: string
   /** Set on a hand-written scenario (spec 47b). */
   scenario?: FlowScenario
+  /** Set on a designed flow (spec 53): its own name, and each step's message. */
+  designed?: DesignedFlowText
   /** The entry component's label as on the canvas ("" when unnamed). */
   name: string
   /** The entry component's kind, for a name when it has no label. */

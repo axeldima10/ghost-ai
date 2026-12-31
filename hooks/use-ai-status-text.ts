@@ -143,6 +143,26 @@ export function useAiStatusText(): (message: AiStatusMessage) => string {
           total,
         })
       }
+      if (code === "lldWriting") {
+        // `done` components designed of `total`: the one being designed is the next (spec 53).
+        const total = countOf(values, "total")
+        if (total === 0) return t("fallback.processing")
+        return t("codes.lldWriting", {
+          current: Math.min(countOf(values, "done") + 1, total),
+          total,
+          name: typeof values?.name === "string" ? values.name : "",
+        })
+      }
+      if (code === "lldReady") {
+        const designed = countOf(values, "designed")
+        const failed = countOf(values, "failed")
+        return failed > 0
+          ? t("codes.lldReadyPartial", { designed, failed })
+          : t("codes.lldReady", { designed })
+      }
+      if (code === "lldSaved") {
+        return t("codes.lldSaved", { name: typeof values?.name === "string" ? values.name : "" })
+      }
       return t(`codes.${code}`)
     },
     [t, describeTally, describeIssues],

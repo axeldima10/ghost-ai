@@ -9,6 +9,7 @@ import {
   checkBuildPackPlan,
   collectToDefine,
   contextFilePath,
+  featureSpecPath,
   notCoveredSection,
   type BuildPackPlan,
   type BuildPackPlanDraft,
@@ -16,6 +17,15 @@ import {
 import type { BuildPackFile } from "@/lib/build-pack-zip"
 import { isComponentNode } from "@/lib/canvas-nodes"
 import type { Locale } from "@/lib/i18n/config"
+import {
+  agentsLldSection,
+  contractsSection,
+  lldPackFiles,
+  staleDesignsSection,
+  undesignedComponentNames,
+  undesignedSection,
+  type PackDesigns,
+} from "@/lib/lld/pack"
 import type { CanvasNode } from "@/types/canvas"
 
 import {
@@ -61,6 +71,11 @@ export interface WriteBuildPackOptions {
   /** The canvas nodes (for the components the plan must cover). */
   nodes: readonly CanvasNode[]
   locale: Locale
+  /**
+   * The components' low-level designs (spec 53), or null: their files go in
+   * the pack and each feature spec gets the contracts it builds.
+   */
+  designs?: PackDesigns | null
   signal?: AbortSignal
   onProgress?: (progress: BuildPackProgress) => void | Promise<void>
 }
@@ -182,13 +197,29 @@ export async function writeBuildPack(options: WriteBuildPackOptions): Promise<Ge
   const toDefine = collectToDefine(written)
   const files = new Map(written.map((file) => [file.path, file.content]))
 
+  // Low-level designs (spec 53), written with code: each feature spec's
+  // contracts, when to read the `lld` files, out-of-date designs, and the
+  // components still without a design.
+  const designs = options.designs ?? null
+  const staleNote = designs ? staleDesignsSection(locale, designs) : ""
+  const undesigned = designs ? undesignedComponentNames(designs.canvas, designs) : []
+  if (designs) {
+    for (const feature of plan.features) {
+      const path = featureSpecPath(layout, feature)
+      files.set(path, appendSection(files.get(path) ?? "", contractsSection(locale, layout, feature, designs)))
+    }
+    files.set(AGENTS_FILE, appendSection(files.get(AGENTS_FILE) ?? "", agentsLldSection(locale, layout, designs)))
+  }
+
   if (layout === "split") {
     const overview = contextFilePath("project-overview")
-    files.set(overview, appendSection(files.get(overview) ?? "", notCovered))
-    files.set(contextFilePath("progress-tracker"), buildProgressTracker(locale, layout, plan, toDefine))
+    files.set(overview, appendSection(appendSection(files.get(overview) ?? "", staleNote), notCovered))
+    const tracker = buildProgressTracker(locale, layout, plan, toDefine)
+    files.set(contextFilePath("progress-tracker"), appendSection(tracker, undesignedSection(locale, undesigned)))
   } else {
-    const agents = appendSection(files.get(AGENTS_FILE) ?? "", notCovered)
-    files.set(AGENTS_FILE, appendSection(agents, buildProgressTracker(locale, layout, plan, toDefine, 2)))
+    const agents = appendSection(appendSection(files.get(AGENTS_FILE) ?? "", staleNote), notCovered)
+    const tracker = appendSection(buildProgressTracker(locale, layout, plan, toDefine, 2), undesignedSection(locale, undesigned, 2))
+    files.set(AGENTS_FILE, appendSection(agents, tracker))
   }
 
   const ordered = buildPackFilePaths(layout, plan).map((path) => {
@@ -196,5 +227,6 @@ export async function writeBuildPack(options: WriteBuildPackOptions): Promise<Ge
     if (content === undefined) throw new Error(`The build pack is missing ${path}`)
     return { path, content: content.endsWith("\n") ? content : `${content}\n` }
   })
-  return { files: ordered, plan, uncovered, toDefineCount: toDefine.length }
+  const lld = designs ? lldPackFiles(layout, designs, locale) : []
+  return { files: [...ordered, ...lld], plan, uncovered, toDefineCount: toDefine.length }
 }

@@ -26,6 +26,7 @@ import {
 } from "@/components/editor/canvas-view"
 import { AiStatusFeed } from "@/components/editor/ai-status-feed"
 import { LiveCursors } from "@/components/editor/live-cursors"
+import { DesignCanvasSync } from "@/components/editor/project-designs"
 import { useAppendCanvas } from "@/hooks/use-append-canvas"
 import { useCanvasAutosave, type SaveStatus } from "@/hooks/use-canvas-autosave"
 import { usePlayModeContext } from "@/hooks/use-play-mode"
@@ -251,6 +252,8 @@ export function CollaborativeCanvas({
     >
       <LiveCursors />
       <AiStatusFeed />
+      {/* Low-level designs (spec 53) read the room's canvas, never play's copy. */}
+      {isCheckingSavedCanvas ? null : <DesignCanvasSync nodes={nodes} edges={edges} />}
       {children}
     </CanvasView>
   )

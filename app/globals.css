@@ -371,9 +371,11 @@
   html {
     @apply font-sans;
     -webkit-tap-highlight-color: transparent;
+    overflow-x: clip;
   }
   body {
     @apply bg-background text-foreground;
+    overflow-x: clip;
     text-rendering: optimizeLegibility;
   }
   ::selection {
@@ -971,5 +973,175 @@ html.dark {
 @media (prefers-reduced-motion: reduce) {
   .hop-card {
     animation: none !important;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Home page motion (spec 52b)                                         */
+/* ------------------------------------------------------------------ */
+
+/* Everything here plays once and ends on the element's own style, which is
+   the finished picture. `html.js-motion` (set by `MotionScript` before the
+   page paints) hides the parts that are waiting to play; without
+   JavaScript, or with reduced motion, nothing is hidden and nothing moves.
+   `PlayOnView` sets `data-played` when its element nears the screen. */
+@media (prefers-reduced-motion: no-preference) {
+  html.js-motion .reveal:not([data-played]),
+  html.js-motion [data-scene]:not([data-played]) :is(.scene-node, .scene-fade, .scene-line, .scene-type) {
+    opacity: 0;
+  }
+
+  /* A section's title block: fade and a 12px rise. */
+  .reveal[data-played] {
+    animation: rise 600ms var(--ease-out-expo) both;
+  }
+
+  /* Scene parts. Each sets `--step` (a number); one step is 380ms. */
+  [data-played] .scene-node {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: scene-pop 520ms var(--ease-out-expo) both;
+    animation-delay: calc(var(--step, 0) * 380ms);
+  }
+  [data-played] .scene-fade {
+    animation: scene-fade 600ms ease-out both;
+    animation-delay: calc(var(--step, 0) * 380ms);
+  }
+  /* A solid line drawn from its start (the line carries `pathLength="1"`). */
+  [data-played] .scene-line {
+    animation: scene-draw 480ms var(--ease-out-expo) both;
+    animation-delay: calc(var(--step, 0) * 380ms);
+  }
+  /* A line of text typed from the left. */
+  [data-played] .scene-type {
+    animation: scene-type 420ms steps(18, end) both;
+    animation-delay: calc(var(--step, 0) * 160ms);
+  }
+  /* A dot that crosses its track once (the track is as wide as the trip). */
+  [data-played] .scene-travel {
+    animation: scene-travel 1600ms var(--ease-in-out, ease-in-out) both;
+    animation-delay: 300ms;
+  }
+  [data-played] .scene-travel > * {
+    animation: scene-blink 1600ms linear both;
+    animation-delay: 300ms;
+  }
+  /* A cursor's trip: `--from-x` / `--from-y` to where it rests. */
+  [data-played] .scene-cursor {
+    animation: scene-cursor 1800ms var(--ease-out-expo) both;
+    animation-delay: calc(400ms + var(--step, 0) * 300ms);
+  }
+}
+
+@keyframes scene-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+}
+@keyframes scene-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes scene-draw {
+  from {
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes scene-type {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+@keyframes scene-travel {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+/* The dot is hidden at rest: it shows only while it travels. */
+@keyframes scene-blink {
+  0% {
+    opacity: 0;
+  }
+  8%,
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes scene-cursor {
+  from {
+    opacity: 0;
+    transform: translate(var(--from-x, 0), var(--from-y, 0));
+  }
+  20% {
+    opacity: 1;
+  }
+}
+
+/* The header's glass grows a little more solid once the page scrolls. */
+.landing-bar {
+  transition:
+    background-color var(--duration-base) ease,
+    box-shadow var(--duration-base) ease;
+}
+[data-scrolled] .landing-bar {
+  background: var(--glass-strong);
+}
+
+/* Arrows in links nudge toward where they lead. */
+.nudge-x,
+.nudge-y {
+  transition: transform var(--duration-fast) var(--ease-out-expo);
+}
+@media (hover: hover) {
+  .group:hover .nudge-x {
+    transform: translateX(2px);
+  }
+  .group:hover .nudge-y {
+    transform: translateY(2px);
+  }
+}
+
+/* FAQ answers open smoothly where the browser can animate <details>. */
+.faq-item::details-content {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition:
+    grid-template-rows var(--duration-base) var(--ease-out-expo),
+    content-visibility var(--duration-base) allow-discrete;
+}
+.faq-item[open]::details-content {
+  grid-template-rows: 1fr;
+}
+.faq-answer {
+  min-height: 0;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal,
+  .scene-node,
+  .scene-fade,
+  .scene-line,
+  .scene-type,
+  .scene-travel,
+  .scene-travel > *,
+  .scene-cursor {
+    animation: none !important;
+  }
+  .faq-item::details-content {
+    transition: none;
   }
 }

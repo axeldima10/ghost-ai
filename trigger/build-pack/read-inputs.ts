@@ -2,8 +2,11 @@ import { LiveblocksError } from "@liveblocks/node"
 import { logger } from "@trigger.dev/sdk"
 
 import { AI_CHAT_FEED_ID } from "@/lib/ai-agent"
+import { packDesignsOf, type PackDesigns } from "@/lib/lld/pack"
+import { readLatestDesigns, readLatestFlowSet } from "@/lib/lld/records"
 import { MAX_SPEC_CHAT_MESSAGES } from "@/lib/spec-input"
 import { openSpecMarkdown } from "@/lib/spec-storage"
+import type { CanvasEdge, CanvasNode } from "@/types/canvas"
 import { parseAiChatMessage, type AiChatMessage } from "@/types/tasks"
 
 import { getTaskLiveblocks } from "../design/liveblocks-client"
@@ -67,6 +70,29 @@ export async function readLatestSpec(projectId: string): Promise<string | null> 
     logger.warn("Reading the latest spec failed; writing the pack without it", {
       projectId,
       specId: spec.id,
+      error: errorMessage(error),
+    })
+    return null
+  }
+}
+
+/**
+ * The project's low-level designs (spec 53) for the components on this
+ * canvas, or null when there is none. Designs that cannot be read are left
+ * out (logged): the pack and the spec are written without them.
+ */
+export async function readPackDesigns(
+  projectId: string,
+  nodes: readonly CanvasNode[],
+  edges: readonly CanvasEdge[],
+): Promise<PackDesigns | null> {
+  try {
+    const prisma = getTaskPrisma()
+    const [latest, flows] = await Promise.all([readLatestDesigns(prisma, projectId), readLatestFlowSet(prisma, projectId)])
+    return packDesignsOf(nodes, edges, latest, flows)
+  } catch (error) {
+    logger.warn("Reading the low-level designs failed; writing without them", {
+      projectId,
       error: errorMessage(error),
     })
     return null

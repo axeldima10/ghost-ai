@@ -3,9 +3,11 @@ import { useMessages, useTranslations } from "next-intl"
 import { DemoDiagram, placeDemoCard, shownDiagram } from "@/components/landing/demo-diagram"
 import { DemoFrame, ESTIMATED_HOP_CARD, HopCard } from "@/components/landing/demo-frame"
 import { DemoLoader } from "@/components/landing/demo-loader"
-import { eyebrow, pageWidth, sectionLead, sectionTitle } from "@/components/landing/styles"
+import { PlayOnView } from "@/components/landing/play-on-view"
+import { pageWidth, sectionLead, sectionTitle } from "@/components/landing/styles"
 import { isComponentNode } from "@/lib/canvas-nodes"
 import type { Locale } from "@/lib/i18n/config"
+import type { CanvasSnapshot } from "@/types/canvas"
 import { findScenarioFlows, hopMessage } from "@/lib/lessons"
 import { instantiateTemplate, localizeTemplate } from "@/lib/starter-templates"
 import { urlShortener } from "@/lib/starter-templates/url-shortener"
@@ -25,13 +27,12 @@ export function DemoSection({ locale }: { locale: Locale }) {
       aria-labelledby="example-title"
       className={`${pageWidth} flex scroll-mt-24 flex-col gap-8`}
     >
-      <div className="flex flex-col gap-4">
-        <p className={eyebrow}>{t("eyebrow")}</p>
+      <PlayOnView className="reveal flex flex-col gap-4">
         <h2 id="example-title" className={sectionTitle}>
           {t("title")}
         </h2>
         <p className={sectionLead}>{t("lead")}</p>
-      </div>
+      </PlayOnView>
       {/* Keyed by language: the player keeps nothing from the other one. */}
       <DemoLoader key={locale}>
         <DemoStill />
@@ -40,20 +41,27 @@ export function DemoSection({ locale }: { locale: Locale }) {
   )
 }
 
-/** The first request in the recommended stack: its first step, and the others as a list. */
-function DemoStill() {
-  const t = useTranslations("landing.demo")
+/**
+ * The URL shortener in the recommended stack, named in the page's language:
+ * the example's still and the hero's picture (spec 52b).
+ */
+export function useShortenerDiagram(): CanvasSnapshot {
   const tTemplates = useTranslations("editor.templates.items")
-  const hops = useMessages().scenarios.urlShortener.createLink.hops
-
   const translate = tTemplates as unknown as (key: string, values: Record<string, string>) => string
-  const diagram = instantiateTemplate(
+  return instantiateTemplate(
     urlShortener,
     localizeTemplate(urlShortener, (key, values) =>
       translate(`${urlShortener.messageKey}.canvas.${key}`, values),
     ),
     "still",
   )
+}
+
+/** The first request in the recommended stack: its first step, and the others as a list. */
+function DemoStill() {
+  const t = useTranslations("landing.demo")
+  const hops = useMessages().scenarios.urlShortener.createLink.hops
+  const diagram = useShortenerDiagram()
   const [flow] = findScenarioFlows(diagram.nodes, diagram.edges)
   const [first] = flow.steps
   const nodeOf = (id: string) => diagram.nodes.find((node) => node.id === id)

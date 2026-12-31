@@ -3,7 +3,8 @@ import { useTranslations } from "next-intl"
 
 import { TemplatePreview } from "@/components/editor/template-preview"
 import { StartLink } from "@/components/landing/start-link"
-import { eyebrow, pageWidth, sectionLead, sectionTitle } from "@/components/landing/styles"
+import { PlayOnView } from "@/components/landing/play-on-view"
+import { pageWidth, sectionLead, sectionTitle } from "@/components/landing/styles"
 import { signUpUrl } from "@/lib/auth-routes"
 import { CANVAS_TEMPLATES } from "@/lib/starter-templates"
 
@@ -14,13 +15,12 @@ export function TemplatesSection() {
 
   return (
     <section id="templates" aria-labelledby="templates-title" className={`${pageWidth} flex scroll-mt-24 flex-col gap-10`}>
-      <div className="flex flex-col gap-4">
-        <p className={eyebrow}>{t("eyebrow")}</p>
+      <PlayOnView className="reveal flex flex-col gap-4">
         <h2 id="templates-title" className={sectionTitle}>
           {t("title")}
         </h2>
         <p className={sectionLead}>{t("lead")}</p>
-      </div>
+      </PlayOnView>
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {CANVAS_TEMPLATES.map((template) => {
           const name = tTemplates(`items.${template.messageKey}.name`)
@@ -40,7 +40,7 @@ export function TemplatesSection() {
                     </span>
                     <ArrowUpRight
                       aria-hidden
-                      className="size-4 shrink-0 text-copy-muted transition-colors duration-(--duration-fast) group-hover:text-brand-ink"
+                      className="size-4 shrink-0 text-copy-muted transition-[color,translate] duration-(--duration-fast) group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-brand-ink"
                     />
                   </span>
                   <span className="text-xs text-pretty text-copy-secondary">

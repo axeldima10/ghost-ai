@@ -15,7 +15,8 @@
     "canvas:check": "tsx scripts/check-canvas-snapshot.ts",
     "eval:design": "tsx --env-file=.env.local scripts/eval-design-agent.ts",
     "ai:check": "tsx scripts/check-ai-keys.ts",
-    "pack:check": "tsx scripts/check-build-pack.ts"
+    "pack:check": "tsx scripts/check-build-pack.ts",
+    "lld:check": "tsx scripts/check-lld.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.115",

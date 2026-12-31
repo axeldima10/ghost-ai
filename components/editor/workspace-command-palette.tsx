@@ -3,6 +3,7 @@
 import {
   Clapperboard,
   Download,
+  FileCode2,
   FileText,
   Group,
   Keyboard,
@@ -20,6 +21,7 @@ import {
 import { useTranslations } from "next-intl"
 
 import { ComponentIcon } from "@/components/editor/component-icon"
+import { useProjectDesigns } from "@/components/editor/project-designs"
 import {
   CommandPalette,
   type CommandPaletteGroup,
@@ -76,7 +78,8 @@ interface WorkspaceCommandPaletteProps extends WorkspacePaletteActions {
 }
 
 /**
- * The workspace's command palette (spec 43): Actions, Insert (every catalog
+ * The workspace's command palette (spec 43): Actions (with "Design this
+ * component" and "Design all components", spec 53), Insert (every catalog
  * component and technology, a zone, a note), Navigate (recent projects) and
  * Ask Ghost AI.
  */
@@ -93,6 +96,40 @@ export function WorkspaceCommandPalette({
   const appCommands = useAppCommands({ onNewProject: actions.onNewProject })
   const projects = useOwnedProjects(open)
   const projectCommands = useProjectCommands(projects, projectId)
+  const designs = useProjectDesigns()
+  // "Design this component" needs one selected component that can be designed.
+  const selectedDesignable =
+    designs?.selectedComponentId &&
+    designs.designable.some((component) => component.id === designs.selectedComponentId)
+      ? designs.selectedComponentId
+      : null
+  const designItems: CommandPaletteItem[] =
+    !designs || designs.run.isRunning
+      ? []
+      : [
+          ...(selectedDesignable
+            ? [
+                {
+                  id: "action:design-component",
+                  label: t("actions.designComponent"),
+                  keywords: keywords("designComponent"),
+                  icon: <FileCode2 className="size-4" />,
+                  onSelect: () => designs.design({ mode: "all", nodeIds: [selectedDesignable] }),
+                },
+              ]
+            : []),
+          ...(designs.designable.length > 0
+            ? [
+                {
+                  id: "action:design-all",
+                  label: t("actions.designAll"),
+                  keywords: keywords("designAll"),
+                  icon: <FileCode2 className="size-4" />,
+                  onSelect: designs.openDialog,
+                },
+              ]
+            : []),
+        ]
 
   const insertItems: CommandPaletteItem[] = ALL_ITEMS.map((item) => {
     const kindName = tKinds(item.kind.id)
@@ -146,6 +183,7 @@ export function WorkspaceCommandPalette({
           icon: <PackagePlus className="size-4" />,
           onSelect: actions.onGenerateBuildPack,
         },
+        ...designItems,
         {
           id: "action:templates",
           label: t("actions.templates"),

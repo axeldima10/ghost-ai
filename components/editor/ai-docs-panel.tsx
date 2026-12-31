@@ -1,6 +1,7 @@
 "use client"
 
 import { AiBuildPacksSection } from "@/components/editor/ai-build-packs-section"
+import { AiDesignsSection } from "@/components/editor/ai-designs-section"
 import { AiSpecsSection } from "@/components/editor/ai-specs-section"
 import { ConnectAiCard } from "@/components/editor/connect-ai-card"
 import { useAiConnection } from "@/components/shell/ai-connection-provider"
@@ -22,7 +23,8 @@ interface AiDocsPanelProps {
 
 /**
  * The AI sidebar's Docs tab (spec 46; Specs before): "Technical specs"
- * (unchanged) and "Build packs", one scrolling column. Without an AI
+ * (unchanged), "Build packs" and "Low-level design" (spec 53), one
+ * scrolling column. Without an AI
  * connection, "Connect your AI" replaces both generate actions (spec 45);
  * the lists stay readable.
  */
@@ -50,6 +52,7 @@ export function AiDocsPanel({
           onQuestionnaireOpenChange={onQuestionnaireOpenChange}
           previewPackId={previewPackId}
         />
+        <AiDesignsSection />
       </div>
     </ScrollArea>
   )

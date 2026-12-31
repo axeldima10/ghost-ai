@@ -1,11 +1,14 @@
 import { logger, metadata, schemaTask } from "@trigger.dev/sdk"
 import { generateText } from "ai"
 
+import { lldCanvasOf } from "@/lib/lld/canvas"
+import { describeDesignsForPack, undesignedComponentNames } from "@/lib/lld/pack"
 import { generateSpecPayloadSchema } from "@/lib/spec-input"
 import type { AiStatusCode, AiStatusKind } from "@/types/tasks"
 
 import { runFailureOf, runFailureStatus } from "./ai/run-failure"
 import { loadRunModel } from "./ai/run-model"
+import { readPackDesigns } from "./build-pack/read-inputs"
 import {
   describeCanvasForSpec,
   describeChatForSpec,
@@ -116,9 +119,15 @@ export const generateSpec = schemaTask({
     try {
       const { model, info } = await loadRunModel({ connectionId, userId, modelId, effort })
       logger.info("Spec generation model", { ...info })
+      // Low-level designs (spec 53, decision L6): the data model and APIs follow them.
+      const designs = await readPackDesigns(projectId, nodes, edges)
+      logger.info("Spec designs", { designs: designs?.items.length ?? 0 })
       const prompt = specPrompt(
         describeCanvasForSpec(nodes, edges),
         describeChatForSpec(chatHistory),
+        designs
+          ? describeDesignsForPack(designs, null, undesignedComponentNames(lldCanvasOf(nodes, edges), designs))
+          : null,
       )
       setStatus("processing", {
         code: "specWriting",

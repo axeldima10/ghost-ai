@@ -61,7 +61,8 @@ Order: 45 → 45a → 46 → 47 → 48 → 49, then 44 last so the quality pass 
 | 51 | Templates you can trust and stack picker (done in code) | 42 |
 | 52 | Landing page (public, premium; implemented 2026-12-19) | 34 |
 | 52a | Landing redesign and guided example (paykko-inspired look, sun / moon and flag controls, explanation card on the diagram, teacher-style texts; implemented 2026-12-22) | 52 |
-| 53 | LLD per component, on demand (data model, API, sequence flows), plus "all services"; feeds the build pack | 46 |
+| 52b | Landing premium pass (product in the hero, no eyebrows, scenes that play once, CSS motion system, footer mast; following the Charis Academy design rules; approved with P1–P6 and implemented 2026-12-30) | 52a |
+| 53 | LLD per component, on demand (data model, API, sequence flows), plus "all services"; feeds the build pack. Spec `53-low-level-design.md` (approved with L1–L7 as proposed; implemented 2026-12-22) | 46 |
 | 44 | Accessibility and quality pass (moved last) | all |
 
 Suggested batches: **A** 31–33 (foundations) → **B** 34–35 (chrome) → **C** 36–40 (canvas and system design) → **D** 41–42 (AI and content) → **E** 43–44 (polish).

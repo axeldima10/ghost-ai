@@ -46,6 +46,8 @@ export type AiSidebarRequest =
   | { id: number; kind: "ask"; text: string }
   | { id: number; kind: "spec" }
   | { id: number; kind: "buildPack" }
+  /** Shows the Docs tab ("Designs ready — Open" after a run of several, spec 53). */
+  | { id: number; kind: "docs" }
 
 type AiTab = "architect" | "docs"
 
@@ -141,7 +143,9 @@ export function AiSidebar({
     setSeenRequestId(request.id)
     setTab(request.kind === "ask" ? "architect" : "docs")
     if (request.kind === "buildPack") setIsQuestionnaireOpen(true)
-    else if (request.kind === "ask" && (!canStart || isGenerating)) setUnsentPrompt(request.text)
+    else if (request.kind === "docs") {
+      // Only the tab changes.
+    } else if (request.kind === "ask" && (!canStart || isGenerating)) setUnsentPrompt(request.text)
     else setSendRequest(request)
   }
   const sentRequest = useRef<number | null>(null)

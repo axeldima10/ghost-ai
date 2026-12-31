@@ -1119,7 +1119,14 @@
         "buildPackWriting": "Writing {current} of {total}…",
         "buildPackSaving": "Saving the build pack…",
         "buildPackReady": "The build pack is ready.",
-        "buildPackFailed": "Ghost AI couldn't write the build pack."
+        "buildPackFailed": "Ghost AI couldn't write the build pack.",
+        "lldContracts": "Settling the names the components share…",
+        "lldWriting": "Designing {name}, {current} of {total}…",
+        "lldFlows": "Writing the flows…",
+        "lldReady": "{designed, plural, one {# component designed} other {# components designed}}.",
+        "lldReadyPartial": "{designed, plural, one {# component designed} other {# components designed}}, {failed} failed.",
+        "lldFailed": "Ghost AI couldn't write the designs.",
+        "lldSaved": "Design of {name} saved."
       },
       "designDoneNoChanges": "Done: no changes were needed."
     },
@@ -1194,7 +1201,9 @@
       "generateBuildPack": "Generate a build pack",
       "play": "Play a request path",
       "exportAnimation": "Export an animation (MP4 or GIF)",
-      "lesson": "Start the lesson"
+      "lesson": "Start the lesson",
+      "designComponent": "Design this component",
+      "designAll": "Design all components"
     },
     "insert": {
       "zone": "Zone",
@@ -1218,7 +1227,9 @@
       "generateBuildPack": "build pack agents agent coding claude codex cursor zip feature specs construire pack",
       "play": "play flows walkthrough animate request path demo jouer flux parcours animer requête",
       "exportAnimation": "export animation video mp4 gif movie record exporter animation vidéo film",
-      "lesson": "lesson course learn explain teach step by step why build cours leçon apprendre expliquer pas à pas pourquoi construire"
+      "lesson": "lesson course learn explain teach step by step why build cours leçon apprendre expliquer pas à pas pourquoi construire",
+      "designComponent": "design low level lld api data model schema component concevoir conception détaillée composant",
+      "designAll": "design all low level lld api data model flows sequence concevoir tous conception détaillée flux"
     }
   },
   "aiSettings": {
@@ -1445,6 +1456,10 @@
       "stream": "Stream: events flow continuously and {target} reads them at its own pace.",
       "replication": "Replication: the data is copied to {target} to survive a failure and share the reads.",
       "dependency": "Dependency: {source} relies on {target} to work."
+    },
+    "designed": {
+      "designedFlows": "Designed flows",
+      "skippedSteps": "{count, plural, one {# step has} other {# steps have}} no connection on the canvas and won't play."
     }
   },
   "exportAnimation": {
@@ -2761,8 +2776,7 @@
       "lead": "This is a real Ghost AI template. Switch the cloud or the language: the icons and the requests follow.",
       "diagram": "Diagram of a URL shortener: a browser, a load balancer, two APIs, an ID generator, a cache, a link store, click events and click analytics.",
       "requestPicker": "Choose a request to follow",
-      "steps": "Steps of the request",
-      "eyebrow": "Live example"
+      "steps": "Steps of the request"
     },
     "how": {
       "title": "How it works",
@@ -2780,7 +2794,6 @@
           "text": "Generate a technical spec, then a build pack: the files a coding agent reads to build the system step by step."
         }
       },
-      "eyebrow": "Three steps",
       "tabs": "Steps",
       "pictures": {
         "prompt": "A URL shortener that handles 10 million clicks a day, with click analytics.",
@@ -2812,14 +2825,12 @@
           "title": "One canvas, edited live",
           "text": "Invite people by email and design together. You see each other's cursors and changes as they happen."
         }
-      },
-      "eyebrow": "Features"
+      }
     },
     "templates": {
       "title": "Or start from a template",
       "lead": "Eight designs you can open, play and change.",
-      "use": "Start with {name}",
-      "eyebrow": "Templates"
+      "use": "Start with {name}"
     },
     "key": {
       "title": "Runs on your own AI key",
@@ -2839,8 +2850,7 @@
           "title": "Billed by your provider",
           "text": "AI use goes on your provider's bill, at your provider's prices."
         }
-      },
-      "eyebrow": "Your AI key"
+      }
     },
     "faq": {
       "title": "Questions",
@@ -2865,8 +2875,7 @@
           "question": "Who can see my designs?",
           "answer": "Only you and the people you invite. When you start an AI run, your prompt and your diagram are sent to the provider you connected, with your key."
         }
-      },
-      "eyebrow": "FAQ"
+      }
     },
     "closing": {
       "title": "What will you design first?",
@@ -2874,6 +2883,235 @@
     },
     "footer": {
       "tagline": "Design systems together, with AI."
+    }
+  },
+  "designs": {
+    "run": {
+      "lostTrack": "Lost track of the design run. Your designs will appear here when it ends.",
+      "failed": "Ghost AI couldn't write the designs.",
+      "untracked": "The designs are being written, but progress can't be shown. They'll appear when ready.",
+      "notConnected": "Connect your AI provider in AI settings to design components.",
+      "invalidModel": "Your AI provider doesn't offer this model. Pick another in the model menu.",
+      "nothingToDesign": "Nothing to design: every component in this choice is already designed.",
+      "tooMany": "Too many components for one run. Design at most 30 at a time.",
+      "startFailed": "The design run couldn't start. Try again."
+    },
+    "toasts": {
+      "ready": "Designs ready",
+      "readyPartial": "Designs ready, {failed, plural, one {# component} other {# components}} failed",
+      "open": "Open"
+    },
+    "status": {
+      "none": "Not designed",
+      "fresh": "Up to date",
+      "stale": "Out of date",
+      "designing": "Designing…"
+    },
+    "changes": {
+      "none": "none",
+      "labelChanged": "Renamed: {from} → {to}",
+      "kindChanged": "Type changed: {from} → {to}",
+      "techChanged": "Technology changed: {from} → {to}",
+      "descriptionChanged": "Description changed",
+      "connectionsChanged": "Connections changed ({added} added, {removed} removed, {changed} changed)"
+    },
+    "badge": {
+      "fresh": "Low-level design of {name}: up to date. Open it",
+      "stale": "Low-level design of {name}: out of date. Open it",
+      "designing": "Designing {name}…"
+    },
+    "properties": {
+      "title": "Low-level design",
+      "noType": "Give it a type first: a component type decides what its design contains.",
+      "open": "Open",
+      "redesign": "Redesign",
+      "design": "Design",
+      "designing": "Designing…"
+    },
+    "view": {
+      "label": "Low-level design of {name}",
+      "close": "Close the design",
+      "removed": "No longer on the canvas",
+      "notDesigned": "This component has no design yet.",
+      "loading": "Loading the design…",
+      "loadFailed": "The design couldn't be loaded.",
+      "retry": "Try again",
+      "staleNote": "The canvas changed since this design was written. Redesign it to catch up.",
+      "designing": "Designing…",
+      "redesignNow": "Redesign now",
+      "redesign": "Redesign",
+      "design": "Design",
+      "cancel": "Cancel",
+      "instructionLabel": "Instruction (optional)",
+      "instructionPlaceholder": "Use cursor pagination, soft deletes…",
+      "counter": "{count} / {max}",
+      "problemCount": "{count, plural, one {# inconsistency} other {# inconsistencies}}",
+      "none": "None.",
+      "assumed": "Assumed:",
+      "tabs": {
+        "overview": "Overview",
+        "api": "API",
+        "data": "Data",
+        "messages": "Messages",
+        "rules": "Rules",
+        "flows": "Flows",
+        "questions": "Questions"
+      },
+      "sections": {
+        "summary": "Summary",
+        "responsibilities": "Responsibilities",
+        "trigger": "Trigger or schedule",
+        "scaling": "Scaling",
+        "failure": "Failure behaviour",
+        "retention": "Retention",
+        "delivery": "Delivery guarantee",
+        "retries": "Retries",
+        "deadLetter": "Dead letters",
+        "tls": "TLS",
+        "healthChecks": "Health checks",
+        "localState": "Local state",
+        "authentication": "Authentication",
+        "limits": "Limits",
+        "failureHandling": "Failure handling",
+        "secrets": "Secrets (names only)",
+        "assumptions": "Assumptions",
+        "endpoints": "Endpoints",
+        "request": "Request",
+        "response": "Response",
+        "statusCodes": "Status codes",
+        "calls": "Calls to other components",
+        "screens": "Screens and actions",
+        "operations": "Operations used",
+        "callbacks": "Callbacks",
+        "dataAccess": "Data access",
+        "entities": "Entities",
+        "indexes": "Indexes",
+        "relations": "Relations",
+        "cacheKeys": "Cache keys",
+        "storagePaths": "Storage paths",
+        "accessPatterns": "Access patterns",
+        "eventsPublished": "Events published",
+        "eventsConsumed": "Events consumed",
+        "messages": "Messages",
+        "routes": "Routing rules",
+        "caching": "Caching rules",
+        "inconsistencies": "Inconsistencies",
+        "openQuestions": "Open questions"
+      },
+      "columns": {
+        "field": "Field",
+        "type": "Type",
+        "required": "Required",
+        "notes": "Notes",
+        "yes": "yes",
+        "no": "no",
+        "auth": "Auth",
+        "code": "Code",
+        "meaning": "Meaning",
+        "idempotency": "Idempotency",
+        "target": "Target",
+        "endpoint": "Endpoint",
+        "purpose": "Purpose",
+        "screen": "Screen",
+        "calls": "Calls",
+        "operation": "Operation",
+        "usedBy": "Used by",
+        "name": "Name",
+        "store": "Store",
+        "entity": "Entity",
+        "mode": "Mode",
+        "pattern": "Pattern",
+        "modes": {
+          "read": "read",
+          "write": "write",
+          "read-write": "read and write"
+        },
+        "primaryKey": "Primary key",
+        "index": "Index",
+        "fields": "Fields",
+        "unique": "Unique",
+        "references": "References",
+        "value": "Value",
+        "ttl": "TTL",
+        "invalidation": "Invalidation",
+        "contents": "Contents",
+        "who": "Who",
+        "query": "Query",
+        "frequency": "Frequency",
+        "event": "Event",
+        "topic": "Topic",
+        "when": "When",
+        "handling": "Handling",
+        "producers": "Producers",
+        "consumers": "Consumers",
+        "orderingKey": "Ordering key",
+        "match": "Match"
+      }
+    },
+    "flows": {
+      "removedComponent": "Removed component",
+      "diagramLabel": "{name}: sequence diagram, {count, plural, one {# step} other {# steps}}",
+      "stepLabel": "Step {step}: {from} to {to}, {text}",
+      "responseLabel": "Step {step} response: {text}",
+      "noConnection": "no connection on the canvas"
+    },
+    "inconsistencies": {
+      "unknownEndpoint": "Calls {endpoint}, which {target} does not have.",
+      "unknownEntity": "Uses {entity}, which {store} does not define.",
+      "unknownEvent": "Uses the event {event}, which {topic} does not carry.",
+      "unknownComponent": "Refers to {ref}, which is not a component on the canvas.",
+      "noConnection": "Talks to {target}, but the canvas has no connection between them.",
+      "stepNoConnection": "Flow “{flow}”: {from} → {to} has no connection on the canvas.",
+      "unknownFieldType": "{field} has the type {type}, outside the field types."
+    },
+    "dialog": {
+      "title": "Design components",
+      "description": "Ghost AI writes the low-level design of each component (API, data, messages) and the request flows, on your own AI key.",
+      "modeLabel": "Which components",
+      "modes": {
+        "missing": {
+          "title": "Missing",
+          "description": "Components without a design."
+        },
+        "outdated": {
+          "title": "Missing and out of date",
+          "description": "Also redesigns components the canvas changed since."
+        },
+        "all": {
+          "title": "All",
+          "description": "Redesigns every component."
+        }
+      },
+      "componentCount": "{count, plural, one {# component} other {# components}}",
+      "instructionLabel": "Instruction (optional)",
+      "instructionPlaceholder": "Use cursor pagination, soft deletes…",
+      "counter": "{count} / {max}",
+      "nothing": "Nothing to design with this choice.",
+      "tooMany": "More than {max} components: design them in smaller runs (select some first).",
+      "calls": "{count, plural, one {# component} other {# components}} · {calls, plural, one {# model call} other {# model calls}} on your key",
+      "start": "Design"
+    },
+    "section": {
+      "title": "Low-level design",
+      "intro": "The API, data and messages of each component, and the request flows. Add components with a type to design them.",
+      "summary": "{designed} of {total, plural, one {# component} other {# components}} designed",
+      "staleCount": "{count} out of date",
+      "designComponents": "Design components…",
+      "designing": "Designing…",
+      "loadFailed": "The designs couldn't be loaded.",
+      "retry": "Try again",
+      "loading": "Loading the designs…",
+      "noComponents": "No component to design yet.",
+      "listLabel": "Components and their designs",
+      "flowsTitle": "Flows",
+      "flowSteps": "{count, plural, one {# step} other {# steps}}",
+      "flowUnconnected": "{count} without a connection",
+      "flowsFailed": "The flows couldn't be loaded.",
+      "removedTitle": "Removed components",
+      "removedIntro": "Their component was deleted from the canvas. Delete the design when you no longer need it.",
+      "deleteRemoved": "Delete the design of {name}",
+      "deleteFailed": "The design couldn't be deleted.",
+      "downloadAll": "Download all (.md)"
     }
   }
 }

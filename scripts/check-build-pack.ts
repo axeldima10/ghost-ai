@@ -11,6 +11,11 @@
  * - the whole generation core on a mock model, with the "URL shortener"
  *   starter template: split in English, single, and French; empty files
  *   retried once; an invalid plan retried once then refused
+ * - low-level designs (spec 53): `lld` files in both layouts, contracts
+ *   copied into the feature specs that build designed components, the
+ *   components without a design in the tracker, AGENTS.md's `lld` rules,
+ *   out-of-date designs in the overview, the designs and their rule in
+ *   every file prompt
  *
  * Calls no provider and needs no environment variables.
  */
@@ -43,6 +48,10 @@ import {
   zipBuildPack,
 } from "@/lib/build-pack-zip"
 import { isComponentNode } from "@/lib/canvas-nodes"
+import { designBasisHash, designBasisOf } from "@/lib/lld/basis"
+import { describeDesignsForPack, lldDir, lldFilePaths, lldFlowsPath, packDesignsOf, undesignedComponentNames, type PackDesigns } from "@/lib/lld/pack"
+import { LLD_DOCUMENT_VERSION, type ComponentDesignDoc } from "@/lib/lld/schema"
+import { lldCanvasOf } from "@/lib/lld/canvas"
 import type { Locale } from "@/lib/i18n/config"
 import { localizeTemplate, templateOf } from "@/lib/starter-templates"
 import enMessages from "@/messages/en.json"
@@ -184,8 +193,87 @@ function fileText(locale: Locale, path: string): string {
   return "```markdown\n# " + path + `\n\n${assumed} 100 reads per write.\n\n- **${toDefine}** the redirect endpoint's path\n\`\`\``
 }
 
-async function generate(locale: Locale, layout: BuildPackLayout, script?: Partial<MockScript>) {
+/** Two designs on the URL shortener: the URL store (up to date) and the shorten API (out of date). */
+function shortenerDesigns(canvas: CanvasSnapshot): PackDesigns {
+  const common = { version: LLD_DOCUMENT_VERSION as typeof LLD_DOCUMENT_VERSION, tech: "", assumptions: [], openQuestions: [], inconsistencies: [] }
+  const store: ComponentDesignDoc = {
+    ...common,
+    nodeId: "urlStore",
+    designType: "data",
+    name: "URL store",
+    kind: "nosql-database",
+    summary: "Holds the links.",
+    content: {
+      entities: [
+        {
+          name: "links",
+          fields: [
+            { name: "code", type: "string", required: true, notes: "" },
+            { name: "url", type: "text", required: true, notes: "" },
+          ],
+          primaryKey: ["code"],
+          indexes: [],
+          relations: [],
+          notes: "",
+        },
+      ],
+      accessPatterns: [],
+      cacheKeys: [],
+      storagePaths: [],
+      retention: "",
+    },
+  }
+  const api: ComponentDesignDoc = {
+    ...common,
+    nodeId: "shortenApi",
+    designType: "service",
+    name: "Shorten API",
+    kind: "service",
+    summary: "Creates short links.",
+    content: {
+      responsibilities: [],
+      endpoints: [
+        {
+          method: "POST",
+          path: "/links",
+          summary: "Creates a link",
+          auth: "public",
+          request: [],
+          response: [],
+          statusCodes: [],
+          errors: [],
+          idempotency: "",
+        },
+      ],
+      eventsConsumed: [],
+      eventsPublished: [],
+      calls: [],
+      dataAccess: [],
+      trigger: "",
+      scaling: "",
+      failure: "",
+    },
+  }
+  const hashOf = (id: string) => {
+    const basis = designBasisOf(canvas.nodes, canvas.edges, id)
+    return basis ? designBasisHash(basis) : ""
+  }
+  const designs = packDesignsOf(
+    canvas.nodes,
+    canvas.edges,
+    [
+      { record: { basisHash: hashOf("urlStore") }, doc: store },
+      { record: { basisHash: "stale" }, doc: api },
+    ],
+    { version: 1, flows: [{ key: "create", name: "Create a link", steps: [{ from: "shortenApi", to: "urlStore", message: "PutItem links", edgeId: null }] }] },
+  )
+  if (!designs) throw new Error("The design fixture matches no component")
+  return designs
+}
+
+async function generate(locale: Locale, layout: BuildPackLayout, script?: Partial<MockScript>, withDesigns = false) {
   const canvas = urlShortener(locale)
+  const designs = withDesigns ? shortenerDesigns(canvas) : null
   const { model, calls } = mockModel({
     plans: script?.plans ?? [shortenerPlan(canvas.nodes)],
     file: script?.file ?? ((path) => fileText(locale, path)),
@@ -195,6 +283,7 @@ async function generate(locale: Locale, layout: BuildPackLayout, script?: Partia
     model,
     nodes: canvas.nodes,
     locale,
+    designs,
     sources: {
       projectName: "Link shortener",
       answers,
@@ -202,9 +291,12 @@ async function generate(locale: Locale, layout: BuildPackLayout, script?: Partia
       components: describeComponentIds(canvas.nodes),
       chat: describeChatForSpec([]),
       latestSpec: null,
+      designs: designs
+        ? describeDesignsForPack(designs, layout, undesignedComponentNames(lldCanvasOf(canvas.nodes, canvas.edges), designs))
+        : null,
     },
   })
-  return { pack, calls, canvas }
+  return { pack, calls, canvas, designs }
 }
 
 async function main() {
@@ -446,6 +538,56 @@ async function main() {
     const zipped = zipBuildPack(pack.files)
     check(`${label}: zip holds the same files`, listBuildPackFiles(zipped).join() === paths.join())
   }
+
+  // --- Low-level designs (spec 53) ----------------------------------------------
+  for (const [locale, layout] of [
+    ["en", "split"],
+    ["fr", "single"],
+  ] as const) {
+    const label = `${locale} ${layout} with designs`
+    const { pack, calls, designs } = await generate(locale, layout, undefined, true)
+    if (!designs) throw new Error("no designs")
+    const paths = pack.files.map((file) => file.path)
+    const dir = lldDir(layout)
+    const lldFiles = paths.filter((path) => path.startsWith(`${dir}/`))
+    check(`${label}: one lld file per designed component plus flows.md`, lldFiles.length === 3 && paths.includes(lldFlowsPath(layout)))
+    const filePaths = lldFilePaths(layout, designs)
+    check(`${label}: lld file names in English-safe kebab-case`, [...filePaths.values()].every((path) => /^[a-z/]+\/[a-z0-9-]+\.md$/.test(path)))
+    check(`${label}: the model files come first, as before`, paths.slice(0, buildPackFilePaths(layout, pack.plan).length).join() === buildPackFilePaths(layout, pack.plan).join())
+    const storeFile = pack.files.find((file) => file.path === filePaths.get("urlStore"))
+    check(`${label}: the store's file holds its entity`, storeFile !== undefined && storeFile.content.includes("`code`"))
+    const apiFile = pack.files.find((file) => file.path === filePaths.get("shortenApi"))
+    check(`${label}: an out-of-date design says so in its file`, apiFile !== undefined && apiFile.content.includes("> "))
+    for (const feature of pack.plan.features) {
+      const file = pack.files.find((item) => item.path.endsWith(`${String(feature.number).padStart(2, "0")}-${feature.slug}.md`))?.content ?? ""
+      const builds = feature.components.filter((id) => designs.items.some((item) => item.doc.nodeId === id))
+      const heading = locale === "fr" ? "## Contrats" : "## Contracts"
+      check(
+        `${label}: feature ${feature.number} has contracts only for designed components`,
+        builds.length > 0 ? file.includes(heading) && file.includes(`${dir}/`) : !file.includes(heading),
+      )
+      if (builds.includes("urlStore")) check(`${label}: the store's entity is copied`, file.includes("`links`"))
+      if (builds.includes("shortenApi")) check(`${label}: the API's endpoint is copied`, file.includes("`POST /links`"))
+    }
+    const agents = pack.files.find((file) => file.path === AGENTS_FILE)?.content ?? ""
+    check(`${label}: AGENTS.md says when to read the lld files`, agents.includes(`\`${dir}/\``) && agents.includes(lldFlowsPath(layout)))
+    const overview = pack.files.find((file) => file.path === (layout === "split" ? "context/project-overview.md" : AGENTS_FILE))?.content ?? ""
+    check(`${label}: the overview names the out-of-date design`, overview.includes(locale === "fr" ? "## Conceptions périmées" : "## Out-of-date designs"))
+    const tracker = layout === "split" ? (pack.files.find((file) => file.path === "context/progress-tracker.md")?.content ?? "") : agents
+    const undesigned = undesignedComponentNames(designs.canvas, designs)
+    check(
+      `${label}: the tracker lists the components without a design`,
+      undesigned.length > 0 && undesigned.every((name) => tracker.includes(`- ${name}`)) && !tracker.includes(`- ${designs.canvas.components.get("urlStore")?.name}\n`),
+    )
+    const filePrompts = calls.prompts.filter((prompt) => prompt.includes("Now write"))
+    check(`${label}: every file prompt carries the designs`, filePrompts.every((prompt) => prompt.includes("Low-level designs (one file per component") && prompt.includes("POST /links")))
+    check(`${label}: To define is ruled out for designed components`, filePrompts.every((prompt) => prompt.includes("never write") && prompt.includes("for what its design gives")))
+    check(`${label}: the zip holds the lld files`, listBuildPackFiles(zipBuildPack(pack.files)).join() === paths.join())
+  }
+  // Without designs, nothing changes.
+  const plain = await generate("en", "split")
+  check("without designs: no lld file, no contracts", plain.pack.files.every((file) => !file.path.includes("lld/") && !file.content.includes("## Contracts")))
+  check("without designs: no designs block in the prompts", plain.calls.prompts.every((prompt) => !prompt.includes("Low-level designs (one file")))
 
   // Empty file retried once, then the run fails.
   const once = await generate("en", "split", {

@@ -17,6 +17,8 @@ model Project {
   collaborators  ProjectCollaborator[]
   specs          ProjectSpec[]
   buildPacks     BuildPack[]
+  designs        ComponentDesign[]
+  designFlowSets DesignFlowSet[]
 
   @@index([ownerId])
   @@index([createdAt])
