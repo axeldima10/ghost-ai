@@ -6,7 +6,7 @@ import { z } from "zod"
 // share the same feed.
 
 /** Background AI tasks that report to the status feed. */
-export const AI_TASK_KINDS = ["design", "spec"] as const
+export const AI_TASK_KINDS = ["design", "spec", "lld"] as const
 
 export type AiTaskKind = (typeof AI_TASK_KINDS)[number]
 
@@ -47,6 +47,15 @@ export const AI_STATUS_CODES = [
   "buildPackSaving",
   "buildPackReady",
   "buildPackFailed",
+  // Spec 53: low-level design runs (run metadata; `lldWriting` has `done`, `total`
+  // and `name`, `lldReady` `designed` and `failed`). `lldSaved` (status feed,
+  // `name`) tells every client in the room a design was saved.
+  "lldContracts",
+  "lldWriting",
+  "lldFlows",
+  "lldReady",
+  "lldFailed",
+  "lldSaved",
   // Spec 45: why a run on the starter's own AI connection failed.
   "aiNotConnected",
   "aiKeyRejected",

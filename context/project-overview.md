@@ -28,6 +28,7 @@ Ghost AI is a real-time collaborative system design workspace. Users describe a 
 9. User triggers spec generation.
 10. App persists the generated Markdown spec.
 11. User reviews or downloads the spec.
+11a. User designs one component or all of them (spec 53): Ghost AI writes each component's low-level design (its API, data, messages or rules) and the request flows, on the user's own key; designs show as up to date or out of date as the canvas changes.
 12. User generates a build pack (spec 46): answers a short questionnaire (prefilled from the canvas, then from the last pack), and Ghost AI writes `AGENTS.md`, the context files and numbered feature specs from the canvas, the chat and the latest spec.
 13. User previews or downloads the pack (.zip) and hands it to a coding agent.
 
@@ -72,11 +73,19 @@ Ghost AI is a real-time collaborative system design workspace. Users describe a 
 - Specs are persisted as files and linked to the project in the database.
 - Users can view and download generated specs.
 
+### Low-Level Design (spec 53)
+
+- For any component with a type, Ghost AI writes its low-level design: the endpoints of a service, the tables or keys of a store, the messages of a queue, the routing rules of an edge component, the screens of a client, the operations of an integration; plus the project's request flows, step by step on the canvas connections, drawn as sequence diagrams.
+- One component (properties panel, palette, design view) or several in one run ("Design components…": missing, missing and out of date, or all; the dialog says how many model calls it makes; at most 30 components per run).
+- A design is a proposal: numbers nobody gave are "Assumed:", business choices are open questions, and a reference the model gets wrong is listed as an inconsistency, never fixed silently. Designs never change the canvas.
+- Each design knows what it was made from: it shows as out of date, with what changed, when its component or its connections change; designs of deleted components wait under "Removed components" until deleted.
+- No manual editing in v1: **Redesign** with an optional instruction. Downloads as Markdown (one component or everything). Designed flows play in play mode. The build pack and the technical spec use the designs.
+
 ### Build Packs (spec 46)
 
 - A build pack is what a coding agent (Claude Code, Codex, Cursor…) needs to build the designed system step by step: `AGENTS.md`, context files (overview, architecture, code standards, workflow, progress tracker) and 4–20 numbered feature specs in dependency order, in one layout (split into `context/` files, or a single `AGENTS.md`).
 - Written on the user's own AI connection from the canvas, the AI chat, the latest technical spec and a questionnaire of at most six questions (only the layout required).
-- Version 1 is high-level design only: low-level details the canvas does not give are marked "To define" and gathered as open questions; numbers nobody gave are marked "Assumed".
+- Version 1 is high-level design only: low-level details the canvas does not give are marked "To define" and gathered as open questions; numbers nobody gave are marked "Assumed". Since 53, designed components get their own `lld` file, each feature spec copies the contracts it builds, and "To define" stays only for components without a design.
 - Packs are stored as zips, listed in the AI sidebar's Docs tab with a preview, and downloaded as .zip. Regenerating makes a new pack; older ones stay listed. No editing in the app, no code generation, no push to a repository.
 
 ## Scope
@@ -91,6 +100,7 @@ Ghost AI is a real-time collaborative system design workspace. Users describe a 
 - AI-powered architecture generation from prompts
 - AI-powered Markdown spec generation from the canvas graph
 - AI-powered build packs for coding agents (high-level design only; spec 46)
+- AI-powered low-level design per component and request flows (spec 53)
 - Each user's own AI provider connection (bring your own key)
 - Persistent storage for project metadata and generated artifacts
 - Spec download

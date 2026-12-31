@@ -1,9 +1,15 @@
-import type { Ref } from "react"
+import type { CSSProperties, ReactNode, Ref } from "react"
 
 import { previewIcon } from "@/components/editor/preview-icon"
-import { previewLayout, TemplatePreview, type PreviewViewport } from "@/components/editor/template-preview"
+import {
+  previewLayout,
+  TemplatePreview,
+  type PreviewGeometry,
+  type PreviewViewport,
+} from "@/components/editor/template-preview"
 import { cardObstacles, placeHopCard, type HopCardPlacement } from "@/components/landing/hop-card-placement"
 import { isComponentNode, isNoteNode } from "@/lib/canvas-nodes"
+import { cn } from "@/lib/utils"
 import type { CanvasSnapshot } from "@/types/canvas"
 
 /** Taller than the drawing needs: the room above and below holds the explanation card. */
@@ -70,6 +76,11 @@ export function DemoDiagram({
   hop,
   packetRef,
   packetKey,
+  viewport = VIEWPORT,
+  sceneStepOf,
+  overlay,
+  labelScale = 1,
+  className = "aspect-[320/236] rounded-2xl",
 }: {
   diagram: CanvasSnapshot
   label: string
@@ -77,6 +88,15 @@ export function DemoDiagram({
   packetRef?: Ref<SVGCircleElement>
   /** Changes with the hop, so a new dot starts at the beginning. */
   packetKey?: string
+  /** Another drawing area (the hero's, spec 52b); set its ratio in `className`. */
+  viewport?: PreviewViewport
+  /** Builds the picture step by step (spec 52b): see `TemplatePreview`. */
+  sceneStepOf?: (nodeId: string) => number
+  /** More drawing above the connections (the hero's travelling request). */
+  overlay?: (geometry: PreviewGeometry) => ReactNode
+  /** Smaller names where the picture is drawn larger (the hero). */
+  labelScale?: number
+  className?: string
 }) {
   const shown = shownDiagram(diagram)
   return (
@@ -84,9 +104,11 @@ export function DemoDiagram({
       diagram={shown}
       label={label}
       renderIcon={previewIcon}
-      viewport={VIEWPORT}
-      className="aspect-[320/236] rounded-2xl"
-      renderOverlay={({ scale, boxOf, lineOf }) => {
+      viewport={viewport}
+      sceneStepOf={sceneStepOf}
+      className={cn("border-none bg-transparent", className)}
+      renderOverlay={(geometry) => {
+        const { scale, boxOf, lineOf } = geometry
         const line = hop && lineOf(hop.edgeId)
         const start = line && (hop.reversed ? line.to : line.from)
         return (
@@ -123,20 +145,22 @@ export function DemoDiagram({
               />
             )}
             {shown.nodes.filter(isComponentNode).map((node) => {
+              const labelSize = LABEL_SIZE * labelScale
               const box = boxOf(node.id)
               if (!box) return null
               return (
                 <text
                   key={node.id}
+                  className={cn("fill-copy-primary stroke-surface max-sm:hidden", sceneStepOf && "scene-fade")}
+                  style={sceneStepOf ? ({ "--step": sceneStepOf(node.id) } as CSSProperties) : undefined}
                   x={box.x + box.width / 2}
-                  y={box.y + box.height + (LABEL_SIZE * 1.45) / scale}
+                  y={box.y + box.height + (labelSize * 1.45) / scale}
                   textAnchor="middle"
-                  fontSize={LABEL_SIZE / scale}
+                  fontSize={labelSize / scale}
                   fontWeight={500}
                   paintOrder="stroke"
                   strokeWidth={1.6 / scale}
                   strokeLinejoin="round"
-                  className="fill-copy-primary stroke-page max-sm:hidden"
                 >
                   {node.data.label}
                 </text>
@@ -158,6 +182,7 @@ export function DemoDiagram({
                 data-y2={line.to.y}
               />
             )}
+            {overlay?.(geometry)}
           </>
         )
       }}

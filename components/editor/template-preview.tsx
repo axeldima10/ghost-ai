@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import type { CSSProperties, ReactNode } from "react"
 
 import {
   SVG_SHAPE_DETAILS,
@@ -134,6 +134,11 @@ const PREVIEW_DASHES: Record<EdgeStroke, string | undefined> = {
   solid: undefined,
   dashed: "4 3",
   dotted: "1 2.5",
+}
+
+/** The `--step` of a scene part (spec 52b): when it plays, in steps. */
+function stepStyle(step: number | undefined): CSSProperties | undefined {
+  return step === undefined ? undefined : ({ "--step": step } as CSSProperties)
 }
 
 /** Side of the icon box `renderIcon` draws in. */
@@ -279,6 +284,7 @@ export function TemplatePreview({
   renderIcon,
   renderOverlay,
   viewport = PREVIEW_VIEWPORT,
+  sceneStepOf,
   className,
 }: {
   diagram: CanvasSnapshot
@@ -293,6 +299,13 @@ export function TemplatePreview({
   viewport?: PreviewViewport
   /** Accessible name of the picture; without one it is decorative. */
   label?: string
+  /**
+   * Makes the picture a scene that builds itself (spec 52b): the step at
+   * which each node appears. Zones fade in first, a connection draws half a
+   * step after its first end, its arrowheads half a step later. Played by a
+   * `PlayOnView` around the picture.
+   */
+  sceneStepOf?: (nodeId: string) => number
   className?: string
 }) {
   const { boxes, scale, offsetX, offsetY } = previewLayout(diagram, viewport)
@@ -334,9 +347,11 @@ export function TemplatePreview({
               strokeWidth={1}
               strokeDasharray={isNetworkZone(zone.data.zoneKind) ? "4 3" : undefined}
               vectorEffect="non-scaling-stroke"
+              className={sceneStepOf ? "scene-fade" : undefined}
               style={{
                 fill: `color-mix(in srgb, ${palette.stroke} 6%, transparent)`,
                 stroke: palette.stroke,
+                ...stepStyle(sceneStepOf && 0),
               }}
             />
           )
@@ -347,6 +362,12 @@ export function TemplatePreview({
           const { from, to } = line
           const heads = edgeArrowheadsOf(edge.data)
           const headSize = PREVIEW_HEAD_SIZE / scale
+          const dashes = PREVIEW_DASHES[edgeStrokeOf(edge.data)]
+          const step = sceneStepOf && Math.min(sceneStepOf(edge.source), sceneStepOf(edge.target)) + 0.5
+          // A solid line draws itself; a dashed one would lose its dashes, so it fades.
+          const lineScene = sceneStepOf && (dashes ? "scene-fade" : "scene-line")
+          const headScene = sceneStepOf ? "scene-fade" : undefined
+          const headStyle = stepStyle(step === undefined ? undefined : step + 0.5)
           return (
             <g key={edge.id}>
               <line
@@ -354,17 +375,27 @@ export function TemplatePreview({
                 y1={from.y}
                 x2={to.x}
                 y2={to.y}
-                className="stroke-copy-muted"
+                className={cn("stroke-copy-muted", lineScene)}
+                style={stepStyle(step)}
+                pathLength={lineScene === "scene-line" ? 1 : undefined}
                 strokeWidth={1}
                 strokeLinecap="round"
-                strokeDasharray={PREVIEW_DASHES[edgeStrokeOf(edge.data)]}
+                strokeDasharray={dashes}
                 vectorEffect="non-scaling-stroke"
               />
               {heads.end !== "none" && (
-                <polygon points={arrowHead(from, to, headSize)} className="fill-copy-muted" />
+                <polygon
+                  points={arrowHead(from, to, headSize)}
+                  className={cn("fill-copy-muted", headScene)}
+                  style={headStyle}
+                />
               )}
               {heads.start !== "none" && (
-                <polygon points={arrowHead(to, from, headSize)} className="fill-copy-muted" />
+                <polygon
+                  points={arrowHead(to, from, headSize)}
+                  className={cn("fill-copy-muted", headScene)}
+                  style={headStyle}
+                />
               )}
             </g>
           )
@@ -373,35 +404,48 @@ export function TemplatePreview({
         {diagram.nodes.map((node) => {
           const box = boxOf(node.id)
           if (isZoneNode(node)) return null
-          if (isNoteNode(node)) {
-            const colors = noteColors(node.data.tone)
+          if (sceneStepOf) {
             return (
-              <rect
-                key={node.id}
-                {...box}
-                rx={4}
-                strokeWidth={1}
-                vectorEffect="non-scaling-stroke"
-                style={{ fill: colors.fill, stroke: colors.stroke }}
-              />
+              <g key={node.id} className="scene-node" style={stepStyle(sceneStepOf(node.id))}>
+                {drawNode(node, box)}
+              </g>
             )
           }
-          if (isTextNode(node)) {
-            return (
-              <rect
-                key={node.id}
-                x={box.x}
-                y={box.y + box.height / 3}
-                width={box.width * 0.8}
-                height={box.height / 3}
-                rx={4}
-                className="fill-copy-faint"
-              />
-            )
-          }
-          return <PreviewNode key={node.id} node={node} box={box} renderIcon={renderIcon} />
+          return drawNode(node, box)
         })}
       </g>
     </svg>
   )
+
+  /** A node other than a zone, as the preview draws it. */
+  function drawNode(node: CanvasNode, box: Box) {
+    if (isZoneNode(node)) return null
+    if (isNoteNode(node)) {
+      const colors = noteColors(node.data.tone)
+      return (
+        <rect
+          key={node.id}
+          {...box}
+          rx={4}
+          strokeWidth={1}
+          vectorEffect="non-scaling-stroke"
+          style={{ fill: colors.fill, stroke: colors.stroke }}
+        />
+      )
+    }
+    if (isTextNode(node)) {
+      return (
+        <rect
+          key={node.id}
+          x={box.x}
+          y={box.y + box.height / 3}
+          width={box.width * 0.8}
+          height={box.height / 3}
+          rx={4}
+          className="fill-copy-faint"
+        />
+      )
+    }
+    return <PreviewNode key={node.id} node={node} box={box} renderIcon={renderIcon} />
+  }
 }

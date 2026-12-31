@@ -26,5 +26,3 @@ export const sectionTitle =
 
 export const sectionLead = "max-w-2xl text-base text-pretty text-copy-secondary sm:text-lg"
 
-/** The small numbered label above a section title ("01", "Templates"). */
-export const eyebrow = "text-sm font-semibold tracking-wide text-brand-ink uppercase"

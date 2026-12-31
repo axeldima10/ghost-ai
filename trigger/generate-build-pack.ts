@@ -2,12 +2,14 @@ import { AbortTaskRunError, logger, metadata, schemaTask } from "@trigger.dev/sd
 
 import { generateBuildPackPayloadSchema } from "@/lib/build-pack-input"
 import { isComponentNode } from "@/lib/canvas-nodes"
+import { lldCanvasOf } from "@/lib/lld/canvas"
+import { describeDesignsForPack, undesignedComponentNames } from "@/lib/lld/pack"
 import type { AiStatusCode, AiStatusKind, AiStatusValues } from "@/types/tasks"
 
 import { runFailureOf, runFailureStatus } from "./ai/run-failure"
 import { loadRunModel } from "./ai/run-model"
 import { describeComponentIds } from "./build-pack/instructions"
-import { readLatestSpec, readProjectName, readRoomChat } from "./build-pack/read-inputs"
+import { readLatestSpec, readPackDesigns, readProjectName, readRoomChat } from "./build-pack/read-inputs"
 import { saveBuildPack } from "./build-pack/save-build-pack"
 import { writeBuildPack } from "./build-pack/write-pack"
 import { readCanvas } from "./design/canvas-tools"
@@ -92,7 +94,10 @@ export const generateBuildPack = schemaTask({
       ])
       if (!projectName) throw new AbortTaskRunError("The project no longer exists")
       if (!canvas.nodes.some(isComponentNode)) throw new EmptyCanvasError()
+      // Low-level designs (spec 53): their files and contracts go in the pack.
+      const designs = await readPackDesigns(projectId, canvas.nodes, canvas.edges)
       logger.info("Build pack inputs", {
+        designs: designs?.items.length ?? 0,
         nodes: canvas.nodes.length,
         edges: canvas.edges.length,
         chatMessages: chat.length,
@@ -104,6 +109,7 @@ export const generateBuildPack = schemaTask({
         nodes: canvas.nodes,
         locale,
         signal,
+        designs,
         sources: {
           projectName,
           answers,
@@ -111,6 +117,13 @@ export const generateBuildPack = schemaTask({
           components: describeComponentIds(canvas.nodes),
           chat: describeChatForSpec(chat),
           latestSpec,
+          designs: designs
+            ? describeDesignsForPack(
+                designs,
+                answers.layout,
+                undesignedComponentNames(lldCanvasOf(canvas.nodes, canvas.edges), designs),
+              )
+            : null,
         },
         onProgress: (progress) => {
           if (progress.phase === "planning") {

@@ -8,6 +8,7 @@ import {
   type AiStatusKind,
   type AiStatusMessage,
   type AiStatusValues,
+  type AiTaskKind,
 } from "@/types/tasks"
 
 import { getTaskLiveblocks } from "./liveblocks-client"
@@ -40,6 +41,8 @@ export class StatusFeed {
   constructor(
     private readonly roomId: string,
     private readonly runId: string,
+    /** Which task writes (since 53, low-level design runs write `lld`). */
+    private readonly task: AiTaskKind = "design",
   ) {}
 
   /** Creates the feed if the room does not have it yet, and trims old messages. */
@@ -94,7 +97,7 @@ export class StatusFeed {
   ): Promise<void> {
     const data: AiStatusMessage = {
       kind,
-      task: "design",
+      task: this.task,
       runId: this.runId,
       code,
       ...(values ? { values } : {}),
@@ -102,7 +105,7 @@ export class StatusFeed {
         ? `${text.slice(0, MAX_STATUS_TEXT_LENGTH - 1)}…`
         : text,
     }
-    logger.info("Design status", { ...data })
+    logger.info("AI status", { ...data })
     try {
       await getTaskLiveblocks().createFeedMessage({
         roomId: this.roomId,

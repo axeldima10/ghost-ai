@@ -1119,7 +1119,14 @@
         "buildPackWriting": "Rédaction {current} sur {total}…",
         "buildPackSaving": "Enregistrement du pack de build…",
         "buildPackReady": "Le pack de build est prêt.",
-        "buildPackFailed": "Ghost AI n'a pas pu rédiger le pack de build."
+        "buildPackFailed": "Ghost AI n'a pas pu rédiger le pack de build.",
+        "lldContracts": "Choix des noms partagés entre les composants…",
+        "lldWriting": "Conception de {name}, {current} sur {total}…",
+        "lldFlows": "Rédaction des flux…",
+        "lldReady": "{designed, plural, one {# composant conçu} other {# composants conçus}}.",
+        "lldReadyPartial": "{designed, plural, one {# composant conçu} other {# composants conçus}}, {failed} en échec.",
+        "lldFailed": "Ghost AI n'a pas pu rédiger les conceptions.",
+        "lldSaved": "Conception de {name} enregistrée."
       },
       "designDoneNoChanges": "Terminé : aucune modification n'était nécessaire."
     },
@@ -1194,7 +1201,9 @@
       "generateBuildPack": "Générer un pack de build",
       "play": "Jouer le trajet d'une requête",
       "exportAnimation": "Exporter une animation (MP4 ou GIF)",
-      "lesson": "Lancer le cours"
+      "lesson": "Lancer le cours",
+      "designComponent": "Concevoir ce composant",
+      "designAll": "Concevoir tous les composants"
     },
     "insert": {
       "zone": "Zone",
@@ -1218,7 +1227,9 @@
       "generateBuildPack": "pack build construire agents agent claude codex cursor zip fonctionnalités spécifications build pack",
       "play": "play flows walkthrough animate request path demo jouer flux parcours animer requête",
       "exportAnimation": "export animation video mp4 gif movie record exporter animation vidéo film",
-      "lesson": "cours leçon apprendre expliquer pas à pas pourquoi construire lesson course learn explain teach step by step why build"
+      "lesson": "cours leçon apprendre expliquer pas à pas pourquoi construire lesson course learn explain teach step by step why build",
+      "designComponent": "design low level lld api data model schema component concevoir conception détaillée composant",
+      "designAll": "design all low level lld api data model flows sequence concevoir tous conception détaillée flux"
     }
   },
   "aiSettings": {
@@ -1445,6 +1456,10 @@
       "stream": "Flux continu : les événements arrivent en continu et {target} les lit à son rythme.",
       "replication": "Réplication : les données sont copiées vers {target} pour survivre à une panne et répartir les lectures.",
       "dependency": "Dépendance : {source} a besoin de {target} pour fonctionner."
+    },
+    "designed": {
+      "designedFlows": "Flux conçus",
+      "skippedSteps": "{count, plural, one {# étape n'a} other {# étapes n'ont}} aucune connexion sur le canevas et ne seront pas jouées."
     }
   },
   "exportAnimation": {
@@ -2761,8 +2776,7 @@
       "lead": "C'est un vrai modèle de Ghost AI. Changez le cloud ou le langage : les icônes et les requêtes suivent.",
       "diagram": "Diagramme d'un raccourcisseur d'URL : un navigateur, un load balancer, deux API, un générateur d'identifiants, un cache, une base de liens, les clics et leur analyse.",
       "requestPicker": "Choisir la requête à suivre",
-      "steps": "Étapes de la requête",
-      "eyebrow": "Exemple en direct"
+      "steps": "Étapes de la requête"
     },
     "how": {
       "title": "Comment ça marche",
@@ -2780,7 +2794,6 @@
           "text": "Générez une spécification technique, puis un build pack : les fichiers qu'un agent de code lit pour construire le système étape par étape."
         }
       },
-      "eyebrow": "Trois étapes",
       "tabs": "Étapes",
       "pictures": {
         "prompt": "Un raccourcisseur d'URL qui encaisse 10 millions de clics par jour, avec des statistiques de clics.",
@@ -2812,14 +2825,12 @@
           "title": "Un seul canevas, modifié en direct",
           "text": "Invitez des personnes par e-mail et concevez ensemble. Chacun voit les curseurs et les changements des autres en temps réel."
         }
-      },
-      "eyebrow": "Fonctionnalités"
+      }
     },
     "templates": {
       "title": "Ou partez d'un modèle",
       "lead": "Huit architectures à ouvrir, animer et modifier.",
-      "use": "Commencer avec {name}",
-      "eyebrow": "Modèles"
+      "use": "Commencer avec {name}"
     },
     "key": {
       "title": "Fonctionne avec votre propre clé d'IA",
@@ -2839,8 +2850,7 @@
           "title": "Facturée par votre fournisseur",
           "text": "L'usage de l'IA est facturé par votre fournisseur, à ses propres tarifs."
         }
-      },
-      "eyebrow": "Votre clé d'IA"
+      }
     },
     "faq": {
       "title": "Questions",
@@ -2865,8 +2875,7 @@
           "question": "Qui peut voir mes architectures ?",
           "answer": "Vous et les personnes que vous invitez, personne d'autre. Quand vous lancez une génération, votre demande et votre diagramme sont envoyés au fournisseur que vous avez connecté, avec votre clé."
         }
-      },
-      "eyebrow": "FAQ"
+      }
     },
     "closing": {
       "title": "Quel système allez-vous concevoir en premier ?",
@@ -2874,6 +2883,235 @@
     },
     "footer": {
       "tagline": "Concevez des systèmes ensemble, avec l'IA."
+    }
+  },
+  "designs": {
+    "run": {
+      "lostTrack": "Le suivi de la conception a été perdu. Vos conceptions apparaîtront ici une fois terminées.",
+      "failed": "Ghost AI n'a pas pu rédiger les conceptions.",
+      "untracked": "Les conceptions sont en cours de rédaction, mais la progression ne peut pas s'afficher. Elles apparaîtront une fois prêtes.",
+      "notConnected": "Connectez votre fournisseur d'IA dans les réglages IA pour concevoir des composants.",
+      "invalidModel": "Votre fournisseur d'IA ne propose pas ce modèle. Choisissez-en un autre dans le menu des modèles.",
+      "nothingToDesign": "Rien à concevoir : tous les composants de ce choix ont déjà une conception.",
+      "tooMany": "Trop de composants pour une seule exécution. Concevez-en 30 au plus à la fois.",
+      "startFailed": "La conception n'a pas pu démarrer. Réessayez."
+    },
+    "toasts": {
+      "ready": "Conceptions prêtes",
+      "readyPartial": "Conceptions prêtes, échec pour {failed, plural, one {# composant} other {# composants}}",
+      "open": "Ouvrir"
+    },
+    "status": {
+      "none": "Non conçu",
+      "fresh": "À jour",
+      "stale": "Périmée",
+      "designing": "Conception…"
+    },
+    "changes": {
+      "none": "aucun",
+      "labelChanged": "Renommé : {from} → {to}",
+      "kindChanged": "Type modifié : {from} → {to}",
+      "techChanged": "Technologie modifiée : {from} → {to}",
+      "descriptionChanged": "Description modifiée",
+      "connectionsChanged": "Connexions modifiées ({added} ajoutées, {removed} supprimées, {changed} modifiées)"
+    },
+    "badge": {
+      "fresh": "Conception détaillée de {name} : à jour. L'ouvrir",
+      "stale": "Conception détaillée de {name} : périmée. L'ouvrir",
+      "designing": "Conception de {name}…"
+    },
+    "properties": {
+      "title": "Conception détaillée",
+      "noType": "Donnez-lui d'abord un type : le type du composant décide du contenu de sa conception.",
+      "open": "Ouvrir",
+      "redesign": "Reconcevoir",
+      "design": "Concevoir",
+      "designing": "Conception…"
+    },
+    "view": {
+      "label": "Conception détaillée de {name}",
+      "close": "Fermer la conception",
+      "removed": "N'est plus sur le canevas",
+      "notDesigned": "Ce composant n'a pas encore de conception.",
+      "loading": "Chargement de la conception…",
+      "loadFailed": "La conception n'a pas pu être chargée.",
+      "retry": "Réessayer",
+      "staleNote": "Le canevas a changé depuis cette conception. Reconcevez-la pour la mettre à jour.",
+      "designing": "Conception…",
+      "redesignNow": "Reconcevoir maintenant",
+      "redesign": "Reconcevoir",
+      "design": "Concevoir",
+      "cancel": "Annuler",
+      "instructionLabel": "Consigne (facultative)",
+      "instructionPlaceholder": "Pagination par curseur, suppression logique…",
+      "counter": "{count} / {max}",
+      "problemCount": "{count, plural, one {# incohérence} other {# incohérences}}",
+      "none": "Aucun.",
+      "assumed": "Supposé :",
+      "tabs": {
+        "overview": "Présentation",
+        "api": "API",
+        "data": "Données",
+        "messages": "Messages",
+        "rules": "Règles",
+        "flows": "Flux",
+        "questions": "Questions"
+      },
+      "sections": {
+        "summary": "Résumé",
+        "responsibilities": "Responsabilités",
+        "trigger": "Déclencheur ou planification",
+        "scaling": "Montée en charge",
+        "failure": "Comportement en cas de panne",
+        "retention": "Conservation",
+        "delivery": "Garantie de livraison",
+        "retries": "Nouvelles tentatives",
+        "deadLetter": "Messages en échec",
+        "tls": "TLS",
+        "healthChecks": "Contrôles de santé",
+        "localState": "État local",
+        "authentication": "Authentification",
+        "limits": "Limites",
+        "failureHandling": "Gestion des pannes",
+        "secrets": "Secrets (noms seulement)",
+        "assumptions": "Hypothèses",
+        "endpoints": "Points d'accès",
+        "request": "Requête",
+        "response": "Réponse",
+        "statusCodes": "Codes de statut",
+        "calls": "Appels vers d'autres composants",
+        "screens": "Écrans et actions",
+        "operations": "Opérations utilisées",
+        "callbacks": "Rappels",
+        "dataAccess": "Accès aux données",
+        "entities": "Entités",
+        "indexes": "Index",
+        "relations": "Relations",
+        "cacheKeys": "Clés de cache",
+        "storagePaths": "Chemins de stockage",
+        "accessPatterns": "Modes d'accès",
+        "eventsPublished": "Événements publiés",
+        "eventsConsumed": "Événements consommés",
+        "messages": "Messages",
+        "routes": "Règles de routage",
+        "caching": "Règles de cache",
+        "inconsistencies": "Incohérences",
+        "openQuestions": "Questions ouvertes"
+      },
+      "columns": {
+        "field": "Champ",
+        "type": "Type",
+        "required": "Obligatoire",
+        "notes": "Notes",
+        "yes": "oui",
+        "no": "non",
+        "auth": "Accès",
+        "code": "Code",
+        "meaning": "Signification",
+        "idempotency": "Idempotence",
+        "target": "Cible",
+        "endpoint": "Point d'accès",
+        "purpose": "Rôle",
+        "screen": "Écran",
+        "calls": "Appels",
+        "operation": "Opération",
+        "usedBy": "Utilisée par",
+        "name": "Nom",
+        "store": "Stockage",
+        "entity": "Entité",
+        "mode": "Mode",
+        "pattern": "Motif",
+        "modes": {
+          "read": "lecture",
+          "write": "écriture",
+          "read-write": "lecture et écriture"
+        },
+        "primaryKey": "Clé primaire",
+        "index": "Index",
+        "fields": "Champs",
+        "unique": "Unique",
+        "references": "Référence",
+        "value": "Valeur",
+        "ttl": "Durée de vie",
+        "invalidation": "Invalidation",
+        "contents": "Contenu",
+        "who": "Qui",
+        "query": "Requête",
+        "frequency": "Fréquence",
+        "event": "Événement",
+        "topic": "Sujet",
+        "when": "Quand",
+        "handling": "Traitement",
+        "producers": "Producteurs",
+        "consumers": "Consommateurs",
+        "orderingKey": "Clé d'ordre",
+        "match": "Correspondance"
+      }
+    },
+    "flows": {
+      "removedComponent": "Composant supprimé",
+      "diagramLabel": "{name} : diagramme de séquence, {count, plural, one {# étape} other {# étapes}}",
+      "stepLabel": "Étape {step} : de {from} à {to}, {text}",
+      "responseLabel": "Réponse de l'étape {step} : {text}",
+      "noConnection": "aucune connexion sur le canevas"
+    },
+    "inconsistencies": {
+      "unknownEndpoint": "Appelle {endpoint}, que {target} n'a pas.",
+      "unknownEntity": "Utilise {entity}, que {store} ne définit pas.",
+      "unknownEvent": "Utilise l'événement {event}, que {topic} ne transporte pas.",
+      "unknownComponent": "Fait référence à {ref}, qui n'est pas un composant du canevas.",
+      "noConnection": "Communique avec {target}, mais le canevas n'a aucune connexion entre eux.",
+      "stepNoConnection": "Flux « {flow} » : {from} → {to} n'a aucune connexion sur le canevas.",
+      "unknownFieldType": "{field} a le type {type}, hors des types de champs."
+    },
+    "dialog": {
+      "title": "Concevoir les composants",
+      "description": "Ghost AI rédige la conception détaillée de chaque composant (API, données, messages) et les flux de requêtes, avec votre propre clé d'IA.",
+      "modeLabel": "Quels composants",
+      "modes": {
+        "missing": {
+          "title": "Manquants",
+          "description": "Les composants sans conception."
+        },
+        "outdated": {
+          "title": "Manquants et périmés",
+          "description": "Reconçoit aussi les composants que le canevas a modifiés depuis."
+        },
+        "all": {
+          "title": "Tous",
+          "description": "Reconçoit tous les composants."
+        }
+      },
+      "componentCount": "{count, plural, one {# composant} other {# composants}}",
+      "instructionLabel": "Consigne (facultative)",
+      "instructionPlaceholder": "Pagination par curseur, suppression logique…",
+      "counter": "{count} / {max}",
+      "nothing": "Rien à concevoir avec ce choix.",
+      "tooMany": "Plus de {max} composants : concevez-les en plusieurs fois (sélectionnez-en d'abord).",
+      "calls": "{count, plural, one {# composant} other {# composants}} · {calls, plural, one {# appel au modèle} other {# appels au modèle}} avec votre clé",
+      "start": "Concevoir"
+    },
+    "section": {
+      "title": "Conception détaillée",
+      "intro": "L'API, les données et les messages de chaque composant, et les flux de requêtes. Ajoutez des composants typés pour les concevoir.",
+      "summary": "{designed} sur {total, plural, one {# composant conçu} other {# composants conçus}}",
+      "staleCount": "{count, plural, one {# périmée} other {# périmées}}",
+      "designComponents": "Concevoir les composants…",
+      "designing": "Conception…",
+      "loadFailed": "Les conceptions n'ont pas pu être chargées.",
+      "retry": "Réessayer",
+      "loading": "Chargement des conceptions…",
+      "noComponents": "Aucun composant à concevoir pour l'instant.",
+      "listLabel": "Composants et leurs conceptions",
+      "flowsTitle": "Flux",
+      "flowSteps": "{count, plural, one {# étape} other {# étapes}}",
+      "flowUnconnected": "{count} sans connexion",
+      "flowsFailed": "Les flux n'ont pas pu être chargés.",
+      "removedTitle": "Composants supprimés",
+      "removedIntro": "Leur composant a été supprimé du canevas. Supprimez la conception quand vous n'en avez plus besoin.",
+      "deleteRemoved": "Supprimer la conception de {name}",
+      "deleteFailed": "La conception n'a pas pu être supprimée.",
+      "downloadAll": "Tout télécharger (.md)"
     }
   }
 }

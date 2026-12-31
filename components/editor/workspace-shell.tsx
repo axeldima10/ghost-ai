@@ -9,10 +9,13 @@ import { excalifont } from "@/app/fonts/excalifont"
 import { AiSidebar, type AiSidebarRequest } from "@/components/editor/ai-sidebar"
 import { CanvasRoom } from "@/components/editor/canvas-room"
 import { CoachMarks } from "@/components/editor/coach-marks"
+import { DesignRunDialog } from "@/components/editor/design-run-dialog"
+import { DesignView } from "@/components/editor/design-view"
 import type { CollaborativeCanvasHandle } from "@/components/editor/collaborative-canvas"
 import { ExportAnimationDialog } from "@/components/editor/export-animation-dialog"
 import { ExportImageDialog, type ExportFailure } from "@/components/editor/export-image-dialog"
 import { PlayMode } from "@/components/editor/play-mode"
+import { DesignReadyToast, ProjectDesignsProvider, useProjectDesigns } from "@/components/editor/project-designs"
 import { ProjectDialogs } from "@/components/editor/project-dialogs"
 import { ShareDialog } from "@/components/editor/share-dialog"
 import { ShortcutsDialog } from "@/components/editor/shortcuts-dialog"
@@ -72,7 +75,17 @@ const SIDE_ISLAND = "pointer-events-auto min-w-0 md:max-w-[calc(50%-15.25rem)]"
  * delight pass (spec 43): command palette (Ctrl/Cmd+K), shortcuts sheet,
  * export, toasts and first-run coach marks.
  */
-export function WorkspaceShell({ project, isOwner }: WorkspaceShellProps) {
+export function WorkspaceShell(props: WorkspaceShellProps) {
+  // Low-level designs (spec 53) are shared by the canvas, the panels, the
+  // AI sidebar and the palette.
+  return (
+    <ProjectDesignsProvider projectId={props.project.id}>
+      <WorkspaceShellContent {...props} />
+    </ProjectDesignsProvider>
+  )
+}
+
+function WorkspaceShellContent({ project, isOwner }: WorkspaceShellProps) {
   const t = useTranslations("editor.toasts")
   const [isAiOpen, setIsAiOpen] = useState(false)
   const aiToggleRef = useRef<HTMLButtonElement>(null)
@@ -139,11 +152,17 @@ export function WorkspaceShell({ project, isOwner }: WorkspaceShellProps) {
     session: playSession,
     availability,
   } = play
+  // Designed flows (spec 53) play too, before the request paths.
+  const designFlows = useProjectDesigns()?.flows ?? null
   const startPath = useCallback(() => {
     if (playSession) return
     const canvas = canvasRef.current?.getRenderedCanvas()
-    if (canvas) startPathOn(canvas)
-  }, [playSession, startPathOn])
+    if (canvas) startPathOn(canvas, designFlows ?? [])
+  }, [playSession, startPathOn, designFlows])
+  const hasDesignedFlow = useMemo(
+    () => (designFlows ?? []).some((flow) => flow.steps.some((step) => step.edgeId !== null)),
+    [designFlows],
+  )
 
   const startLesson = useCallback(() => {
     if (playSession) return
@@ -151,7 +170,7 @@ export function WorkspaceShell({ project, isOwner }: WorkspaceShellProps) {
     if (canvas) startLessonOn(canvas)
   }, [playSession, startLessonOn])
 
-  const canPath = isCanvasReady && availability.flows && playSession === null
+  const canPath = isCanvasReady && (availability.flows || hasDesignedFlow) && playSession === null
   const canLesson = isCanvasReady && availability.lessons && playSession === null
 
   const openPlayMenu = useCallback(() => {
@@ -200,6 +219,12 @@ export function WorkspaceShell({ project, isOwner }: WorkspaceShellProps) {
   )
 
   const isPlaying = playSession !== null
+
+  /** "Designs ready — Open" after a run of several (spec 53): the Docs tab. */
+  const openDocs = useCallback(() => {
+    setIsAiOpen(true)
+    setAiRequest((previous) => ({ kind: "docs", id: (previous?.id ?? 0) + 1 }))
+  }, [])
 
   /** Without an AI connection, the settings dialog opens first (spec 45). */
   function requestAi(
@@ -258,7 +283,7 @@ export function WorkspaceShell({ project, isOwner }: WorkspaceShellProps) {
                 isPlaying,
                 unavailable: !isCanvasReady
                   ? "loading"
-                  : availability.flows || availability.lessons
+                  : availability.flows || hasDesignedFlow || availability.lessons
                     ? null
                     : "noContent",
                 canLesson,
@@ -290,7 +315,11 @@ export function WorkspaceShell({ project, isOwner }: WorkspaceShellProps) {
             pendingChoice={pendingChoice}
             onTakePendingPrompt={takePendingPrompt}
           />
+          {/* Over the AI sidebar's place; hidden while playing (spec 53). */}
+          <DesignView hidden={isPlaying} />
         </CanvasRoom>
+        <DesignRunDialog />
+        <DesignReadyToast onOpenDocs={openDocs} />
         <CoachMarks enabled={isCanvasReady} />
         <ShareDialog projectName={project.name} share={share} />
         <StarterTemplatesModal

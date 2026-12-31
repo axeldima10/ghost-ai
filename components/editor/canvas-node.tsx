@@ -16,8 +16,10 @@ import {
 } from "@xyflow/react"
 
 import { ComponentIcon } from "@/components/editor/component-icon"
+import { DesignBadge } from "@/components/editor/design-status"
 import { NodeLabel } from "@/components/editor/node-label"
 import { NodeShapeView } from "@/components/editor/node-shape"
+import { useProjectDesigns } from "@/components/editor/project-designs"
 import { useCanvasPreferences } from "@/hooks/use-canvas-preferences"
 import { MIN_NODE_SIZE } from "@/lib/canvas-shapes"
 import { isNodeLocked, nodeDisplayOf } from "@/lib/node-appearance"
@@ -119,6 +121,9 @@ export function CanvasNodeView({
   const kind = isComponentKind(data.kind) ? componentKindOf(data.kind) : null
   const subtitle = data.tech ? technologyName(data.tech) : data.description
   const display = nodeDisplayOf(data, kind !== null)
+  // Its low-level design (spec 53); none outside a workspace (template previews).
+  const designs = useProjectDesigns()
+  const design = designs?.statusOf(id) ?? null
   const isWide =
     width !== undefined && height !== undefined && width / height >= ICON_LEFT_RATIO
 
@@ -201,6 +206,14 @@ export function CanvasNodeView({
         >
           <Lock aria-hidden className="size-3" />
         </span>
+      ) : null}
+      {design && design.state !== "none" && designs ? (
+        <DesignBadge
+          status={design}
+          name={data.label || (kind ? t(kind.id) : "")}
+          offset={locked}
+          onOpen={() => designs.openDesign(id)}
+        />
       ) : null}
       {HANDLE_POSITIONS.map((position) => (
         <Handle

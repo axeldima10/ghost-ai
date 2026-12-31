@@ -4,6 +4,8 @@ import { useState } from "react"
 
 import { useTranslations } from "next-intl"
 
+import { DesignProperties, hasDesignSection } from "@/components/editor/design-properties"
+import { useProjectDesigns } from "@/components/editor/project-designs"
 import { EdgeProperties } from "@/components/editor/edge-properties"
 import { FontProperties } from "@/components/editor/font-properties"
 import {
@@ -41,6 +43,7 @@ function isEmpty(selection: CanvasSelection): boolean {
 export function PropertiesPanel({ selection, actions, isLibraryOpen }: PropertiesPanelProps) {
   const t = useTranslations("canvas.properties")
   const isOpen = !isEmpty(selection)
+  const hasDesigns = useProjectDesigns() !== null
   // Keep the last selection on screen while the panel slides away.
   const [shown, setShown] = useState(selection)
   if (isOpen && shown !== selection) setShown(selection)
@@ -66,6 +69,8 @@ export function PropertiesPanel({ selection, actions, isLibraryOpen }: Propertie
               : t("summary.node")
   const sections = [
     components.length > 0 && <NodeProperties key="nodes" nodes={components} actions={actions} />,
+    // Low-level design (spec 53): one component at a time.
+    hasDesigns && count === 1 && components.length === 1 && hasDesignSection(components[0]) && <DesignProperties key="design" node={components[0]} />,
     zones.length > 0 && <ZoneProperties key="zones" zones={zones} actions={actions} />,
     notes.length > 0 && <NoteProperties key="notes" notes={notes} actions={actions} />,
     texts.length > 0 && <TextProperties key="texts" actions={actions} />,

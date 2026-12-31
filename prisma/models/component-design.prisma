@@ -1,0 +1,40 @@
+/// A low-level design of one canvas component (spec 53). Metadata only: the
+/// design document lives in private Vercel Blob at
+/// `lld/{projectId}/{nodeId}/{id}.json`, and `filePath` holds its blob URL.
+/// A new design of a component is a new record; the latest one counts.
+model ComponentDesign {
+  id         String   @id @default(cuid())
+  projectId  String
+  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// The canvas node ID of the component.
+  nodeId     String
+  /// `service` | `data` | `messaging` | `edge` | `client` | `integration`.
+  designType String
+  /// What the design was made from (`DesignBasis`, small JSON), for freshness.
+  basis      Json
+  /// Short hash of `basis`; the client compares it with the live canvas.
+  basisHash  String
+  /// Blob URL of the design JSON (private store, read through the API).
+  filePath   String
+  /// Clerk user ID of the person whose run wrote it.
+  createdBy  String
+  createdAt  DateTime @default(now())
+
+  @@index([projectId, nodeId, createdAt])
+  @@index([projectId, createdAt])
+}
+
+/// The project's flows written by low-level design runs (spec 53). Each run
+/// that changes them saves a new set; the latest one counts. The flows live
+/// in private Vercel Blob at `lld/{projectId}/flows/{id}.json`.
+model DesignFlowSet {
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  flowCount Int
+  /// Blob URL of the flows JSON (private store, read through the API).
+  filePath  String
+  createdAt DateTime @default(now())
+
+  @@index([projectId, createdAt])
+}

@@ -40,6 +40,11 @@ export interface BuildPackSources {
   chat: string
   /** The project's latest technical spec, or null when there is none. */
   latestSpec: string | null
+  /**
+   * The components' low-level designs (spec 53, `describeDesignsForPack`);
+   * absent or null when none is designed.
+   */
+  designs?: string | null
 }
 
 /** Longest part of the latest spec given to the model, in characters. */
@@ -70,7 +75,8 @@ function packRules(locale: Locale): string {
 - No invented requirements: base everything on the canvas, the team's chat, the latest technical spec and the questionnaire answers. Do not add features, components or technologies nobody asked for.
 - "${assumed}" is only for the system's scale and service targets that the user did not give but the design depends on: users, traffic, data volume, growth, latency and availability targets, retention. Write it on its own line, followed by the assumed value and why. Prefer the numbers already on the canvas (notes, connection notes, component details) and say where they come from; do not repeat an assumption in several files, refer to where it is stated.
 - Never use "${assumed}" for implementation parameters or choices: timeouts, retries, buffer and pool sizes, batch sizes, ports, TTLs, cache sizes, partition and replica counts, rate limits, test coverage thresholds, versions, libraries, tools, frameworks, folder names. When one of them is needed and the inputs do not give it, it is a "${toDefine}" line.
-- This pack is high-level design only. Whenever a low-level detail is needed and the canvas or the inputs do not give it (data model fields, database schemas, API endpoints and payloads, message and event formats, configuration values, library choices not stated), write one line starting with "${toDefine}" saying what must be decided, and never invent it. One decision per line. When in doubt between "${assumed}" and "${toDefine}", use "${toDefine}".
+- Components with a low-level design (listed under "Low-level designs") are designed down to their endpoints, entities, fields and messages: use those names and contracts exactly, refer to the component's design file, and never write "${toDefine}" for what its design gives. A design's open questions stay open questions.
+- Apart from the designed components, this pack is high-level design only. Whenever a low-level detail is needed and the canvas or the inputs do not give it (data model fields, database schemas, API endpoints and payloads, message and event formats, configuration values, library choices not stated), write one line starting with "${toDefine}" saying what must be decided, and never invent it. One decision per line. When in doubt between "${assumed}" and "${toDefine}", use "${toDefine}".
 - Use Markdown only: headings, short paragraphs, bullet and numbered lists, tables. Reply with the file's content only: no preamble, no closing remarks, and do not wrap the whole file in a code fence.`
 }
 
@@ -101,7 +107,10 @@ Team chat:
 ${sources.chat}
 
 Latest technical spec:
-${spec}`
+${spec}${sources.designs ? `
+
+Low-level designs (one file per component in the pack; contracts listed):
+${sources.designs}` : ""}`
 }
 
 /** Canvas components with their IDs, for the plan's `components`. */

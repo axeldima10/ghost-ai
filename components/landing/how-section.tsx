@@ -1,25 +1,17 @@
 import type { ReactNode } from "react"
 
-import { ArrowUp, Sparkles } from "lucide-react"
+import { ArrowUp } from "lucide-react"
 import { useTranslations } from "next-intl"
 
 import { TemplatePreview } from "@/components/editor/template-preview"
 import { HowStory } from "@/components/landing/how-story"
-import { eyebrow, pageWidth, sectionTitle } from "@/components/landing/styles"
-import { AGENTS_FILE, BUILD_PACK_CONTEXT_FILES } from "@/lib/build-pack-plan"
+import { PACK_FILES } from "@/components/landing/pack-files"
+import { PlayOnView } from "@/components/landing/play-on-view"
+import { pageWidth, sectionTitle } from "@/components/landing/styles"
+import { GhostMark } from "@/components/shell/ghost-mark"
 import { urlShortener } from "@/lib/starter-templates/url-shortener"
 
 export const HOW_STEPS = ["describe", "refine", "export"] as const
-
-/** A pack's real layout (`buildPackFilePaths`, split), with example specs. */
-const PACK_FILES = [
-  AGENTS_FILE,
-  "context/",
-  ...BUILD_PACK_CONTEXT_FILES.map((file) => `  ${file}.md`),
-  "  feature-specs/",
-  "    01-project-setup.md",
-  "    02-short-links.md",
-]
 
 /**
  * Scroll storytelling (spec 52a): from `lg` up, the picture stays pinned
@@ -37,12 +29,11 @@ export function HowSection() {
 
   return (
     <section id="how" aria-labelledby="how-title" className={`${pageWidth} flex scroll-mt-24 flex-col gap-10`}>
-      <div className="flex flex-col gap-4">
-        <p className={eyebrow}>{t("eyebrow")}</p>
+      <PlayOnView className="reveal">
         <h2 id="how-title" className={sectionTitle}>
           {t("title")}
         </h2>
-      </div>
+      </PlayOnView>
       <HowStory steps={steps} pictures={pictures} tabsLabel={t("tabs")} />
     </section>
   )
@@ -62,10 +53,7 @@ function DescribePicture() {
   return (
     <PictureFrame>
       <div className="flex flex-col gap-4">
-        <p className="inline-flex items-center gap-2 text-sm font-semibold text-brand-ink">
-          <Sparkles aria-hidden className="size-4" />
-          Ghost AI
-        </p>
+        <GhostMark withName />
         <div className="flex items-end gap-3 rounded-2xl border border-surface-border-subtle bg-page p-4">
           <p className="flex-1 text-base text-pretty text-copy-primary sm:text-lg">{t("prompt")}</p>
           <span aria-hidden className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-brand text-on-brand">
@@ -99,7 +87,7 @@ function ExportPicture() {
       <pre
         aria-label={t("packTree")}
         role="img"
-        className="overflow-x-auto rounded-2xl bg-page p-5 font-mono text-xs leading-6 text-copy-secondary sm:text-sm sm:leading-7"
+        className="overflow-x-auto font-mono text-xs leading-6 text-copy-secondary sm:text-sm sm:leading-7"
       >
         {PACK_FILES.join("\n")}
       </pre>

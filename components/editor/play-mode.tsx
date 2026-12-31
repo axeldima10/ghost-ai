@@ -18,8 +18,11 @@ import { useTranslations } from "next-intl"
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { LessonMode } from "@/components/editor/lesson-mode"
@@ -70,15 +73,23 @@ export function useFlowNames(nodes: readonly CanvasNode[] | undefined) {
 
   const flowName = useCallback(
     (flow: CanvasFlow) =>
-      flow.scenario
+      flow.designed
+        ? flow.designed.name
+        : flow.scenario
         ? String(tAll.raw(`scenarios.${flow.scenario.messageKey}.${flow.scenario.scenarioId}.name`))
         : t("flowName", { name: componentName(flow.entryId) }),
     [componentName, t, tAll],
   )
 
-  /** A scenario hop's message and sentence (spec 47b); null on a computed flow. */
+  /**
+   * A scenario hop's message and sentence (spec 47b), or a designed step's
+   * message and note (spec 53); null on a computed flow.
+   */
   const hopText = useCallback(
     (flow: CanvasFlow, index: number) => {
+      if (flow.designed) {
+        return { message: flow.designed.messages[index] ?? "", explain: flow.designed.notes[index] ?? "" }
+      }
       if (!flow.scenario) return null
       const key = `scenarios.${flow.scenario.messageKey}.${flow.scenario.scenarioId}.hops.${index + 1}`
       // Read from the canvas as it is now: the store's technology decides
@@ -351,7 +362,7 @@ function PlayOverlay({ play, onExit, onExport }: PlayOverlayProps) {
                 <p className="mt-1 rounded-lg bg-subtle px-2 py-1 font-mono text-xs break-words text-copy-primary">
                   {hop.message}
                 </p>
-                <p className="mt-1 text-sm text-copy-secondary">{hop.explain}</p>
+                {hop.explain ? <p className="mt-1 text-sm text-copy-secondary">{hop.explain}</p> : null}
               </>
             ) : (
               <>
@@ -364,6 +375,11 @@ function PlayOverlay({ play, onExit, onExport }: PlayOverlayProps) {
                 ) : null}
               </>
             )}
+            {play.stepIndex === 0 && flow.designed && flow.designed.skipped > 0 ? (
+              <p className="text-xs text-warning">
+                {t("designed.skippedSteps", { count: flow.designed.skipped })}
+              </p>
+            ) : null}
             {isLast && flow.remaining > 0 ? (
               <p className="text-xs text-copy-muted">
                 {t("caption.more", { count: flow.remaining })}
@@ -457,7 +473,10 @@ interface PlayControlsProps {
 
 function PlayControls({ play, playButtonRef, onExit, onExport, flowName }: PlayControlsProps) {
   const t = useTranslations("play.controls")
+  const tDesigned = useTranslations("play.designed")
   const flows = play.session?.flows ?? []
+  // Designed flows come first in the list (spec 53).
+  const designedCount = flows.filter((flow) => flow.designed).length
   const total = play.flow?.steps.length ?? 0
 
   return (
@@ -537,14 +556,33 @@ function PlayControls({ play, playButtonRef, onExit, onExport, flowName }: PlayC
             sideOffset={8}
             className="glass-strong bg-glass-strong w-auto min-w-48 rounded-xl p-1 shadow-glass ring-0"
           >
+            {/* Designed flows (spec 53) first, under their own heading. */}
+            {designedCount > 0 ? (
+              <>
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel className="kicker px-2">{tDesigned("designedFlows")}</DropdownMenuLabel>
+                  <DropdownMenuRadioGroup
+                    value={play.flowIndex < designedCount ? String(play.flowIndex) : ""}
+                    onValueChange={(value) => play.selectFlow(Number(value))}
+                  >
+                    {flows.slice(0, designedCount).map((flow, index) => (
+                      <DropdownMenuRadioItem key={flow.id} value={String(index)} className="rounded-lg px-2 py-1.5">
+                        {flowName(flow)}
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuGroup>
+                {flows.length > designedCount ? <DropdownMenuSeparator /> : null}
+              </>
+            ) : null}
             <DropdownMenuRadioGroup
-              value={String(play.flowIndex)}
+              value={play.flowIndex >= designedCount ? String(play.flowIndex) : ""}
               onValueChange={(value) => play.selectFlow(Number(value))}
             >
-              {flows.map((flow, index) => (
+              {flows.slice(designedCount).map((flow, offset) => (
                 <DropdownMenuRadioItem
                   key={flow.id}
-                  value={String(index)}
+                  value={String(designedCount + offset)}
                   className="rounded-lg px-2 py-1.5"
                 >
                   {flowName(flow)}

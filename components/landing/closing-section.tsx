@@ -21,11 +21,11 @@ export function ClosingSection() {
           href={signUpUrl}
           className={cn(
             largeLink,
-            "inline-flex items-center gap-2 rounded-full bg-on-brand font-semibold text-brand-ink outline-none transition-[opacity,translate] duration-(--duration-fast) hover:opacity-90 focus-visible:ring-3 focus-visible:ring-on-brand/60 active:translate-y-px",
+            "group inline-flex items-center gap-2 rounded-full bg-on-brand font-semibold text-brand-ink outline-none transition-[opacity,translate] duration-(--duration-fast) hover:opacity-90 focus-visible:ring-3 focus-visible:ring-on-brand/60 active:translate-y-px",
           )}
         >
           {t("header.start")}
-          <ArrowRight aria-hidden className="size-4" />
+          <ArrowRight aria-hidden className="nudge-x size-4" />
         </StartLink>
       </div>
     </section>

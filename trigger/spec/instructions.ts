@@ -274,7 +274,14 @@ export function describeChatForSpec(chatHistory: readonly AiChatMessage[]): stri
     .join("\n")
 }
 
-/** The user message: canvas plus chat. */
-export function specPrompt(canvasDescription: string, chatTranscript: string): string {
-  return `Architecture canvas:\n${canvasDescription}\n\nTeam chat:\n${chatTranscript}\n\nWrite the technical specification.`
+/**
+ * The user message: canvas plus chat, and the components' low-level
+ * designs when there are some (spec 53): the data model and API sections
+ * then follow them.
+ */
+export function specPrompt(canvasDescription: string, chatTranscript: string, designs: string | null = null): string {
+  const designBlock = designs
+    ? `\n\nLow-level designs of the components (their contracts):\n${designs}\n\nThe data model and API sections follow these designs: their entities, fields, keys, endpoints and events, by the names the designs give, and they say which components have no design yet. When some designs are marked out of date, the overview says so.`
+    : ""
+  return `Architecture canvas:\n${canvasDescription}\n\nTeam chat:\n${chatTranscript}${designBlock}\n\nWrite the technical specification.`
 }
