@@ -12,7 +12,7 @@
     "trigger:dev": "trigger dev --env-file .env.local",
     "trigger:deploy": "trigger deploy",
     "i18n:check": "node scripts/check-i18n.mjs",
-    "canvas:check": "tsx scripts/check-canvas-snapshot.ts",
+    "canvas:check": "tsx scripts/check-canvas-snapshot.ts && tsx scripts/check-videos.ts",
     "eval:design": "tsx --env-file=.env.local scripts/eval-design-agent.ts",
     "ai:check": "tsx scripts/check-ai-keys.ts",
     "pack:check": "tsx scripts/check-build-pack.ts",

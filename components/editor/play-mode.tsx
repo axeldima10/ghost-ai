@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react"
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react"
 
 import { useReactFlow, useStore, ViewportPortal, type ReactFlowInstance } from "@xyflow/react"
 import {
@@ -26,6 +26,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { LessonMode } from "@/components/editor/lesson-mode"
+import { useFlowNames } from "@/hooks/use-flow-names"
 import {
   PLAY_SPEEDS,
   playHighlightOf,
@@ -34,115 +35,15 @@ import {
 } from "@/hooks/use-play-mode"
 import { isEditableTarget, isOverlayOpen } from "@/hooks/useKeyboardShortcuts"
 import type { CanvasFlow, FlowStep } from "@/lib/canvas-flows"
-import { isComponentNode } from "@/lib/canvas-nodes"
-import { edgeProtocolName } from "@/lib/edge-protocols"
 import {
   packetProgress,
   REPLICATION_LAG,
   STEP_TRAVEL_MS,
   stepTravelMs,
 } from "@/lib/flow-timing"
-import { hopMessage, type HopMessage } from "@/lib/lessons"
 import { exportIdOfFlow } from "@/lib/story"
 import { cn } from "@/lib/utils"
 import type { CanvasEdge, CanvasNode } from "@/types/canvas"
-
-type RawTranslate = {
-  raw: (key: string) => unknown
-  has: (key: string) => boolean
-}
-
-/** Names as on the canvas: a component's label, else its kind's name. */
-export function useFlowNames(nodes: readonly CanvasNode[] | undefined) {
-  const t = useTranslations("play")
-  const tKinds = useTranslations("canvas.components.kinds")
-  const tRoles = useTranslations("canvas.components.roles")
-  const tAll = useTranslations() as unknown as RawTranslate
-  const byId = useMemo(() => new Map((nodes ?? []).map((node) => [node.id, node])), [nodes])
-
-  const componentName = useCallback(
-    (id: string) => {
-      const node = byId.get(id)
-      if (!node || !isComponentNode(node)) return t("unnamed")
-      const label = node.data.label.trim()
-      if (label) return label
-      return node.data.kind ? tKinds(node.data.kind) : t("unnamed")
-    },
-    [byId, t, tKinds],
-  )
-
-  const flowName = useCallback(
-    (flow: CanvasFlow) =>
-      flow.designed
-        ? flow.designed.name
-        : flow.scenario
-        ? String(tAll.raw(`scenarios.${flow.scenario.messageKey}.${flow.scenario.scenarioId}.name`))
-        : t("flowName", { name: componentName(flow.entryId) }),
-    [componentName, t, tAll],
-  )
-
-  /**
-   * A scenario hop's message and sentence (spec 47b), or a designed step's
-   * message and note (spec 53); null on a computed flow.
-   */
-  const hopText = useCallback(
-    (flow: CanvasFlow, index: number) => {
-      if (flow.designed) {
-        return { message: flow.designed.messages[index] ?? "", explain: flow.designed.notes[index] ?? "" }
-      }
-      if (!flow.scenario) return null
-      const key = `scenarios.${flow.scenario.messageKey}.${flow.scenario.scenarioId}.hops.${index + 1}`
-      // Read from the canvas as it is now: the store's technology decides
-      // how the request is written (spec 51).
-      const message = hopMessage(
-        tAll.raw(`${key}.message`) as HopMessage,
-        flow,
-        flow.steps[index],
-        (id) => byId.get(id),
-      )
-      return { message, explain: String(tAll.raw(`${key}.explain`)) }
-    },
-    [byId, tAll],
-  )
-
-  /** "protocol · flow · note", each when set. */
-  const stepDetails = useCallback(
-    (step: FlowStep) =>
-      [
-        step.protocol ? edgeProtocolName(step.protocol) : "",
-        step.flow ? t(`flows.${step.flow}`) : "",
-        step.note ?? "",
-      ]
-        .filter(Boolean)
-        .join(" · "),
-    [t],
-  )
-
-  /**
-   * A component's kind and its role: in this architecture for a scenario
-   * (spec 47b), else what its kind is for, with its own description.
-   */
-  const componentIntro = useCallback(
-    (id: string, flow?: CanvasFlow) => {
-      const node = byId.get(id)
-      if (!node || !isComponentNode(node)) return null
-      const kind = node.data.kind
-      const local = flow?.scenario?.locals[id]
-      const roleKey = local ? `scenarios.${flow?.scenario?.messageKey}.roles.${local}` : null
-      if (roleKey && tAll.has(roleKey)) {
-        return { kind: kind ? tKinds(kind) : null, role: String(tAll.raw(roleKey)), description: null }
-      }
-      return {
-        kind: kind ? tKinds(kind) : null,
-        role: kind ? tRoles(kind) : null,
-        description: node.data.description?.trim() || null,
-      }
-    },
-    [byId, tAll, tKinds, tRoles],
-  )
-
-  return { componentName, flowName, hopText, stepDetails, componentIntro }
-}
 
 /** Space kept clear of the chrome on a request path, in screen pixels (with room for the role cards, spec 47b). */
 const PATH_VIEW_MARGIN = { top: 76 + 150, right: 150, bottom: 180, left: 150 }

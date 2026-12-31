@@ -3,9 +3,12 @@ import { ArrayBufferTarget, Muxer } from "mp4-muxer"
 
 import { packetProgress, REPLICATION_LAG, STEP_TRAVEL_MS, stepTravelMs } from "@/lib/flow-timing"
 import { loopPeriodMs, TITLE_FADE_SECONDS, type StoryKind, type StoryStep, type StoryTimeline } from "@/lib/story"
+import { VideoCancelledError } from "@/lib/video/encode"
+import { gifDelayMs, MAX_VIDEO_SECONDS, type VideoFormat } from "@/lib/video/formats"
 
 /**
- * The animated export (specs 47, 47b, 47c), drawn frame by frame on a 2D
+ * The "Classic look" of the videos (specs 47, 47b, 47c), kept for one release
+ * behind the vector renderer of spec 49 (`lib/video`). Drawn frame by frame on a 2D
  * canvas (never captured from the page) and encoded in the browser: MP4
  * (H.264 through WebCodecs, muxed with `mp4-muxer`) or GIF (`gifenc`, one
  * palette per export). Nothing is uploaded.
@@ -17,8 +20,8 @@ import { loopPeriodMs, TITLE_FADE_SECONDS, type StoryKind, type StoryStep, type 
  * `flow-video-capture.ts` and handed over as a `VideoScene`.
  */
 
-export const VIDEO_FORMATS = ["mp4", "gif"] as const
-export type VideoFormat = (typeof VIDEO_FORMATS)[number]
+export { gifDelayMs, MAX_VIDEO_SECONDS, VideoCancelledError }
+export type { VideoFormat }
 
 export interface VideoSize {
   id: "720" | "1080" | "540"
@@ -34,25 +37,11 @@ export const VIDEO_SIZES: Record<VideoFormat, readonly VideoSize[]> = {
   gif: [{ id: "540", width: 960, height: 540 }],
 }
 
-export const VIDEO_SPEEDS = [0.5, 1, 2] as const
-export type VideoSpeed = (typeof VIDEO_SPEEDS)[number]
-
 export const VIDEO_FPS: Record<VideoFormat, number> = { mp4: 30, gif: 15 }
-
-/** Longest file, in seconds (spec 47c); past it, steps are cut and the end card says so. */
-export const MAX_VIDEO_SECONDS: Record<VideoFormat, number> = { mp4: 180, gif: 60 }
 
 /** H.264 bit rate per frame height. Diagrams are flat and compress well. */
 export function videoBitrate(height: number): number {
   return height >= 1080 ? 8_000_000 : 4_000_000
-}
-
-/**
- * A GIF frame's delay. GIFs store delays in hundredths of a second, so 15 fps
- * alternates 60 and 70 ms frames; the running total stays on time.
- */
-export function gifDelayMs(frame: number, fps: number): number {
-  return (Math.round(((frame + 1) * 100) / fps) - Math.round((frame * 100) / fps)) * 10
 }
 
 export interface VideoBox {
@@ -550,13 +539,6 @@ export interface EncodeHooks {
   isCancelled: () => boolean
   /** Called every few frames on the page, to let it breathe. */
   breathe?: () => Promise<void>
-}
-
-export class VideoCancelledError extends Error {
-  constructor() {
-    super("Video export cancelled")
-    this.name = "VideoCancelledError"
-  }
 }
 
 /** Frames between progress reports and pauses. */

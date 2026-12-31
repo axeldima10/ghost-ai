@@ -1,6 +1,14 @@
 import { getFontEmbedCSS, toCanvas } from "html-to-image"
 
 import type { LessonTag } from "@/lib/lessons/types"
+import type {
+  CaptionTexts,
+  EndTexts,
+  LessonPanelTexts,
+  MetricTexts,
+  RoleTexts,
+  TitleTexts,
+} from "@/lib/video/texts"
 
 /**
  * The overlays of the story videos (spec 47c), built as HTML with the app's
@@ -250,18 +258,6 @@ export class OverlayStudio {
 
 // The pieces of each part of the video.
 
-export interface TitleTexts {
-  brand: string
-  kicker: string
-  /** A short line before the name ("How it works:"), or null. */
-  lead: string | null
-  name: string
-  description: string | null
-  footer: string
-  /** The glass card: numbered items (chapters, or what you'll learn). */
-  card: { heading: string; items: { number: string; title: string; detail: string | null }[] } | null
-}
-
 export function titleCard(studio: OverlayStudio, texts: TitleTexts): HTMLElement[] {
   const { colors } = studio
   const left = el("div", { width: texts.card ? "620px" : "1000px" }, [
@@ -309,19 +305,6 @@ export function titleCard(studio: OverlayStudio, texts: TitleTexts): HTMLElement
   return pieces
 }
 
-export interface CaptionTexts {
-  /** "3". */
-  number: string
-  /** "of 8". */
-  of: string
-  route: string
-  /** What travels, in mono; or null for a computed flow. */
-  message: string | null
-  text: string
-  /** A computed flow's protocol and notes, in mono. */
-  details: string | null
-}
-
 export function captionCard(studio: OverlayStudio, texts: CaptionTexts): HTMLElement {
   const { colors, fonts } = studio
   const clamp = (lines: number): Style => ({
@@ -350,7 +333,7 @@ export function captionCard(studio: OverlayStudio, texts: CaptionTexts): HTMLEle
       ],
     ),
     el("div", { flex: "1", minWidth: "0" }, [
-      el("p", { fontSize: "15px", color: colors.muted, margin: "0", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }, [texts.route]),
+      el("p", { fontSize: "15px", color: colors.muted, margin: "0", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }, [texts.response ? `${texts.route} ${texts.response}` : texts.route]),
       texts.message
         ? el("p", { fontFamily: fonts.mono, fontSize: "21px", fontWeight: "600", margin: "4px 0 0", color: colors.accentInk, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }, [texts.message])
         : null,
@@ -360,11 +343,6 @@ export function captionCard(studio: OverlayStudio, texts: CaptionTexts): HTMLEle
         : null,
     ]),
   ])
-}
-
-export interface RoleTexts {
-  heading: string
-  body: string
 }
 
 /** A callout above (or below) a component, its pointer at `pointerX` (from its left edge). */
@@ -421,13 +399,6 @@ export function interludeCard(studio: OverlayStudio, kicker: string, name: strin
   ])
 }
 
-export interface MetricTexts {
-  label: string
-  value: string
-  previous: string | null
-  changed: boolean
-}
-
 export function metricTiles(studio: OverlayStudio, metrics: MetricTexts[]): HTMLElement {
   const { colors } = studio
   return el(
@@ -449,16 +420,6 @@ export function metricTiles(studio: OverlayStudio, metrics: MetricTexts[]): HTML
       ),
     ),
   )
-}
-
-export interface LessonPanelTexts {
-  counter: string
-  tag: { label: string; tone: LessonTag }
-  title: string
-  body: string[]
-  keyIdea: { label: string; text: string } | null
-  watchOut: { label: string; text: string } | null
-  card: { title: string; lines: string[] } | null
 }
 
 const TAG_TONES: Record<LessonTag, "accent" | "success" | "warning" | "error"> = {
@@ -507,16 +468,6 @@ export function lessonPanel(studio: OverlayStudio, texts: LessonPanelTexts): HTM
         : null,
     ],
   )
-}
-
-export interface EndTexts {
-  brand: string
-  chip: string
-  heading: string
-  bullets: string[]
-  /** What was cut for time, or null. */
-  note: string | null
-  footer: string
 }
 
 export function endCard(studio: OverlayStudio, texts: EndTexts): HTMLElement {

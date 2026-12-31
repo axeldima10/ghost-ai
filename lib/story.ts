@@ -19,6 +19,8 @@ export interface StoryPacket extends StepMotion {
   packets: 1 | 2
   /** A hollow packet for async and stream. */
   hollow: boolean
+  /** The answer travels back on its request's connection (spec 49). */
+  response?: true
 }
 
 export interface StoryStep {
@@ -124,6 +126,7 @@ export function storyFromFlows(
             twoWay: step.twoWay,
             readMs: step.readMs,
             ...packetLook(step.flow),
+            ...(step.back && { response: true }),
           },
         ],
         loop: false,

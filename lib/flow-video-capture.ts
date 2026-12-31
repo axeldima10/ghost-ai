@@ -1,6 +1,5 @@
 import { toCanvas } from "html-to-image"
 
-import { flowSlug } from "@/lib/canvas-flows"
 import {
   encodeFlowVideo,
   MAX_VIDEO_SECONDS,
@@ -18,7 +17,6 @@ import {
   type VideoWorkerRequest,
   type VideoWorkerResponse,
 } from "@/lib/flow-video"
-import { toProjectSlug } from "@/lib/project-slug"
 import { storyTimeline, type Story } from "@/lib/story"
 import {
   backdropBitmap,
@@ -34,17 +32,12 @@ import {
   roleCallout,
   titleCard,
   withAlpha,
-  type CaptionTexts,
-  type EndTexts,
-  type LessonPanelTexts,
-  type MetricTexts,
   type OverlayColors,
-  type RoleTexts,
-  type TitleTexts,
 } from "@/lib/story-overlays"
+import type { StepRole, StoryVideoTexts } from "@/lib/video/texts"
 
 /**
- * The page side of the animated export (specs 47, 47c): what needs the page
+ * The page side of the "Classic look" (specs 47, 47c): what needs the page
  * is prepared here once (the backdrop; the diagram in the chosen theme as
  * transparent layers, through the spec 43 export pipeline; the overlays,
  * rendered from HTML in the app's fonts; the connection paths read from the
@@ -82,32 +75,6 @@ export interface FlowCaptureSource {
   paths: ReadonlyMap<string, SVGPathElement>
   /** Each zone's box (flow coordinates) and the elements inside it, at any depth. */
   zones: ReadonlyMap<string, { box: VideoBox; members: string[] }>
-}
-
-/** A role callout above a component reached for the first time (spec 47b). */
-export interface StepRole extends RoleTexts {
-  id: string
-}
-
-/** The texts of one step of the video. */
-export type StepTexts =
-  | { kind: "hop"; caption: CaptionTexts | null; roles: StepRole[] }
-  | { kind: "lesson"; panel: LessonPanelTexts; metrics: MetricTexts[] }
-
-/** Every text of a video, ready to show (spec 47c). */
-export interface StoryVideoTexts {
-  title: (minutes: number) => TitleTexts
-  /** Top left of the steps: the project, or "Lesson · name". */
-  header: string
-  /** The brand shown on the title and end cards. */
-  brand: string
-  /** The chapter chips ("01 · Bob shortens a link"); none for one chapter. */
-  chapters: string[]
-  /** The card between chapters. */
-  interlude: (chapter: number) => { kicker: string; name: string }
-  /** One per step of the story. */
-  steps: StepTexts[]
-  end: (cut: number) => EndTexts
 }
 
 export interface VideoRequest {
@@ -717,29 +684,3 @@ export async function runVideoExport(scene: VideoScene, run: ExportRun): Promise
 }
 
 export { VideoCancelledError }
-
-function localDate(date: Date): string {
-  const pad = (value: number) => String(value).padStart(2, "0")
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-}
-
-/** `{project-slug}-{flow-slug}-{yyyy-mm-dd}.mp4` (or `.gif`). */
-export function videoFileName(
-  projectName: string,
-  flowName: string,
-  format: VideoFormat,
-  date: Date = new Date(),
-): string {
-  const project = toProjectSlug(projectName) || "canvas"
-  return `${project}-${flowSlug(flowName)}-${localDate(date)}.${format}`
-}
-
-/** Starts the download of a file made in the browser. */
-export function downloadBlob(blob: Blob, fileName: string) {
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement("a")
-  link.href = url
-  link.download = fileName
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 10_000)
-}
